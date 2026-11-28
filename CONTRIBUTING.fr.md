@@ -16,6 +16,35 @@ La carte est un fichier JavaScript servi tel quel : il n'y a rien à compiler. N
 servent qu'aux tests automatisés. Si Node ou Python n'est pas installé, les tests tournent dans
 Docker.
 
+## Structure du dépôt
+
+```
+custom_components/chauffage/        l'intégration (programmateur, entités, services, API websocket)
+custom_components/chauffage/frontend/  carte Lovelace + bloc injecté dans la fenêtre de détail
+dev/compose.yaml, dev/hass/         HA de développement jetable (VTherm + pièces simulées)
+dev/sim_rooms/, dev/sim_climate/    dev uniquement : modèle thermique des pièces (et une semaine
+                                    d'historique simulée pour un HA de dev neuf), un climate à
+                                    préréglages standard
+tests/integration/, tests/js/       tests automatisés (pytest + HA en mémoire, node --test + jsdom)
+docs/                               le guide utilisateur (une page par sujet, en anglais et en
+                                    français), et le glossaire, les décisions, les cas d'usage et
+                                    le style d'écriture (en anglais)
+tests/fixtures/                     données stockées dans chaque ancien format (tests des migrations)
+scripts/                            test.sh, logs.sh, demo.sh
+.github/workflows/                  tests (CI), hassfest, vérifications HACS et publication
+```
+
+### Ajouter ou déplacer une page de la doc
+
+1. Écrivez la page dans `docs/<sujet>.md`, et sa version française dans `docs/<sujet>.fr.md`.
+2. Ajoutez une ligne pour la page dans la table du guide de `docs/README.md` et de
+   `docs/README.fr.md`.
+3. Ajoutez la même ligne dans la table *Documentation* de `README.md` et de `README.fr.md`, à la
+   fin de *En savoir plus*. Si une section du README présente le sujet de la page, faites aussi
+   un lien vers la page depuis cette section.
+4. Quand une section quitte le README, gardez son ancre : ajoutez un `<a id>` dans la table
+   *Sections déplacées* du README.
+
 ## Le HA de développement
 
 Démarrez le HA de développement :
@@ -25,7 +54,7 @@ docker compose -f dev/compose.yaml up -d          # http://localhost:8124
 ```
 
 Ouvrez <http://localhost:8124/chauffage-dev> et connectez-vous avec **`dev` / `dev`**. Le tableau
-de bord *Chauffage*, dans la barre latérale, affiche la carte avec cinq thermostats.
+de bord *Chauffage*, dans la barre latérale, affiche la carte avec dix thermostats.
 
 ### Ce que contient le HA de développement
 
@@ -36,16 +65,44 @@ des plannings d'exemple.
 Le dépôt est **monté en direct**. Vos modifications de `custom_components/chauffage/` arrivent
 dans le HA de développement sans copie.
 
-`dev/hass/packages/simulation.yaml` crée cinq pièces simulées. Chaque pièce a un radiateur
+`dev/hass/packages/simulation.yaml` crée dix pièces simulées. Chaque pièce a un radiateur
 (`input_boolean.radiateur_*`) et un capteur de température (`sensor.temperature_*`). Le capteur
-envoie la température chaque minute, au dixième de degré, comme un vrai capteur. Les pièces
-couvrent **tous les types de thermostats** :
+envoie la température chaque minute, au dixième de degré, comme un vrai capteur. Une pièce
+climatisée a aussi un refroidisseur (`input_boolean.clim_*`) : le refroidisseur rafraîchit la
+pièce quand la climatisation refroidit. Les pièces couvrent **tous les types de thermostats** :
 
 | Pièces | Thermostat |
 |---|---|
 | salon, bureau, chambre | **Versatile Thermostat**, « sur un interrupteur », avec des préréglages à 7 / 17 / 20 / 22 °C. Une consigne manuelle met le preset à `none`. |
 | cuisine | Le **`generic_thermostat`** de Home Assistant, sans presets, déclaré en YAML. |
 | chambre d'amis | **Presets standard** (`eco`, `comfort`, `away`, `boost`, pas de `frost`), fournis par la plateforme de dev [`dev/sim_climate/`](dev/sim_climate/climate.py). Une consigne manuelle efface le preset. |
+| véranda | **Versatile Thermostat**, « sur un climate », avec l'**auto start/stop**. Le climate qu'il pilote, `climate.clim_veranda`, vient de `dev/sim_climate/` et n'est pas programmé. |
+| atelier | Une **climatisation réversible** de `dev/sim_climate/` : presets standard, `heat`, `cool`, `auto` et `fan_only`, avec `fan_modes`, `swing_modes` et `swing_horizontal_modes` (les valeurs de #61). En `cool`, `input_boolean.clim_atelier` refroidit la pièce, et ses presets donnent des consignes de climatisation (`eco` 27 °C, `comfort` 25 °C). |
+| mezzanine | **Versatile Thermostat**, « sur un climate », en **mode AC** : `heat`, `cool` et `off`. En `cool`, ses préréglages sont à 27 / 25 / 23 °C (`eco`, `comfort`, `boost`). Le climate qu'il pilote, `climate.clim_mezzanine`, vient de `dev/sim_climate/` et n'est pas programmé. |
+| combles | Une **climatisation qui ne fait que du froid**, de `dev/sim_climate/` : `cool`, `fan_only` et `off`, avec des `fan_modes` et des presets standard réglés sur des consignes de froid. La pièce n'a pas de radiateur. |
+| suite parentale | Une **Daikin réversible**, simulée d'après ce qu'expose l'intégration `daikin` de Home Assistant : `heat`, `cool`, `heat_cool`, `dry` et `fan_only`, les presets `none`, `away`, `eco` et `boost`, avec des `fan_modes` et des `swing_modes`. Un preset ne change pas la consigne. |
+
+Les semaines d'exemple des climatisations montrent ce qu'un créneau peut choisir. La suite
+parentale a un créneau *Clim*, un créneau *Chauffe/Clim*, un créneau *Déshum.*, un créneau
+*Ventilation* et un créneau *Éteint*. L'atelier a un créneau *Auto* le week-end.
+
+La Daikin simulée diffère de la vraie sur un point. En `heat_cool`, elle prend une plage de
+températures : le HA de développement a ainsi un thermostat pour les créneaux *Chauffe/Clim*.
+
+Deux Versatile Thermostats surveillent aussi une **fenêtre** : un `input_boolean` que vous
+allumez pour l'ouvrir.
+
+| Fenêtre | Ce que fait le VTherm tant que la fenêtre est ouverte |
+|---|---|
+| `input_boolean.fenetre_bureau` | Il garde son preset et passe à la consigne hors-gel. |
+| `input_boolean.fenetre_chambre` | Il s'éteint. |
+
+Pour essayer l'auto start/stop, réglez `input_number.temperature_veranda` sur 28 °C : la véranda
+s'éteint en moins d'une minute. Remettez le curseur à 12 °C : la véranda se rallume au bout
+d'environ 7 minutes.
+
+Ces fonctions de VTherm changent le thermostat d'elles-mêmes. Elles n'existent que dans un HA de
+développement neuf : un HA existant garde ses Versatile Thermostats tels quels.
 
 L'intégration de dev [`dev/sim_rooms/`](dev/sim_rooms/model.py) donne aux pièces un modèle
 thermique réaliste. Le radiateur, l'air, les murs et le capteur ont chacun leur inertie. Une
@@ -91,9 +148,9 @@ docker compose -f dev/compose.yaml down && git clean -fdX dev/hass
 
 ### Un second HA de développement neuf
 
-Pour essayer quelque chose sur un HA de développement vierge, ou pour enregistrer la démo,
-démarrez-en un second à côté du vôtre. Le second HA de développement est un autre projet compose,
-avec son propre dossier de configuration et son propre port :
+Pour essayer quelque chose sur un HA de développement vierge, démarrez-en un second à côté du
+vôtre. Le second HA de développement est un autre projet compose, avec son propre dossier de
+configuration et son propre port :
 
 ```bash
 mkdir -p /tmp/ha-fresh/packages && cp dev/hass/configuration.yaml /tmp/ha-fresh/ && cp dev/hass/packages/simulation.yaml /tmp/ha-fresh/packages/
@@ -149,7 +206,7 @@ Modifiez ces fichiers dans le même commit :
 - `tests/integration/requirements-min.txt`, avec la version de
   `pytest-homeassistant-custom-component` qui embarque cette version de Home Assistant ;
 - le nom du job de la version minimale dans `.github/workflows/tests.yml` ;
-- `README.md` et `README.fr.md`.
+- `README.md`, `README.fr.md`, `docs/installation.md` et `docs/installation.fr.md`.
 
 `tests/js/release.test.mjs` vérifie que ces fichiers indiquent la même version minimale. Si cette
 version de Home Assistant demande une autre version de Python, changez aussi la version de Python
@@ -196,71 +253,181 @@ Home Assistant. Vous pouvez aussi lancer ce workflow à la main depuis l'onglet 
 Assistant : corrigez-le si possible avant la sortie de la version de Home Assistant, sans relever la version
 minimale.
 
-## Animation de démo
+## Relire la carte dans le HA de développement
 
-Le README affiche `docs/demo.gif`. Pour réenregistrer la démo, démarrez un second HA de
-développement neuf (voir [plus haut](#un-second-ha-de-développement-neuf)), puis lancez :
+Pour vérifier une modification de la carte comme un utilisateur la voit, pilotez le HA de
+développement avec Playwright. La bibliothèque de relecture de
+[`dev/review/`](dev/review/README.md) ouvre un créneau, une dérogation ou une case de l'onglet
+*Préréglages*, mesure ce qu'elle affiche, et compare l'état des thermostats avec ce que la carte
+annonçait.
 
-```bash
-DEMO_NETWORK=ha-chauffage-fresh_default scripts/demo.sh      # Playwright + ffmpeg dans Docker
-```
-
-La démo a besoin des données d'exemple, de la vue *Pièces* et de la semaine simulée d'un HA de
-développement neuf, avec les noms français *Normal*, *Vacances* et *Absent*.
-
-### L'heure de la démo
-
-La démo se déroule à l'heure réelle du HA de développement, dans son fuseau horaire.
-L'intégration calcule la fin d'un changement à la main avec sa propre horloge : le navigateur ne
-peut donc pas simuler l'heure.
-
-Avant de commencer, le scénario règle *Fin des dérogations* sur *Pendant la durée, ou moins si
-un créneau commence avant*, et remet le réglage à la fin. Enregistrez la démo
-entre 21 h et 22 h, à l'heure du HA de développement. Un changement à la main se termine alors
-au prochain créneau, à 22 h 30, et la carte affiche « aujourd'hui, au prochain créneau ». À
-une autre heure, le changement à la main se termine au bout de 2 heures.
-
-Pour enregistrer à une autre heure, donnez au second HA de développement un fuseau horaire où il
-est entre 21 h et 22 h, avant de le démarrer. Par exemple, à 1 h à Paris, il est 21 h dans
-`Etc/GMT+3` :
+Lancez un script depuis la racine du dépôt, avec le HA de développement démarré :
 
 ```bash
-sed -i 's|Europe/Paris|Etc/GMT+3|' /tmp/ha-fresh/configuration.yaml
+dev/review/run.sh dev/review/examples/slot.mjs
 ```
 
-`scripts/demo.sh` vous prévient quand le HA de développement n'est pas entre 21 h et 22 h.
+Le script tourne dans l'image Docker de Playwright : vous n'installez rien. Les captures d'écran
+vont dans `dev/review/out/`. Ouvrez-les : une rangée peut avoir les bonnes mesures et pourtant
+mal s'afficher.
 
-### Le scénario
+Avant qu'un script modifie des créneaux ou des dérogations, faites un `backup` des thermostats
+qu'il touche, puis un `restore` à la fin. [`dev/review/README.md`](dev/review/README.md), en
+anglais, décrit chaque fonction de la bibliothèque.
 
-Le scénario se trouve dans [`dev/demo/record.mjs`](dev/demo/record.mjs). Il montre, dans
-l'ordre :
+## Démos
 
-1. un planning *Télétravail* créé par copie de *Normal*, ses jours affichés un par un, puis son
-   mardi modifié ;
-2. le panneau Chauffage, ouvert depuis le haut à droite de la carte, et son onglet
-   *Préréglages* : la fenêtre d'un préréglage, puis la case d'un thermostat ;
-3. l'activation de *Vacances* ;
-4. la fenêtre de détail d'un thermostat. La consigne du salon monte d'un degré avec le + de la
-   fenêtre. La consigne devient une dérogation, et la fenêtre dit jusqu'à quand et pourquoi :
-   « aujourd'hui, au prochain créneau ». Puis *Modifier sa semaine* ouvre la page du
-   thermostat dans le panneau ;
-5. les cartes thermostat de la vue *Pièces*, avec 30 minutes de plus pour la dérogation du
-   salon ;
-6. l'*Historique* du salon, et une journée en grand.
+Le README montre trois démos, dans `docs/media/` :
 
-À la fin, le scénario remet tout en état : il supprime la dérogation et le nouveau planning,
-réactive *Normal*, remet *Fin des dérogations* comme avant, et n'enregistre pas les
-modifications des semaines. Si un enregistrement s'arrête en route, son journal donne le
-réglage à remettre.
+| GIF | Ce qu'il montre |
+|---|---|
+| `week.gif` | un planning copié et modifié, un autre activé, puis l'historique |
+| `override.gif` | un changement à la main sur téléphone, puis sa fin glissée plus tard et 30 minutes de plus, sur la carte de la pièce |
+| `panel.gif` | l'onglet *Préréglages* du panneau, puis les réglages de Chauffage |
+
+Chaque démo a son scénario dans `dev/demo/scenarios/<nom>.mjs`. `dev/demo/lib.mjs` se connecte,
+enregistre les images et remet tout en état, pour chaque scénario.
+
+### 1. Enregistrer les démos
+
+```bash
+scripts/demo.sh            # toutes les démos
+scripts/demo.sh override   # une seule démo
+```
+
+Le script n'a besoin que de Docker. Votre HA de développement peut continuer à tourner.
+
+**Le HA de démo.** Le script démarre un nouveau HA de développement, le HA de démo, sur le port
+8127. L'horloge du HA de démo indique un mardi à 17 h 30, heure de Paris, quelle que soit l'heure
+réelle. Les démos montrent donc le même jour et la même heure à chaque enregistrement. Le HA de
+démo a les données d'exemple et la semaine simulée d'un HA de développement neuf. Le script
+supprime le HA de démo à la fin.
+
+- Pour enregistrer à une autre heure, réglez `DEMO_TIME`, par exemple
+  `DEMO_TIME="wednesday 08:00"`.
+- Pour garder le HA de démo après l'enregistrement, réglez `DEMO_KEEP=1`. Ouvrez-le sur
+  <http://localhost:8127>, avec `dev` / `dev`.
+
+**Les GIF.** Le script garde chaque image que dessine le navigateur, sans perte. Puis ffmpeg en
+fait un GIF à 15 images par seconde, avec une seule palette calculée pour tout le GIF. Le script
+écrit `docs/media/<nom>.gif`.
+
+### 2. Vérifier chaque GIF
+
+Ouvrez chaque GIF avant de le commiter. Un GIF peut aller jusqu'au bout et montrer quand même la
+mauvaise chose. Gardez une démo sous 30 secondes et sous 2 Mo.
+
+### 3. Ajouter une démo
+
+1. Copiez un scénario de `dev/demo/scenarios/`, et donnez-lui un nouveau nom.
+2. Écrivez sa `scene`. Écrivez son `prepare` avec l'API de l'intégration, si la scène a besoin
+   d'un état que les données d'exemple n'ont pas.
+3. Ajoutez le nom à la liste par défaut de `scripts/demo.sh`.
+4. Montrez le GIF dans la section du README qui présente son sujet, et sur la page de la doc de
+   son sujet.
 
 ## Essayer une version sur un vrai Home Assistant
 
-Pour essayer une version de développement sur votre propre Home Assistant, publiez une
-préversion (voir [Publier une version](#publier-une-version)). Installez ensuite la préversion
-depuis HACS, avec les versions bêta activées.
+### Avec une préversion
 
-Sans HACS, copiez `custom_components/chauffage/` dans `<config>/custom_components/chauffage/`,
-puis redémarrez Home Assistant.
+Pour essayer une version sur un vrai Home Assistant, publiez une préversion (voir
+[Publier une version](#publier-une-version)). Installez ensuite la préversion depuis HACS, avec
+les versions bêta activées. HACS installe et met à jour une préversion comme n'importe quelle
+version.
+
+### Notre raccourci : scripts/deploy.sh
+
+**`scripts/deploy.sh` est un bricolage, à vos risques et périls.** Nous le gardons pour nos
+propres essais rapides entre deux préversions. Nous ne le prenons pas en charge : merci de ne pas
+ouvrir d'issue à son sujet.
+
+Le script copie un commit directement dans le dossier de configuration de votre Home Assistant.
+HACS n'en sait rien, et votre Home Assistant fait tourner une version que personne n'a publiée.
+Revenez en arrière, ou publiez la version, dès que vous l'avez essayée.
+
+#### 1. Vérifier les prérequis
+
+- Home Assistant tourne dans un conteneur Docker.
+- Votre machine a `bash` et `git`.
+- `ssh <hôte>` fonctionne sans demander de mot de passe, par exemple avec un alias dans
+  `~/.ssh/config`.
+- L'utilisateur SSH peut écrire dans le dossier de configuration de Home Assistant et peut
+  lancer `docker`.
+- L'hôte a `bash` et `tar`.
+
+#### 2. Remplir `.env`
+
+```bash
+PROD_HA_CONFIG=home-assistant:/docker/homeassistant/config   # hôte:/dossier, ou un dossier local
+PROD_HA_CONTAINER=homeassistant
+```
+
+#### 3. Déployer
+
+Committez vos modifications, puis lancez :
+
+```bash
+scripts/deploy.sh
+```
+
+Le script installe le dernier commit de votre branche courante. Les modifications non
+committées ne partent pas. Avant de changer quoi que ce soit, le script affiche le sha du commit.
+
+Le script arrête Home Assistant, installe le commit, puis relance Home Assistant. Au premier
+déploiement, il met aussi de côté ce qui est installé et ses données, dans
+`<config>/.chauffage-backup`. Les déploiements suivants gardent cette sauvegarde, et indiquent
+quelle version elle contient.
+
+#### 4. Déployer une autre branche
+
+Pour déployer une autre branche sans changer de branche, lancez
+`scripts/deploy.sh --branch <branche>`. Pour déployer exactement le commit que vous avez relu,
+donnez son sha complet à la place.
+
+Pour une branche qui n'est que sur GitHub, par exemple celle d'un contributeur, récupérez-la
+d'abord :
+
+```bash
+git fetch origin <branche>
+scripts/deploy.sh --branch origin/<branche>
+```
+
+Lancez le script depuis votre propre copie de `main`.
+
+#### 5. Revenir à la version d'avant
+
+```bash
+scripts/deploy.sh --rollback
+```
+
+Le retour en arrière arrête Home Assistant, remet la version publiée et ses données, relance
+Home Assistant et supprime la sauvegarde.
+
+Tout ce que vous avez modifié dans Chauffage depuis le premier déploiement est perdu, par
+exemple une semaine retouchée. Le retour en arrière garde les données de la version de
+développement dans `<config>/.chauffage-dev-data-<heure>`. Ce fichier est au format de la
+version de développement, et la version publiée ne sait peut-être pas le lire.
+
+Si Chauffage n'était pas installé avant le premier déploiement, le retour en arrière le retire.
+
+#### 6. Ou garder la version
+
+Si la version marche, ne revenez pas en arrière :
+
+1. Publiez le commit essayé (voir [Publier une version](#publier-une-version)).
+2. Mettez à jour Chauffage depuis HACS vers cette version.
+
+Home Assistant garde les données modifiées pendant l'essai. La sauvegarde est alors périmée : le
+déploiement suivant en refait une, et un retour en arrière se contente de la supprimer.
+
+#### Ce que la sauvegarde ne couvre pas
+
+- **HACS.** Jusqu'à votre mise à jour depuis HACS, HACS affiche la version installée avant le
+  premier déploiement.
+- **La configuration de l'intégration.** La sauvegarde contient `.storage/chauffage`, mais pas
+  l'entrée de l'intégration dans `.storage/core.config_entries`. Si votre version augmente la
+  version majeure de cette entrée, la version publiée ne peut plus charger l'intégration après
+  le retour en arrière.
 
 ## Versions des données et migrations
 
@@ -300,11 +467,12 @@ toujours migrées automatiquement.
 
 Lancez `scripts/test.sh`. Tout doit être au vert, et chaque migration doit avoir sa fixture.
 
-### 2. Décider s'il faut réenregistrer la démo
+### 2. Décider s'il faut réenregistrer les démos
 
-Posez-vous la question à chaque publication. Réenregistrez la démo (voir [Animation de démo](#animation-de-démo)) quand la
-carte a changé d'apparence, ou quand une fonctionnalité visible mérite d'être montrée : complétez
-alors le scénario. Ne la réenregistrez pas quand les changements ne se voient pas.
+Posez-vous la question à chaque publication. Réenregistrez une démo (voir [Démos](#démos)) quand
+ce qu'elle montre a changé d'apparence. Quand une fonctionnalité visible mérite d'être montrée,
+complétez le scénario de son sujet, ou ajoutez une démo. Ne réenregistrez rien quand les
+changements ne se voient pas.
 
 ### 3. Changer la version
 
@@ -445,8 +613,9 @@ et `CLAUDE.md` renvoient ici.
 - **Écrivez les commits en anglais**, courts et descriptifs.
 - **Écrivez la doc pour le lecteur.** Lisez [docs/writing-style.md](docs/writing-style.md)
   avant de modifier une doc, une entrée du changelog ou une pull request.
-- **Tenez la doc française à jour.** La doc anglaise (`README.md`, `CONTRIBUTING.md`) est la
-  référence. Mettez à jour la version française (`*.fr.md`) dans le même commit.
+- **Tenez la doc française à jour.** La doc anglaise (`README.md`, `CONTRIBUTING.md` et les
+  pages de `docs/`) est la référence. Mettez à jour la version française (`*.fr.md`) dans le
+  même commit.
 - **Écrivez les tests d'abord** (voir [Les tests d'abord](#les-tests-dabord)) :
   `tests/integration/` pour l'intégration, `tests/js/` pour la carte.
 - **Notez les décisions.** Quand vous faites un choix qu'un futur contributeur pourrait remettre

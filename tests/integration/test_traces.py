@@ -83,6 +83,27 @@ async def test_an_override_and_its_end_are_logged(bench: Bench, log):
     assert sent([command]) == ["override ended (expired), eco of schedule normal"]
 
 
+async def test_an_override_on_a_vtherm_logs_the_setpoint_it_was_asked_for(bench: Bench, log):
+    """VTherm shows its frost setpoint while a window is open: the log gives the setpoint the
+    override is made of, the one VTherm was asked for (#92)."""
+    bench.needs("vtherm")
+    bench.versatile_thermostat("climate.salon")
+    await start(bench, "10:00")
+    await bench.runtime.set_mapping("climate.salon", {"eco": {"temperature": 17.5}, "comfort": {"temperature": 19.0}})
+    await bench.hass.async_block_till_done()
+
+    def window_open(asked: float) -> None:
+        bench.thermostat("climate.salon", "none", 7.0, context=Context(),
+                         requested_state={"hvac_mode": "heat", "target_temperature": asked, "preset": "none"})
+    window_open(17.5)
+    await bench.hass.async_block_till_done()
+    log()
+    window_open(21.0)  # the knob, while VTherm keeps the frost setpoint
+    await bench.hass.async_block_till_done()
+    change, _started = log()
+    assert "setpoint 17.5 → 21.0" in change
+
+
 async def test_an_override_from_a_service_and_its_removal_are_logged(bench: Bench, log):
     await start(bench, "10:00")
     log()
@@ -94,6 +115,19 @@ async def test_an_override_from_a_service_and_its_removal_are_logged(bench: Benc
     ended, command = log()
     assert ended.startswith("climate.salon: override ended (service): ")
     assert sent([command]) == ["override ended (service), eco of schedule normal"]
+
+
+async def test_an_off_override_ended_by_the_hvac_mode_control_is_logged(bench: Bench, log):
+    """Turning *Control the HVAC mode* off ends an off override (#159): it has nothing left."""
+    await start(bench, "10:00")
+    await service(bench, "set_override", entity_id="climate.salon", hvac_mode="off")
+    log()
+    await bench.runtime.set_hvac_mode_control(False)
+    await bench.hass.async_block_till_done()
+    assert log()[0].startswith("climate.salon: override ended (hvac_mode_not_controlled): ")
+    assert described(bench, "chauffage_override_ended", entity_id="climate.salon",
+                     reason="hvac_mode_not_controlled")["message"] \
+        == "override ended (HVAC mode no longer controlled)"
 
 
 async def test_an_override_extended_is_logged(bench: Bench, log):
@@ -201,21 +235,79 @@ def described(bench: Bench, event_type: str, **data) -> dict:
 async def test_the_logbook_tells_an_override_with_where_it_came_from_and_why_it_ended(bench: Bench):
     await start(bench, "10:00")
     bench.hass.states.async_set("climate.salon", "heat", {"friendly_name": "Salon"})
-    assert described(bench, "chauffage_override_started", entity_id="climate.salon", kind="preset",
-                     value="boost", preset="boost", end="2026-10-12T12:00:00+02:00", source="service") == {
+    assert described(bench, "chauffage_override_started", entity_id="climate.salon", target={"preset_mode": "boost"},
+                     preset="boost", end="2026-10-12T12:00:00+02:00", source="service") == {
         "name": "Salon", "message": "override started: Boost until Monday 12:00 (by a service)", "entity_id": "climate.salon"}
-    assert described(bench, "chauffage_override_started", entity_id="climate.salon", kind="temperature",
-                     value=21.5, preset=None, end="2026-10-12T12:00:00+02:00", source="thermostat")["message"] \
+    assert described(bench, "chauffage_override_started", entity_id="climate.salon", target={"temperature": 21.5},
+                     preset=None, end="2026-10-12T12:00:00+02:00", source="thermostat")["message"] \
         == "override started: 21.5 °C until Monday 12:00 (changed by hand)"
     assert described(bench, "chauffage_override_ended", entity_id="climate.salon", reason="expired")["message"] \
         == "override ended (expired)"
+
+
+async def test_the_logbook_tells_an_override_that_turns_the_thermostat_off_or_on(bench: Bench):
+    """An off override says off, and the preset the thermostat restarts on, if any (#91)."""
+    await start(bench, "10:00")
+    bench.hass.states.async_set("climate.salon", "heat", {"friendly_name": "Salon"})
+    base = {"entity_id": "climate.salon", "preset": None, "end": "2026-10-12T12:00:00+02:00", "source": "thermostat"}
+    assert described(bench, "chauffage_override_started", **base, target={"hvac_mode": "off"})["message"] \
+        == "override started: off until Monday 12:00 (changed by hand)"
+    assert described(bench, "chauffage_override_started", **{**base, "preset": "boost"}, target={"hvac_mode": "off", "preset_mode": "boost"})["message"] \
+        == "override started: off, Boost until Monday 12:00 (changed by hand)"
+    assert described(bench, "chauffage_override_started", **base, target={"hvac_mode": "cool", "temperature": 24.0})["message"] \
+        == "override started: cool, 24 °C until Monday 12:00 (changed by hand)"
+    assert described(bench, "chauffage_override_started", **base, target={"hvac_mode": "heat"})["message"] \
+        == "override started: heat until Monday 12:00 (changed by hand)"
+    bench.hass.config.language = "fr"
+    assert described(bench, "chauffage_override_started", **{**base, "preset": "eco"}, target={"hvac_mode": "off", "preset_mode": "eco"})["message"] \
+        == "dérogation : éteint, Eco jusqu'à lundi 12:00 (changée à la main)"
+
+
+async def test_the_logbook_tells_an_override_that_sets_the_fan_the_vanes_or_the_cooling_setpoint(bench: Bench):
+    """A target without preset, temperature or HVAC mode still gets a text (#91, lot 3)."""
+    await start(bench, "10:00")
+    bench.hass.states.async_set("climate.salon", "cool", {"friendly_name": "Salon"})
+    base = {"entity_id": "climate.salon", "preset": None, "end": "2026-10-12T12:00:00+02:00", "source": "card"}
+    assert described(bench, "chauffage_override_started", **base, target={"fan_mode": "3"})["message"] \
+        == "override started: fan 3 until Monday 12:00 (from the card)"
+    assert described(bench, "chauffage_override_started", **base, target={"swing_mode": "swing", "swing_horizontal_mode": "split"})["message"] \
+        == "override started: vanes swing, horizontal vanes split until Monday 12:00 (from the card)"
+    assert described(bench, "chauffage_override_started", **base, target={"cool_temperature": 24.0})["message"] \
+        == "override started: 24 °C when cooling until Monday 12:00 (from the card)"
+    assert described(bench, "chauffage_override_started", **{**base, "preset": "boost"}, target={"preset_mode": "boost", "fan_mode": "3"})["message"] \
+        == "override started: Boost, fan 3 until Monday 12:00 (from the card)"
+    bench.hass.config.language = "fr"
+    assert described(bench, "chauffage_override_started", **base, target={"fan_mode": "3", "cool_temperature": 24.5})["message"] \
+        == "dérogation : 24,5 °C en climatisation, ventilation 3 jusqu'à lundi 12:00 (depuis la carte)"
+
+
+async def test_the_french_logbook_names_fan_only_and_auto_as_home_assistant_does(bench: Bench):
+    """"Ventilation" alone reads as the fan speed ("ventilation 3"): fan only is "ventilation uniquement"."""
+    await start(bench, "10:00")
+    bench.hass.config.language = "fr"
+    base = {"entity_id": "climate.salon", "preset": None, "end": "2026-10-12T12:00:00+02:00", "source": "card"}
+    assert described(bench, "chauffage_override_started", **base, target={"hvac_mode": "fan_only"})["message"] \
+        == "dérogation : ventilation uniquement jusqu'à lundi 12:00 (depuis la carte)"
+    assert described(bench, "chauffage_override_started", **base, target={"hvac_mode": "auto"})["message"] \
+        == "dérogation : automatique jusqu'à lundi 12:00 (depuis la carte)"
+
+
+async def test_the_logbook_still_describes_an_override_recorded_before_0_10(bench: Bench):
+    """Before #91, the events carried kind and value; the logbook reads the recorded ones."""
+    await start(bench, "10:00")
+    assert described(bench, "chauffage_override_started", entity_id="climate.salon", kind="temperature", value=21.5,
+                     preset=None, end="2026-10-12T12:00:00+02:00", source="card")["message"] \
+        == "override started: 21.5 °C until Monday 12:00 (from the card)"
+    assert described(bench, "chauffage_override_started", entity_id="climate.salon", kind="preset", value="away",
+                     preset=None, end="2026-10-12T12:00:00+02:00", source="card")["message"] \
+        == "override started: away until Monday 12:00 (from the card)"
 
 
 async def test_the_logbook_says_why_a_change_by_hand_ends_then(bench: Bench):
     """The reason of the end, from the setting End of a change by hand (#83)."""
     await start(bench, "10:00")
     bench.hass.states.async_set("climate.salon", "heat", {"friendly_name": "Salon"})
-    change = {"entity_id": "climate.salon", "kind": "temperature", "value": 22, "preset": None,
+    change = {"entity_id": "climate.salon", "target": {"temperature": 22}, "preset": None,
               "start": "2026-10-12T10:00:00+02:00", "end": "2026-10-12T12:00:00+02:00", "source": "thermostat"}
     assert described(bench, "chauffage_override_started", **change, ends_at="duration")["message"] \
         == "override started: 22 °C until Monday 12:00 (changed by hand, for 2 h)"
@@ -239,7 +331,7 @@ async def test_the_logbook_says_why_a_change_by_hand_ends_then(bench: Bench):
 async def test_the_logbook_says_why_a_change_by_hand_ends_then_in_french(bench: Bench):
     bench.hass.config.language = "fr"
     await start(bench, "10:00")
-    change = {"entity_id": "climate.salon", "kind": "temperature", "value": 22, "preset": None,
+    change = {"entity_id": "climate.salon", "target": {"temperature": 22}, "preset": None,
               "start": "2026-10-12T10:00:00+02:00", "end": "2026-10-13T22:30:00+02:00", "source": "thermostat"}
     assert described(bench, "chauffage_override_started", **change, ends_at="next_slot")["message"] \
         == "dérogation : 22 °C jusqu'à mardi 22:30 (changée à la main, jusqu'au prochain créneau)"
@@ -326,15 +418,15 @@ async def test_the_logbook_speaks_the_language_of_home_assistant(bench: Bench):
         == "dérogation terminée (depuis la carte)"
     # Numbers as the language writes them, and the day of the end: the same line read on any day
     await bench.go_to("10:00")
-    assert described(bench, "chauffage_override_started", entity_id="climate.salon", kind="temperature",
-                     value=21.5, preset=None, end="2026-10-12T12:00:00+02:00", source="card")["message"] \
+    assert described(bench, "chauffage_override_started", entity_id="climate.salon", target={"temperature": 21.5},
+                     preset=None, end="2026-10-12T12:00:00+02:00", source="card")["message"] \
         == "dérogation : 21,5 °C jusqu'à lundi 12:00 (depuis la carte)"
-    assert described(bench, "chauffage_override_started", entity_id="climate.salon", kind="temperature",
-                     value=21.0, preset=None, end="2026-10-13T06:00:00+02:00", source="card")["message"] \
+    assert described(bench, "chauffage_override_started", entity_id="climate.salon", target={"temperature": 21.0},
+                     preset=None, end="2026-10-13T06:00:00+02:00", source="card")["message"] \
         == "dérogation : 21 °C jusqu'à mardi 06:00 (depuis la carte)"
     await bench.go_to("10:00", day=1)  # read the next day
-    assert described(bench, "chauffage_override_started", entity_id="climate.salon", kind="temperature",
-                     value=21.5, preset=None, end="2026-10-12T12:00:00+02:00", source="card")["message"] \
+    assert described(bench, "chauffage_override_started", entity_id="climate.salon", target={"temperature": 21.5},
+                     preset=None, end="2026-10-12T12:00:00+02:00", source="card")["message"] \
         == "dérogation : 21,5 °C jusqu'à lundi 12:00 (depuis la carte)"
 
 
@@ -373,6 +465,8 @@ def test_every_source_and_reason_in_the_code_has_a_logbook_text_in_every_languag
     for language, texts in logbook.TEXTS.items():
         assert sources <= set(texts["sources"]), language
         assert reasons <= set(texts["reasons"]), language
+        assert set(texts["hvac_modes"]) == {"off", "heat", "cool", "heat_cool", "auto", "dry", "fan_only"}, language
+        assert set(texts["settings"]) == {"fan_mode", "swing_mode", "swing_horizontal_mode"}, language
         assert texts.keys() == logbook.TEXTS["en"].keys(), language
 
 
@@ -382,7 +476,7 @@ async def test_the_diagnostics_hold_the_stored_data_and_the_thermostats_now(benc
     await start(bench, "10:00")
     await bench.manual_setpoint("climate.salon", 21.5)
     found = await diagnostics.async_get_config_entry_diagnostics(bench.hass, bench.entry)
-    assert found["data"]["overrides"]["climate.salon"]["value"] == 21.5
+    assert found["data"]["overrides"]["climate.salon"]["target"] == {"temperature": 21.5}
     assert "climate.salon" in found["data"]["thermostats"]
     assert found["states"]["climate.salon"]["attributes"]["temperature"] == 21.5
     assert found["retry"] == []

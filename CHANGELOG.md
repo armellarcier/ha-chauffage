@@ -11,12 +11,329 @@ Each entry says whether the release **migrates stored data** and what to do when
 
 ### Upgrading
 
-Nothing changes until you add a layer. The stored data is migrated from 6.1 to 6.2, which only
-adds empty lists. A version without layers still reads the file.
+Nothing changes until you add a layer. The stored data goes from 7.1 to 7.2, which only adds
+empty lists. A version without layers still reads the file.
 
 ### Added
 
 - **Layers.** A layer changes a schedule for some rooms and some hours, while a condition is true.
+
+## [0.10.1-beta.1] - 2026-11-28
+
+**A beta: you can turn rooms on and off yourself again** (#159). Install it to try it. The
+stored data does not change format.
+
+### Upgrading
+
+Update from HACS, with beta versions enabled, then restart Home Assistant and reload the page.
+You can upgrade from 0.10.0 directly. No stored data is migrated.
+
+### Added
+
+- **Turn rooms on and off yourself** (#159). Turn off the new setting *Control the HVAC mode*,
+  and Chauffage leaves the HVAC mode to you, as before 0.10. Turning a thermostat off or on by
+  hand is then not an override, and a thermostat that you turned off stays off. A Versatile
+  Thermostat keeps getting its slots while it is off.
+  - Set it for the house in the ⚙ of the Chauffage panel or in the integration's options, or
+    for one thermostat with the ⚙ of its page in the panel.
+  - Before the setting turns off, the panel or the options list the slots that change. A slot without a
+    preset, such as *Off*, is removed. A *Heat* or *Cool* slot loses its HVAC mode.
+  - The setting is on by default: nothing changes when you upgrade.
+
+## [0.10.0] - 2026-11-25
+
+**A slot says what the device does, not only how warm.** A slot can turn a thermostat off, and on
+an air conditioner it chooses *Heat*, *Cool*, *Heat/Cool*, *Dry*, *Auto* or *Fan only*. This
+release gathers 0.10.0-alpha.1 to 0.10.0-alpha.4, below, with the additions listed here. The
+stored data is migrated (version 7). Home Assistant 2025.1 or later.
+
+### Highlights
+
+- **A slot can turn a thermostat off, and choose the HVAC mode of an air conditioner** (#61,
+  #91, #96).
+- **A change by hand is an override on what you changed**: the HVAC mode, the setpoint, or both.
+  Turning a thermostat off by hand is an override too (#91).
+- **A *Next change* sensor for each thermostat, for preheating tools** (#82).
+- **Two new cards, as prototypes**: *Rooms*, one row per thermostat, and *Heating summary*, a
+  floor or the house in one row.
+
+### Upgrading
+
+**From 0.9.0:**
+
+1. **Make a full backup of Home Assistant first.** Version 0.9.0 does not know version 7 of the
+   stored data. To go back to 0.9.0, restore that backup.
+2. Update from HACS, then restart Home Assistant and reload the page.
+3. Read the points to check in the upgrade steps of 0.10.0-alpha.1, below. For example, an air
+   conditioner that heats and cools now heats unless a slot says *Cool*.
+4. The *Planned preset* sensor is deprecated. If one is enabled, a repair in **Settings →
+   Repairs** lists it. Move your automations to the *Next change* sensor. The *Planned preset*
+   sensor will be removed in 0.12 at the earliest.
+
+**From 0.10.0-alpha.4:** update from HACS, then restart Home Assistant and reload the page. No
+stored data is migrated.
+
+### Added
+
+- **The *Rooms* card** (`custom:chauffage-rooms-card`), a prototype. It shows one dense row per
+  thermostat, drawn like Home Assistant's Tile card. Each row says what the thermostat does now
+  and what comes next, for example "Éco → Confort 06:30". Its − and + and its HVAC mode button
+  act as the thermostat's own controls, so Chauffage turns a change into an override.
+- **The *Heating summary* card** (`custom:chauffage-summary-card`), a prototype. It shows a
+  floor or the house in one row: its temperature, how many thermostats heat or cool, the
+  overrides and the schedules. A tap elsewhere runs the card's `tap_action`, for example to open
+  a pop-up of the rooms.
+
+Both cards have a visual editor. See [Installation](docs/installation.md#5-add-a-list-of-rooms-and-a-summary-optional).
+
+### Fixed
+
+- **You can reach every button of a slot again** (#127). On the dashboard card, the save bar
+  hid the bottom of a slot's popover once *More settings* was open, for example *Delete*. A
+  popover now goes over the save bar. When a popover doesn't fit above or below its slot, its
+  settings scroll, and its buttons stay in sight.
+
+## [0.10.0-alpha.4] - 2026-11-22
+
+**A fourth alpha: install it only to try it, on a Home Assistant you can restore.** It deprecates
+the *Planned preset* sensor for the *Next change* sensor.
+
+### Upgrading
+
+Update from HACS, with beta versions enabled, then restart Home Assistant and reload the page.
+You can upgrade from 0.10.0-alpha.3 directly. No stored data is migrated.
+
+The *Planned preset* sensor is deprecated. If one is enabled, a repair in **Settings → Repairs**
+lists it, with the automations and scripts that use it. Move them to the *Next change* sensor.
+Before you disable the *Planned preset* sensors, check that no other integration reads them. The
+sensor will be removed in 0.12 at the earliest.
+
+From 0.9.0, follow the upgrade steps of 0.10.0-alpha.1 below. Make a full backup of Home
+Assistant first.
+
+### Deprecated
+
+- **The *Planned preset* sensor** (#125). The *Next change* sensor answers the same question
+  better: it sees overrides and the slots after midnight.
+
+## [0.10.0-alpha.3] - 2026-11-22
+
+**A third alpha: install it only to try it, on a Home Assistant you can restore.** It adds a
+*Next change* sensor for preheating tools.
+
+### Upgrading
+
+Update from HACS, with beta versions enabled, then restart Home Assistant and reload the page.
+You can upgrade from 0.10.0-alpha.2 directly. No stored data is migrated.
+
+Each scheduled thermostat gets a new *Next change* sensor, enabled by default.
+
+From 0.9.0, follow the upgrade steps of 0.10.0-alpha.1 below. Make a full backup of Home
+Assistant first.
+
+### Added
+
+- **A *Next change* sensor for each thermostat, for preheating tools** (#82). The sensor says
+  when Chauffage next changes the thermostat, and to what. Its attributes are named like a
+  `climate` entity's, for example `hvac_mode`, `preset_mode` and `temperature`, so a tool can
+  send them as they are. With an override, the next change is the end of the override. A
+  preheating tool that applies the next slot early with a parent context creates no override.
+  [Preheating tools](docs/preheating.md) describes the sensor and this convention.
+
+### Changed
+
+- **The documentation has a page for each topic.** The README now presents Chauffage and its
+  installation. The other topics have their own page in `docs/`, in English and in French, for
+  example [Overrides](docs/overrides.md). An old link to a section of the README still works:
+  it lands on a table at the end of the README, which links to the new page.
+
+## [0.10.0-alpha.2] - 2026-11-21
+
+**A second alpha: install it only to try it, on a Home Assistant you can restore.** It fixes what
+the exploratory tests of 0.10.0-alpha.1 found in the override block, and how Chauffage sends a
+new HVAC mode.
+
+### Upgrading
+
+Update from HACS, with beta versions enabled, then restart Home Assistant and reload the page.
+You can upgrade from 0.10.0-alpha.1 directly. No stored data is migrated.
+
+From 0.9.0, follow the upgrade steps of 0.10.0-alpha.1 below. Make a full backup of Home
+Assistant first.
+
+### Fixed
+
+- **The override block shows the temperature of the preset you tap** (#112). With a Versatile
+  Thermostat whose window is open, *Boost* showed the window's frost setpoint, for example 7 °C.
+  A tap on + then made an override at 8 °C.
+- **Back from *Fan only*, an override keeps the setpoint the air conditioner shows** (#112).
+  For example, set *Cool* at 22 °C, then *Fan only*, then *Cool*: the override cools at 22 °C.
+  Before, it went back to the preset planned now. *Dry* and *Auto* work the same way, and so
+  does a new override during a *Fan only* slot. An air conditioner that shows no setpoint still
+  gets the preset planned now.
+- **A thermostat gets its whole setpoint when its HVAC mode changes** (#112). Chauffage now
+  sends a thermostat its target as a Home Assistant scene does. If the thermostat shows the
+  whole target, Chauffage sends nothing. Otherwise, it sends everything: the HVAC mode, the
+  setpoint, the preset and the fan. Before, an air conditioner that already showed 20 °C in
+  *Fan only* only got *Cool*, and could then cool at another setpoint.
+- **In French, the full names of the HVAC modes are Home Assistant's** (#91). A sentence of the
+  card, the logbook and the `chauffage.set_override` action say *Ventilation uniquement* and
+  *Automatique*, as the more-info dialog of Home Assistant does. The logbook said
+  "ventilation", which read like the fan speed in "ventilation 3". The buttons keep their short
+  names, for example *Clim* and *Ventilation*.
+
+## [0.10.0-alpha.1] - 2026-11-21
+
+**An alpha: install it only to try it, on a Home Assistant you can restore.** This version
+changes a lot: how Chauffage reads and sends the HVAC mode, and how a change by hand becomes an
+override. The automated tests and a test Home Assistant pass, but no real installation has run
+it yet.
+
+**A slot says what the device does, not only how warm.** A slot can turn a thermostat off, and
+on an air conditioner it chooses *Heat*, *Cool*, *Heat/Cool*, *Dry*, *Auto* or *Fan only*. The
+stored data is migrated (version 7).
+
+### Upgrading
+
+1. **Make a full backup of Home Assistant first.** Version 0.9.0 does not know version 7 of the
+   stored data. To go back to 0.9.0, restore that backup.
+2. Update from HACS, with beta versions enabled, then restart Home Assistant and reload the
+   page.
+3. Watch your thermostats for a day. If one does something you don't expect, its logbook says
+   what Chauffage sent and why. Please report it in an issue.
+
+Your weeks don't change, and neither do the heating temperatures of your presets. Check these
+points if they concern you:
+
+- **An air conditioner that heats and cools now heats unless a slot says *Cool*.** It switches
+  to heat at the restart that follows this update. To make it cool, open the ⋮ menu of a day of
+  its week, tap *All cool*, then *Save*.
+- **A thermostat turned off by hand turns back on** at the restart that follows this update.
+  From now on, turning a thermostat off by hand is an override, which ends at its next slot. To
+  keep a thermostat off, pause its control or give it a schedule whose slots are *Off*. A
+  thermostat that a script turns off stays off until its next slot, as before.
+- ***Eco*, *Comfort* and *Boost* get a temperature when cooling**: 27, 25 and 23 °C. *Frost
+  protection* and your own presets get none, so an air conditioner doesn't offer them in *Cool*.
+  Check them in the *Presets* tab.
+- **Your automations keep working.** The override events and sensors gain a `target` attribute
+  and keep `kind` and `value`. `chauffage.set_override` now refuses a call that contradicts
+  itself, for example `off` with a temperature (see [Services](README.md#services)).
+
+### Added
+
+- **A slot can turn a thermostat off** (#91, #96). See
+  [Turn a thermostat off from a slot](README.md#turn-a-thermostat-off-from-a-slot).
+- **A slot chooses the HVAC mode of an air conditioner**, and its fan and vanes (#61, #91). See
+  [The HVAC mode first](README.md#the-hvac-mode-first-the-air-conditioners) and
+  [Fan only, dry and auto](README.md#fan-only-dry-and-auto).
+- **A preset has a temperature and a color when heating, and when cooling** (#91). See
+  [What a preset does on each thermostat](README.md#what-a-preset-does-on-each-thermostat).
+- **Turning a thermostat off by hand is an override** (#91). The new setting *Turned off* says
+  how long it lasts. See [Turn a thermostat off by hand](README.md#turn-a-thermostat-off-by-hand).
+- **A change by hand is an override on what you changed** (#91): the HVAC mode, the setpoint,
+  or both.
+- **The thermostat card says why a Versatile Thermostat protects itself**: "Window open" or
+  "Auto stop".
+- **`chauffage.set_override` takes an HVAC mode**, and a range for *Heat/Cool*. The new event
+  `chauffage_override_end_changed` says when only the end of an override changes. See
+  [Services](README.md#services) and [Events](README.md#events).
+- **Short slots are easier to open and to cut on a phone.**
+
+### Changed
+
+- **Chauffage applies a slot like a scene**, in Home Assistant's order: the HVAC mode, then the
+  setpoint, then the preset. A thermostat that lists the preset `none`, for example a Daikin,
+  leaves its preset before it gets a setpoint.
+- **A Versatile Thermostat turned off by its window or its auto start/stop is left alone**
+  (#92). Versatile Thermostat turns it back on.
+- **"Pause" is now "Pause control".**
+- **On a thermostat card, an override is folded.** *Change* unfolds it.
+
+### Fixed
+
+- **An override you set for a while keeps its end.** A thermostat that left the override by
+  itself and came back to it, for example a Versatile Thermostat leaving its safety mode, cut
+  the override short: a 72-hour override ended 2 hours later.
+
+## [0.9.0] - 2026-11-18
+
+**You choose when an override ends, and what other users may change.** This release gathers
+0.9.0-beta.1 to 0.9.0-beta.4, below, with one addition since 0.9.0-beta.4: the panel's name in
+the sidebar. No stored data is migrated. Home Assistant 2025.1 or later.
+
+### Highlights
+
+- **Choose how long an override lasts** (#83): for the override duration, until the next slot,
+  or the first of the two. A new settings dialog holds this setting.
+- **An access level for users who are not administrators** (#99): *Use*, *Plan* or *Set up*.
+- **The *Frost protection* window of a Versatile Thermostat no longer makes an override** (#92).
+- **You can rename the Chauffage panel in the sidebar** (#104).
+
+### Upgrading
+
+Update from HACS, restart Home Assistant, then reload the browser page. You can upgrade from 0.8
+or from any 0.9.0 beta directly.
+
+- **Overrides keep lasting the override duration, 2 hours by default.** The new setting *End of
+  overrides* changes nothing until you choose another end.
+- **Users who are not administrators keep the rights they had.** The access level starts on
+  *Use*: overrides, pause and active schedule.
+
+### Added
+
+- **You can rename the Chauffage panel in the sidebar** (#104). Set the option *Name in the
+  sidebar*, for example to *Planning* if you already have a dashboard called *Thermostats*. The
+  panel and the cards' links use the same name, even when the panel is out of the sidebar. To
+  get *Chauffage* back, empty the field.
+
+## [0.9.0-beta.4] - 2026-11-13
+
+The fourth beta of 0.9.0, with **a fix for the open windows of Versatile Thermostat** (#92).
+
+### Upgrading
+
+Update from HACS, with beta versions enabled, then restart Home Assistant and reload the page.
+
+No stored data is migrated.
+
+### Fixed
+
+- **The *Frost protection* window of a Versatile Thermostat no longer makes an override on a
+  temperature slot** (#92). With this window action, VTherm sets its frost setpoint while the
+  window is open. On a temperature slot, Chauffage took this setpoint for a change by hand. If
+  the slot changed while the window was open, the thermostat then kept the old slot's setpoint
+  for 2 hours once the window closed. Chauffage now reads the preset and the setpoint VTherm was
+  asked for, in its `requested_state`. VTherm publishes `requested_state` since its version 8.
+
+  With the *Turn off* window action, a valve that reports its own setpoint when it turns off
+  could also make an override. Versatile Thermostat 10.6.4 fixes this case.
+
+## [0.9.0-beta.3] - 2026-11-11
+
+The third beta of 0.9.0, with **the access level of users who are not administrators** (#99).
+
+### Upgrading
+
+Update from HACS, with beta versions enabled, then restart Home Assistant and reload the page.
+
+No stored data is migrated. The access level starts on *Use*, so users who are not
+administrators can do what they did before.
+
+### Added
+
+- **An access level for users who are not administrators** (#99). An administrator chooses what
+  the other users may change: *Use* (overrides, pause, active schedule, as before), *Plan* (also
+  the weeks and the schedules, from the cards) or *Set up* (also the Chauffage panel). Choose it
+  in the settings of the Chauffage panel, or in the integration's options. See
+  [Who may change what](README.md#who-may-change-what).
+
+### Fixed
+
+- **A user who is not an administrator can no longer start editing a week that the save then
+  refuses.** With *Use*, the weeks are read only.
+- **A read-only user can no longer change an override with `chauffage.set_override` or
+  `chauffage.clear_override`.** These services now need the control of the thermostat, as Home
+  Assistant's services that target an entity do. Automations are not affected.
 
 ## [0.9.0-beta.2] - 2026-11-05
 

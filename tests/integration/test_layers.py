@@ -191,10 +191,11 @@ async def test_the_planned_preset_follows_the_layers_that_apply(bench: Bench):
     """10:00, the schedule's eco until 17:30. The layer gives comfort until 17:00, then its gap."""
     await start(bench)
     await occupied_layer(bench)
-    assert bench.runtime.planned("climate.salon")[:2] == ("eco", "comfort")
+    current, following, _ = bench.runtime.planned("climate.salon")
+    assert (current.preset, following.preset) == ("eco", "comfort")
     await presence(bench, "on")
-    current, next_preset, next_start = bench.runtime.planned("climate.salon")
-    assert (current, next_preset, next_start.strftime("%H:%M")) == ("comfort", "eco", "17:00")
+    current, following, next_start = bench.runtime.planned("climate.salon")
+    assert (current.preset, following.preset, next_start.strftime("%H:%M")) == ("comfort", "eco", "17:00")
     await presence(bench, "off")
     assert bench.runtime.planned("climate.salon")[2].strftime("%H:%M") == "17:30"
 
@@ -217,4 +218,4 @@ async def test_a_paused_thermostat_still_says_what_is_planned_with_the_layers(be
     await start(bench, "on")
     await occupied_layer(bench)
     await bench.runtime.set_paused("climate.salon", True)
-    assert bench.runtime.planned("climate.salon")[0] == "comfort"
+    assert bench.runtime.planned("climate.salon")[0].preset == "comfort"

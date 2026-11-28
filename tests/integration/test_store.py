@@ -81,36 +81,70 @@ def test_version_5_keeps_each_thermostat_s_data_together():
     assert (v5["overrides"], v5["revision"]) == (v4["overrides"], v4["revision"])
 
 
-def test_version_6_2_gives_every_schedule_its_layers_and_none_are_set():
+def test_version_7_holds_targets_as_partial_states():
+    """A slot sets more than a preset (#91): what a preset means for a thermostat, an override and
+    a command not applied yet become partial states of the thermostat, as a scene holds them.
+    The values do not change."""
+    v6 = fixture(6)["data"]
+    salon = v6["thermostats"]["climate.salon"]
+    v6 = {**v6,
+          "thermostats": {"climate.salon": {**salon, "mapping": {"eco": {"preset": "away"}, "comfort": {"temperature": 19.5}}}},
+          "pending": {"climate.salon": [{"kind": "preset", "value": "comfort", "sent": "2026-10-12T06:30:00+02:00"}]}}
+    v7 = migrate(v6, 6, target=7)
+    assert v7["thermostats"]["climate.salon"]["mapping"] == {"eco": {"preset_mode": "away"}, "comfort": {"temperature": 19.5}}
+    assert v7["overrides"]["climate.salon"] == {
+        "target": {"temperature": 21.5}, "start": "2026-10-12T09:30:00+02:00", "end": "2026-10-12T11:30:00+02:00"}
+    assert v7["pending"]["climate.salon"] == [{"target": {"preset_mode": "comfort"}, "sent": "2026-10-12T06:30:00+02:00"}]
+    assert v7["thermostats"]["climate.salon"]["weeks"] == salon["weeks"]
+    assert "hvac_mode" not in v7["thermostats"]["climate.salon"]  # Chauffage learns no HVAC mode
+
+
+def test_version_7_2_gives_every_schedule_its_layers_and_none_are_set():
     """Schedule layers: an upgrade adds none, so every thermostat follows its schedule as before."""
-    v6_2 = migrate(fixture(6)["data"], 6)
-    assert all(schedule["layers"] == [] for schedule in v6_2["schedules"])
-    assert all(thermostat["layer_weeks"] == {} for thermostat in v6_2["thermostats"].values())
+    v7_2 = migrate(fixture(7)["data"], 7)
+    assert all(schedule["layers"] == [] for schedule in v7_2["schedules"])
+    assert all(thermostat["layer_weeks"] == {} for thermostat in v7_2["thermostats"].values())
 
 
 async def test_a_file_saved_by_this_version_is_read_back_as_is(hass: HomeAssistant, hass_storage):
-    hass_storage["chauffage"] = fixture("6.2")
-    assert await ChauffageStore(hass).async_load() == fixture("6.2")["data"]
+    hass_storage["chauffage"] = fixture("7.2")
+    assert await ChauffageStore(hass).async_load() == fixture("7.2")["data"]
+
+
+def with_a_layer(data: dict) -> dict:
+    data["schedules"][0]["layers"] = [{"id": "office_occupied", "name": "Office occupied", "enabled": True, "condition": None}]
+    data["thermostats"]["climate.salon"]["layer_weeks"] = {"office_occupied": [[["00:00", None]]] * 7}
+    return data
 
 
 def test_layers_kept_through_a_downgrade_are_kept_on_the_way_back():
-    """Layers are a minor version (6.2): a version without them reads the file, keeps what it does
-    not know and saves it as 6.1. Installing layers again keeps the layers still there."""
-    layered = fixture("6.2")["data"]
-    layered["schedules"][0]["layers"] = [{"id": "office_occupied", "name": "Office occupied", "enabled": True, "condition": None}]
-    layered["thermostats"]["climate.salon"]["layer_weeks"] = {"office_occupied": [[["00:00", None]]] * 7}
-    assert migrate(layered, 6, minor_version=1) == layered
+    """Layers are a minor version (7.2): a version without them reads the file, keeps what it does
+    not know and saves it as 7.1. Installing layers again keeps the layers still there."""
+    layered = with_a_layer(fixture("7.2")["data"])
+    assert migrate(layered, 7, minor_version=1) == layered
+
+
+def test_the_layers_of_the_preview_build_go_through_version_7():
+    """The layers were tried in a build on version 6 (6.2): version 7 keeps what it does not know,
+    so those layers come through."""
+    preview = with_a_layer(migrate(fixture(6)["data"], 6, target=6))
+    for schedule in preview["schedules"][1:]:
+        schedule["layers"] = []
+    for thermostat in preview["thermostats"].values():
+        thermostat.setdefault("layer_weeks", {})
+    migrated = migrate(preview, 6, minor_version=2)
+    assert migrated["schedules"][0]["layers"] == preview["schedules"][0]["layers"]
+    assert migrated["thermostats"]["climate.salon"]["layer_weeks"] == preview["thermostats"]["climate.salon"]["layer_weeks"]
 
 
 def test_a_newer_minor_version_is_read_by_a_version_without_its_migration():
-    """What a version without layers does with a 6.2 file: same major version, so no error."""
-    assert migrate(fixture("6.2")["data"], 6, minor_version=2) == fixture("6.2")["data"]
+    """What a version without layers does with a 7.2 file: same major version, so no error."""
+    assert migrate(fixture("7.2")["data"], 7, minor_version=2) == fixture("7.2")["data"]
 
 
 def test_the_weeks_of_layers_lost_during_a_downgrade_do_not_come_back():
     """A version without layers drops them when the schedules are edited, not their weeks: a new
     layer with the same name must not get those weeks."""
-    data = fixture("6.2")["data"]
+    data = fixture("7.2")["data"]
     data["thermostats"]["climate.salon"]["layer_weeks"] = {"gone": [[["00:00", "boost"]]] * 7}
-    assert migrate(data, 6, minor_version=1)["thermostats"]["climate.salon"]["layer_weeks"] == {}
-
+    assert migrate(data, 7, minor_version=1)["thermostats"]["climate.salon"]["layer_weeks"] == {}

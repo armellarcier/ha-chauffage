@@ -1,7 +1,7 @@
 {
   "domain": "chauffage",
   "name": "Chauffage",
-  "after_dependencies": ["frontend", "recorder"],
+  "after_dependencies": ["automation", "frontend", "recorder", "script"],
   "codeowners": ["@armellarcier"],
   "config_flow": true,
   "dependencies": ["http", "websocket_api"],
@@ -11,5 +11,5 @@
   "issue_tracker": "https://github.com/armellarcier/ha-chauffage/issues",
   "requirements": [],
   "single_config_entry": true,
-  "version": "0.9.0-beta.2"
+  "version": "0.10.1-beta.1"
 }

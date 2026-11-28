@@ -23,19 +23,35 @@
         "data": {
           "override_duration": "Durée des dérogations",
           "manual_override_end": "Fin des dérogations",
+          "off_override_end": "Thermostat éteint",
+          "hvac_mode_control": "Contrôler le mode HVAC",
           "use_presets": "Utiliser les préréglages des thermostats",
-          "show_in_sidebar": "Afficher Chauffage dans la barre latérale"
+          "show_in_sidebar": "Afficher Chauffage dans la barre latérale",
+          "sidebar_title": "Nom dans la barre latérale",
+          "access_level": "Niveau d'accès des utilisateurs non administrateurs"
         },
         "data_description": {
           "override_duration": "Combien de temps dure une dérogation, au plus. Une consigne changée à la main devient une dérogation.",
           "manual_override_end": "Quand s'arrête une dérogation. Un créneau qui commence dans moins de 15 min ne compte pas.",
+          "off_override_end": "Quand un thermostat éteint reprend son planning : à la main, depuis la carte, ou par une automatisation qui l'éteint sans donner de fin.",
+          "hvac_mode_control": "Désactivé : Chauffage n'allume ni n'éteint jamais un thermostat, et ne le fait jamais passer du chauffage à la clim.",
           "use_presets": "Un préréglage utilise le préréglage du thermostat qui porte le même nom s'il en a un (Versatile Thermostat : comfort, eco, boost, frost). Désactivé, tous les thermostats sont pilotés en température, réglée dans le panneau Chauffage (onglet Préréglages).",
-          "show_in_sidebar": "Pour les administrateurs. Désactivé, vous ouvrez toujours le panneau Chauffage depuis les cartes et depuis l'appareil d'un thermostat programmé (Visiter)."
+          "show_in_sidebar": "Pour les administrateurs, et pour tous les utilisateurs avec le niveau d'accès Configurer. Désactivé, vous ouvrez toujours le panneau Chauffage depuis les cartes et depuis l'appareil d'un thermostat programmé (Visiter).",
+          "access_level": "Ce que peuvent modifier les utilisateurs qui ne sont pas administrateurs. Les administrateurs peuvent toujours tout modifier. Avec Configurer, leurs changements touchent toutes les pièces."
         }
+      },
+      "hvac_mode_control": {
+        "title": "Désactiver Contrôler le mode HVAC ?",
+        "description": "Ces créneaux changent :\n\n{changes}\n\nFermez cette fenêtre pour annuler."
       }
     },
     "error": {
-      "invalid_override_duration": "Choisissez un nombre entier de minutes."
+      "invalid_override_duration": "Choisissez un nombre entier de minutes.",
+      "sidebar_title_too_long": "Choisissez un nom de 40 caractères au plus.",
+      "not_running": "Chauffage ne tourne pas : ce réglage ne peut pas changer maintenant."
+    },
+    "abort": {
+      "not_running": "Chauffage s'est arrêté : rien n'a changé."
     }
   },
   "entity": {
@@ -54,6 +70,14 @@
           "next_slot_within_duration": "Pendant la durée, ou moins si un créneau commence avant",
           "next_slot": "Jusqu'au prochain créneau"
         }
+      },
+      "off_override_end": {
+        "name": "Thermostat éteint",
+        "state": {
+          "duration": "Pendant la durée des dérogations",
+          "next_slot_within_duration": "Pendant la durée, ou moins si un créneau commence avant",
+          "next_slot": "Jusqu'au prochain créneau"
+        }
       }
     },
     "number": {
@@ -67,7 +91,7 @@
       "override": {
         "name": "Dérogation",
         "state_attributes": {
-          "kind": { "name": "Type" }, "value": { "name": "Valeur" }, "preset": { "name": "Préréglage" }, "end": { "name": "Fin" }
+          "target": { "name": "Cible" }, "kind": { "name": "Type" }, "value": { "name": "Valeur" }, "preset": { "name": "Préréglage" }, "end": { "name": "Fin" }
         }
       }
     },
@@ -78,7 +102,9 @@
         "state_attributes": {
           "preset_name": { "name": "Nom du préréglage" },
           "target": { "name": "Consigne" },
+          "hvac_mode": { "name": "Mode HVAC" },
           "next_preset": { "name": "Préréglage suivant" },
+          "next_hvac_mode": { "name": "Mode HVAC suivant" },
           "next_preset_name": { "name": "Nom du préréglage suivant" },
           "next_start": { "name": "Début du créneau suivant" },
           "temperatures": { "name": "Températures des préréglages" }
@@ -86,7 +112,19 @@
       },
       "override_end": {
         "name": "Fin de dérogation",
-        "state_attributes": { "kind": { "name": "Type" }, "value": { "name": "Valeur" }, "preset": { "name": "Préréglage" } }
+        "state_attributes": { "target": { "name": "Cible" }, "kind": { "name": "Type" }, "value": { "name": "Valeur" }, "preset": { "name": "Préréglage" } }
+      },
+      "next_change": {
+        "name": "Prochain changement",
+        "state_attributes": {
+          "preset": { "name": "Préréglage" },
+          "preset_name": { "name": "Nom du préréglage" },
+          "hvac_mode": { "name": "Mode HVAC" },
+          "preset_mode": { "name": "Préréglage du thermostat" },
+          "temperature": { "name": "Température" },
+          "target_temp_low": { "name": "Température cible basse" },
+          "target_temp_high": { "name": "Température cible haute" }
+        }
       }
     }
   },
@@ -94,6 +132,14 @@
     "package_installed": {
       "title": "Retirer le package ha-chauffage",
       "description": "L'intégration Chauffage programme désormais vos thermostats ; les automatisations du package ont été désactivées. Pour terminer : supprimez `packages/chauffage/` et `www/chauffage/` de votre dossier de configuration, retirez la ligne `/local/chauffage/chauffage-loader.js` de `frontend: extra_module_url` et les trois lignes `sensor.*_chauffage` de `recorder: exclude` dans `configuration.yaml`, puis redémarrez Home Assistant. Dans vos propres automatisations, remplacez `input_select.mode_chauffage` par `{schedule_entity}`."
+    },
+    "deprecated_planned_preset": {
+      "title": "Le capteur Préréglage prévu est déprécié",
+      "description": "Chauffage retirera le capteur *Préréglage prévu* dans une future version. Utilisez plutôt le capteur *Prochain changement* de chaque thermostat.\n\nCes capteurs sont activés :\n{sensors}\n\nLes désactiver ferme cet avertissement. Avant, vérifiez qu'aucune autre intégration ne les lit."
+    },
+    "deprecated_planned_preset_used": {
+      "title": "Le capteur Préréglage prévu est déprécié",
+      "description": "Chauffage retirera le capteur *Préréglage prévu* dans une future version. Utilisez plutôt le capteur *Prochain changement* de chaque thermostat.\n\nCes capteurs sont activés :\n{sensors}\n\nCes automatisations et scripts les utilisent :\n{users}\n\nModifiez-les. Désactiver les capteurs fermera ensuite cet avertissement. Avant, vérifiez qu'aucune autre intégration ne les lit."
     },
     "missing": {
       "title": "Le thermostat programmé {entity_id} a disparu",
@@ -109,6 +155,13 @@
     }
   },
   "selector": {
+    "access_level": {
+      "options": {
+        "use": "Utiliser (par défaut) : dérogations, pause, planning actif",
+        "plan": "Programmer : aussi les semaines et les plannings, depuis les cartes",
+        "set_up": "Configurer : aussi le panneau Chauffage (préréglages, règles, thermostats)"
+      }
+    },
     "manual_override_end": {
       "options": {
         "duration": "Pendant la durée des dérogations",
@@ -118,16 +171,22 @@
     },
     "preset": {
       "options": { "comfort": "Confort", "eco": "Éco", "boost": "Boost", "frost": "Hors-gel" }
+    },
+    "hvac_mode": {
+      "options": { "off": "Éteint", "heat": "Chauffage", "cool": "Climatisation", "heat_cool": "Chauffage/Climatisation", "auto": "Automatique", "dry": "Déshumidification", "fan_only": "Ventilation uniquement" }
     }
   },
   "services": {
     "set_override": {
       "name": "Créer une dérogation",
-      "description": "Règle la température ou le préréglage d'un thermostat programmé pour un temps donné, puis il reprend son planning.",
+      "description": "Règle la température ou le préréglage d'un thermostat programmé, l'éteint ou l'allume, pour un temps donné, puis il reprend son planning.",
       "fields": {
         "entity_id": { "name": "Thermostat", "description": "Un thermostat programmé par Chauffage." },
         "temperature": { "name": "Température", "description": "Température de consigne (ou indiquer un préréglage)." },
         "preset": { "name": "Préréglage", "description": "Un préréglage de Chauffage, réglé sur ce qu'il signifie pour ce thermostat (ou un préréglage du thermostat lui-même) ; ou indiquer une température." },
+        "hvac_mode": { "name": "Mode HVAC", "description": "Avec Éteint, le thermostat s'éteint. Avec un autre mode HVAC, il s'allume dans ce mode. Sans mode HVAC, le thermostat est allumé. Éteint seul, sans durée ni fin, dure ce que dit le réglage Thermostat éteint. Éteint, ventilation, déshumidification et auto ne prennent ni température ni préréglage. Chauffe/clim prend un préréglage, ou une température basse et une haute." },
+        "target_temp_low": { "name": "Température basse", "description": "Avec le mode HVAC chauffe/clim : la température sous laquelle le thermostat chauffe." },
+        "target_temp_high": { "name": "Température haute", "description": "Avec le mode HVAC chauffe/clim : la température au-dessus de laquelle le thermostat refroidit." },
         "duration": { "name": "Durée", "description": "Combien de temps, en minutes (par défaut : l'option de l'intégration)." },
         "end": { "name": "Fin", "description": "Quand la dérogation se termine (au lieu d'une durée)." }
       }
@@ -166,6 +225,18 @@
     "thermostat_failed": { "message": "{entity_id} n'a pas accepté le changement." },
     "unknown_schedule": { "message": "Aucun planning n'a l'identifiant {schedule}." },
     "active_schedule_off": { "message": "{schedule} est le planning actif : allumez un autre planning pour en changer." },
-    "invalid_override_duration": { "message": "{value} minutes n'est pas une durée de dérogation valable. Choisissez un nombre entier de minutes." }
+    "invalid_override_duration": { "message": "{value} minutes n'est pas une durée de dérogation valable. Choisissez un nombre entier de minutes." },
+    "no_setpoint_in_hvac_mode": { "message": "Le mode HVAC {hvac_mode} ne prend ni température ni préréglage. Envoyez {hvac_mode} seul." },
+    "range_in_heat_cool": { "message": "target_temp_low et target_temp_high vont avec hvac_mode heat_cool, sans préréglage." },
+    "no_range": { "message": "{entity_id} ne prend pas de plage de températures : il ne peut pas suivre le mode HVAC heat_cool." },
+    "temperature_in_heat_cool": { "message": "{entity_id} est en mode HVAC heat_cool, qui prend une plage de températures. Envoyez target_temp_low et target_temp_high avec hvac_mode heat_cool, ou une température avec un autre mode HVAC." },
+    "preset_not_in_hvac_mode": { "message": "Le préréglage {preset} n'a pas de valeur pour le mode HVAC {hvac_mode} sur {entity_id}." },
+    "hvac_mode_not_listed": { "message": "{entity_id} n'a pas le mode HVAC {hvac_mode}. Ses modes HVAC : {hvac_modes}." },
+    "hvac_mode_not_controlled": { "message": "Chauffage ne contrôle pas le mode HVAC de {entity_id} : envoyez un préréglage ou une température." },
+    "range_incomplete": { "message": "Envoyez target_temp_low et target_temp_high ensemble." },
+    "range_inverted": { "message": "target_temp_low doit être sous target_temp_high." },
+    "heat_cool_takes_a_range": { "message": "Le mode HVAC heat_cool prend un préréglage, ou target_temp_low et target_temp_high, pas une température." },
+    "end_in_the_past": { "message": "La fin de la dérogation est déjà passée." },
+    "duration_and_end": { "message": "Donnez une durée ou une fin, pas les deux." }
   }
 }

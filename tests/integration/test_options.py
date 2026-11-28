@@ -23,7 +23,8 @@ async def test_the_options_form(bench: Bench):
     flow = await options.async_init(bench.entry.entry_id)
     assert flow["type"] == "form"
     assert {str(key) for key in flow["data_schema"].schema} == {
-        "override_duration", "manual_override_end", "use_presets", "show_in_sidebar"}
+        "override_duration", "manual_override_end", "off_override_end", "hvac_mode_control", "use_presets", "show_in_sidebar", "sidebar_title",
+        "access_level"}
     result = await options.async_configure(flow["flow_id"], {"override_duration": 30, "manual_override_end": "next_slot",
                                                              "use_presets": True})
     assert result["type"] == "create_entry"
@@ -46,7 +47,7 @@ async def test_the_options_form_offers_the_three_ends_of_a_change_by_hand(bench:
     key = next(k for k in flow["data_schema"].schema if str(k) == "manual_override_end")
     assert flow["data_schema"].schema[key].config["options"] == ["duration", "next_slot_within_duration", "next_slot"]
     # The duration first, then the ends that use it, as in the panel
-    assert [str(k) for k in flow["data_schema"].schema][:2] == ["override_duration", "manual_override_end"]
+    assert [str(k) for k in flow["data_schema"].schema][:3] == ["override_duration", "manual_override_end", "off_override_end"]
 
 
 async def test_without_presets_every_thermostat_is_driven_by_temperature(bench: Bench):
@@ -68,6 +69,17 @@ async def test_the_temperature_of_each_preset_is_learned_while_it_is_active(benc
     # A manual setpoint (preset "none") is not a preset's temperature
     await bench.manual_setpoint("climate.salon", 23)
     assert bench.runtime.learned_temperatures["climate.salon"]["comfort"] == 20.5
+
+
+async def test_a_vtherm_on_another_preset_than_asked_teaches_no_temperature(bench: Bench):
+    """VTherm's central mode in frost protection shows frost at 7 °C, while it was asked for
+    comfort: 7 °C is not the temperature of comfort (#92)."""
+    bench.versatile_thermostat("climate.salon")
+    await start(bench)
+    bench.thermostat("climate.salon", "frost", 7.0,
+                     requested_state={"hvac_mode": "heat", "target_temperature": None, "preset": "comfort"})
+    await bench.hass.async_block_till_done()
+    assert "comfort" not in bench.runtime.learned_temperatures["climate.salon"]
 
 
 async def test_learned_temperatures_are_given_to_the_card(bench: Bench):
@@ -127,7 +139,7 @@ async def test_the_card_sets_what_a_preset_means_for_a_thermostat(bench: Bench, 
     await bench.hass.async_block_till_done()
     assert bench.temperature_calls[-1] == ("climate.salon", 16.5)
     await client.send_json_auto_id({"type": "chauffage/mapping/set", "entity_id": "climate.salon",
-                                    "mapping": {"eco": {"preset": "unknown_climate_preset_is_fine"}, "sleep": {"temperature": 1}}})
+                                    "mapping": {"eco": {"preset_mode": "unknown_climate_preset_is_fine"}, "sleep": {"temperature": 1}}})
     reply = await client.receive_json()
     assert not reply["success"] and reply["error"]["code"] == "invalid_format"
 

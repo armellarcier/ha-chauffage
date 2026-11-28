@@ -338,9 +338,59 @@ describe('the Chauffage panel', () => {
     });
   });
 
+  describe('telling existing users about the new off behavior (#91)', () => {
+    test('the Thermostats tab says once: a thermostat turned off by hand turns back on; its link opens the overrides page, in the user\'s language', () => {
+      const el = panel(setup(), '/thermostats');
+      assert.match(text($(el, '.notice.new-off')), /Nouveau : un thermostat éteint à la main se rallume à la fin de sa dérogation\. Pour le laisser éteint, désactivez Contrôler le mode HVAC\./);
+      assert.equal(text($(el, '.new-off em')), 'Contrôler le mode HVAC');
+      const link = $(el, '.new-off a');
+      assert.equal(text(link), 'En savoir plus');
+      assert.match(link.href, /\/docs\/overrides\.fr\.md#%C3%A9teindre-un-thermostat-%C3%A0-la-main$/);
+      assert.equal(link.target, '_blank');
+      el.remove();
+      const en = panel(setup({ locale: { language: 'en' } }), '/thermostats');
+      assert.match(text($(en, '.notice.new-off')), /^New: a thermostat turned off by hand turns back on at the end of its override\. To keep it off, turn off Control the HVAC mode\./);
+      assert.match($(en, '.new-off a').href, /\/docs\/overrides\.md#turn-a-thermostat-off-by-hand$/);
+    });
+
+    test('its Réglages button, next to Fermer, opens the settings at Contrôler le mode HVAC', async () => {
+      const hass = setup();
+      const manager = fakeDialogManager(hass);
+      const el = panel(hass, '/thermostats');
+      const button = $(el, '.new-off .btn[data-open-settings="hvac"]');
+      assert.equal(text(button), 'Réglages');
+      assert.equal(button.nextElementSibling, $(el, '.new-off [data-close-notice]'));
+      button.click();
+      await tick();
+      assert.deepEqual(manager.shown.map((d) => [d.dialogTag, d.dialogParams.section]), [['chauffage-settings-dialog', 'hvac']]);
+    });
+
+    test('closed, it stays closed on this browser', () => {
+      const el = panel(setup(), '/thermostats');
+      $(el, '.new-off [data-close-notice]').click();
+      assert.equal($(el, '.new-off'), null);
+      el.remove(); // the panel opened again, in the same browser
+      assert.equal($(panel(setup(), '/thermostats'), '.new-off'), null);
+    });
+
+    test('a new user gets the next steps instead', () => {
+      const hass = setup({ weeks: {} });
+      const el = panel(hass, '/thermostats');
+      const box = $(el, '.welcome input[data-pick="climate.salon"]');
+      box.checked = true;
+      box.dispatchEvent(new Event('change', { bubbles: true }));
+      $(el, '[data-start]').click();
+      hass.push(integrationData({ weeks: { 'climate.salon': { Normal: WEEK } } }));
+      assert.ok($(el, '.next-steps'));
+      assert.equal($(el, '.new-off'), null);
+    });
+  });
+
   describe('telling existing users about the new setting (#83)', () => {
     test('the Thermostats tab says once: new, choose how long a setpoint changed by hand lasts; its link opens the settings', async () => {
-      const hass = setup();
+      // A user with Set up, who is not an admin: an admin is told of the access level instead (#99)
+      const hass = setup({ data: { ...integrationData({ weeks: WEEKS }), access_level: 'set_up' } });
+      hass.user = { is_admin: false };
       const manager = fakeDialogManager(hass);
       const el = panel(hass, '/thermostats');
       assert.match(text($(el, '.notice.new-setting')), /Nouveau : choisissez combien de temps dure une dérogation\./);
@@ -479,13 +529,13 @@ describe('the Chauffage panel', () => {
       const el = panel(setup(), '/thermostats/climate.salon');
       await tick();
       assert.deepEqual($(el, '.tile .tile-card').config, { type: 'tile', entity: 'climate.salon', state_content: ['current_temperature', 'hvac_action'] });
-      assert.equal(text($(el, '.control')), 'Mettre en pause'); // a badge only for the exception, Paused
+      assert.equal(text($(el, '.control')), 'Suspendre le pilotage'); // a badge only for the exception, Paused
       assert.match(text($(el, '.about')), /Appareils : Vanne salon \(TRV\), Salon \(Thermostat programmé\)/);
     });
 
     test('a paused thermostat: Resume, a Paused badge that stands out, said once and not under each week', () => {
       const el = panel(setup({ paused: ['climate.salon'] }), '/thermostats/climate.salon');
-      assert.equal(text($(el, '.control')), 'Piloter En pause');
+      assert.equal(text($(el, '.control')), 'Reprendre le pilotage Pilotage suspendu');
       assert.ok($(el, '.control .badge.paused'));
       for (const card of weeks(el)) assert.equal($(card, '.paused-note'), null);
     });
@@ -621,6 +671,36 @@ describe('the Chauffage panel', () => {
       assert.equal(text($(el, '.sheet-savebar .dirty')), 'Non enregistré : Absent');
       assert.equal(text($(away, '.msg')), 'Semaine Normal copiée ici');
       assert.deepEqual(away._week('climate.salon'), normal._week('climate.salon'));
+    });
+
+    test('the popover of a slot goes over the sheet\'s save bar', () => {
+      const el = panel(setup(), '/thermostats/climate.salon');
+      const [, away] = weeks(el);
+      away.shadowRoot.querySelector('.bar[data-climate="climate.salon"] .seg[data-idx="0"]').click();
+      away.shadowRoot.querySelector('.editor [data-act="preset"][data-preset="eco"]').click();
+      assert.ok($(el, '.sheet-savebar'));
+      const z = (root, selector) => Number(new RegExp(`\\n  ${selector} \\{[^}]*z-index:(\\d+)`)
+        .exec($$(root, 'style').map((s) => s.textContent).join('\n'))[1]);
+      assert.ok(z(away, '\\.editor') > z(el, '\\[data-fill="savebar"\\]'));
+    });
+
+    test('the ⋮ of a week sets every slot of an air conditioner\'s week to heat or to cool, unsaved', () => {
+      const hass = setup();
+      hass.states['climate.salon'].attributes.hvac_modes = ['off', 'heat', 'cool'];
+      const el = panel(hass, '/thermostats/climate.salon');
+      $(el, '[data-copy-menu="away"]').click();
+      assert.deepEqual($$(el, '.copy-menu [data-week-hvac]').map(text), ['Tout en chauffe', 'Tout en clim']);
+      $(el, '.copy-menu [data-week-hvac="cool"]').click();
+      assert.equal($(el, '.copy-menu'), null);
+      const [normal, away] = weeks(el);
+      assert.ok(away._dirty && !normal._dirty);
+      assert.deepEqual(away._week('climate.salon')[0], [{ start: 0, preset: 'frost', settings: { hvac_mode: 'cool' } }]);
+      assert.equal(text($(el, '.sheet-savebar .dirty')), 'Non enregistré : Absent');
+      // A heater's weeks have no such item
+      cleanup();
+      const heater = panel(setup(), '/thermostats/climate.bureau');
+      $(heater, '[data-copy-menu="away"]').click();
+      assert.equal($$(heater, '.copy-menu [data-week-hvac]').length, 0);
     });
 
     test('switching Group days or History keeps the weeks not saved yet', () => {
@@ -822,7 +902,21 @@ describe('the dashboard card and the panel', () => {
     assert.equal(window.location.pathname, '/chauffage');
   });
 
-  test('a user who is not an admin sees no link to the panel (it is for admins only)', () => {
+  test('the panel renamed and taken out of the sidebar keeps its name in the card\'s link (#104)', () => {
+    const hass = setup();
+    hass.panels.chauffage = { url_path: 'chauffage', title: null, config: { title: 'Planning' } };
+    const open = createCard(hass).shadowRoot.querySelector('.chips .panel-open');
+    assert.equal(open.getAttribute('aria-label'), 'Ouvrir dans Planning');
+  });
+
+  test('the panel renamed and taken out of the sidebar keeps its name in its header (#104)', () => {
+    const hass = setup();
+    hass.panels.chauffage = { url_path: 'chauffage', title: null, config: { title: 'Planning' } };
+    const el = panel(hass, '/thermostats');
+    assert.equal(text(el.shadowRoot.querySelector('.toolbar .title')), 'Planning');
+  });
+
+  test('a user with the access level Use sees no link to the panel (it needs Set up, #99)', () => {
     const hass = setup();
     hass.user = { is_admin: false };
     assert.equal(createCard(hass).shadowRoot.querySelector('[data-navigate^="/chauffage"]'), null);

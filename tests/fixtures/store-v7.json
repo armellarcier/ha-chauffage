@@ -2,30 +2,34 @@
   "data": {
     "active_schedule": "normal",
     "default_schedule": null,
+    "pending": {},
     "overrides": {
       "climate.salon": {
+        "target": {
+          "temperature": 21.5
+        },
         "end": "2026-10-12T11:30:00+02:00",
-        "kind": "temperature",
-        "start": "2026-10-12T09:30:00+02:00",
-        "value": 21.5
+        "start": "2026-10-12T09:30:00+02:00"
       }
     },
-    "pending": {},
     "presets": [
       {
         "color": "#f57c00",
+        "cool_temperature": 25.0,
         "id": "comfort",
         "name": "Comfort",
         "temperature": 20
       },
       {
         "color": "#43a047",
+        "cool_temperature": 27.0,
         "id": "eco",
         "name": "Eco",
         "temperature": 17
       },
       {
         "color": "#e53935",
+        "cool_temperature": 23.0,
         "id": "boost",
         "name": "Boost",
         "temperature": 21
@@ -44,27 +48,20 @@
     "schedules": [
       {
         "id": "normal",
-        "layers": [],
         "name": "Normal"
       },
       {
         "id": "absent",
-        "layers": [],
         "name": "Absent"
       },
       {
         "id": "vacances",
-        "layers": [],
         "name": "Vacances"
       }
     ],
     "thermostats": {
       "climate.salon": {
-        "layer_weeks": {},
-        "mapping": {},
         "paused": false,
-        "preset_temperatures": {},
-        "revision": 0,
         "weeks": {
           "absent": [
             [
@@ -294,11 +291,14 @@
               ]
             ]
           ]
-        }
+        },
+        "mapping": {},
+        "preset_temperatures": {},
+        "revision": 0
       }
     }
   },
   "key": "chauffage",
-  "minor_version": 2,
-  "version": 6
+  "minor_version": 1,
+  "version": 7
 }

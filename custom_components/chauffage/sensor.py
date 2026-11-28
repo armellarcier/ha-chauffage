@@ -3,7 +3,9 @@
 - planned preset (enabled by default): the preset planned now; attributes: the next preset and
   its start time, the temperature of each preset on this thermostat;
 - override end (disabled by default: the override binary sensor carries the end): when the
-  current override ends (unknown without override).
+  current override ends (unknown without override);
+- next change (enabled by default, for preheating tools, #82): when Chauffage next changes the
+  thermostat, and to what (unknown when no slot changes it).
 
 Created and removed with the scheduled thermostats (entity.async_follow_thermostats).
 """
@@ -18,7 +20,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from . import ChauffageConfigEntry, engine
-from .const import OVERRIDE_END_KEY, PLANNED_PRESET_KEY
+from .const import NEXT_CHANGE_KEY, OVERRIDE_END_KEY, PLANNED_PRESET_KEY
 from .entity import ThermostatSensorEntity, async_follow_thermostats
 
 
@@ -27,11 +29,14 @@ async def async_setup_entry(
 ) -> None:
     async_follow_thermostats(
         hass, entry, async_add_entities,
-        lambda runtime, climate: [PlannedPresetSensor(runtime, climate), OverrideEndSensor(runtime, climate)],
+        lambda runtime, climate: [PlannedPresetSensor(runtime, climate), OverrideEndSensor(runtime, climate),
+                                  NextChangeSensor(runtime, climate)],
     )
 
 
 class PlannedPresetSensor(ThermostatSensorEntity, SensorEntity):
+    """Deprecated for *Next change* (#125, docs/decisions.md, "Entities"). Still enabled by
+    default, as Hestia Confort reads it: a repair warns while one is enabled."""
     key = PLANNED_PRESET_KEY
     name_key = "planned_preset"
     update_on_tick = True
@@ -47,18 +52,22 @@ class PlannedPresetSensor(ThermostatSensorEntity, SensorEntity):
     @property
     def native_value(self) -> str | None:
         current, _, _ = self.runtime.planned(self.climate)
-        return current if current in self.options else None
+        return current.preset if current and current.preset in self.options else None
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
-        current, next_preset, next_start = self.runtime.planned(self.climate)
+        planned = self.runtime.planned_targets(self.climate)
         return {
-            "preset_name": self._name(current),
-            "target": self.runtime.targets_of(self.climate).get(current) if current else None,
-            "next_preset": next_preset,
-            "next_preset_name": self._name(next_preset),
-            "next_start": next_start.isoformat() if next_start else None,
-            "temperatures": self.runtime.preset_temperatures_of(self.climate),
+            "preset_name": self._name(planned["preset"]),
+            # The HVAC mode the slot chooses, as it runs on the thermostat (#91): none on a heater
+            "hvac_mode": planned["hvac_mode"],
+            "target": planned["target"],
+            "next_preset": planned["next_preset"],
+            "next_preset_name": self._name(planned["next_preset"]),
+            "next_hvac_mode": planned["next_hvac_mode"],
+            "next_start": planned["next_start"],
+            # What each preset gives in the slot's HVAC mode: the cooling values while it cools
+            "temperatures": self.runtime.preset_temperatures_of(self.climate, planned["hvac_mode"] == "cool"),
         }
 
 
@@ -75,4 +84,25 @@ class OverrideEndSensor(ThermostatSensorEntity, SensorEntity):
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
         info = self.runtime.override_info(self.climate)
-        return {key: info[key] for key in ("kind", "value", "preset")}
+        return {key: info[key] for key in ("target", "kind", "value", "preset")}
+
+
+class NextChangeSensor(ThermostatSensorEntity, SensorEntity):
+    """For preheating tools (#82, docs/preheating.md): its format is stable. Its attributes are
+    named like a climate entity's."""
+
+    key = NEXT_CHANGE_KEY
+    update_on_tick = True
+    _attr_device_class = SensorDeviceClass.TIMESTAMP
+
+    @property
+    def native_value(self) -> datetime | None:
+        return self.runtime.next_change_info(self.climate)["start"]
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        info = self.runtime.next_change_info(self.climate)
+        name = next((p["name"] for p in self.runtime.data["presets"] if p["id"] == info["preset"]), None)
+        # Named like a climate entity's attributes, to apply with the climate services as they are
+        return {"preset": info["preset"], "preset_name": name,
+                **{key: value for key, value in info.items() if key not in ("start", "preset")}}

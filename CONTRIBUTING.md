@@ -15,6 +15,31 @@ Assistant.
 The card is a JavaScript file served as is, so there is no build step. Node and Python are only
 used by the automated tests. If Node or Python is not installed, the tests run in Docker.
 
+## Repository layout
+
+```
+custom_components/chauffage/        the integration (scheduler, entities, services, websocket API)
+custom_components/chauffage/frontend/  Lovelace card + block injected into the more-info dialog
+dev/compose.yaml, dev/hass/         disposable development HA (Versatile Thermostat + simulated rooms)
+dev/sim_rooms/, dev/sim_climate/    dev only: thermal model of the rooms (and a simulated week of
+                                    history for a new dev HA), a climate with standard presets
+tests/integration/, tests/js/       automated tests (pytest + in-memory HA, node --test + jsdom)
+docs/                               the user guide (one page per topic, in English and French), and
+                                    the glossary, design decisions, use cases and writing style
+tests/fixtures/                     stored data in each past format (migration tests)
+scripts/                            test.sh, logs.sh, demo.sh
+.github/workflows/                  tests (CI), hassfest, HACS checks and releases
+```
+
+### Add or move a page of the docs
+
+1. Write the page in `docs/<topic>.md`, and its French version in `docs/<topic>.fr.md`.
+2. Add a row for the page to the user-guide table of `docs/README.md` and `docs/README.fr.md`.
+3. Add the same row to the *Documentation* table of `README.md` and `README.fr.md`, at the end
+   of *Learn more*. If a README section presents the page's topic, link the page from it too.
+4. When a section leaves the README, keep its anchor: add an `<a id>` to the *Moved sections*
+   table of the README.
+
 ## The development HA
 
 Start the development HA:
@@ -24,7 +49,7 @@ docker compose -f dev/compose.yaml up -d          # http://localhost:8124
 ```
 
 Open <http://localhost:8124/chauffage-dev> and log in with **`dev` / `dev`**. The *Chauffage*
-dashboard, in the sidebar, shows the card with five thermostats.
+dashboard, in the sidebar, shows the card with ten thermostats.
 
 ### What the development HA holds
 
@@ -35,16 +60,42 @@ schedules.
 The repository is **mounted live**. Your changes to `custom_components/chauffage/` reach the
 development HA without a copy.
 
-`dev/hass/packages/simulation.yaml` creates five simulated rooms. Each room has a heater
+`dev/hass/packages/simulation.yaml` creates ten simulated rooms. Each room has a heater
 (`input_boolean.radiateur_*`) and a temperature sensor (`sensor.temperature_*`). The sensor
-reports the temperature every minute, to 0.1 °C, like a real sensor. The rooms cover **every
-kind of thermostat**:
+reports the temperature every minute, to 0.1 °C, like a real sensor. A room with an air
+conditioner also has a cooler (`input_boolean.clim_*`): the cooler cools the room while the air
+conditioner cools. The rooms cover **every kind of thermostat**:
 
 | Rooms | Thermostat |
 |---|---|
 | salon, bureau, chambre | **Versatile Thermostat**, "over a switch", with presets at 7 / 17 / 20 / 22 °C. A manual setpoint sets the preset to `none`. |
 | cuisine | Home Assistant's **`generic_thermostat`**, without presets, declared in YAML. |
 | chambre d'amis | **Standard presets** (`eco`, `comfort`, `away`, `boost`, no `frost`), from the dev-only platform [`dev/sim_climate/`](dev/sim_climate/climate.py). A manual setpoint clears the preset. |
+| véranda | **Versatile Thermostat**, "over a climate", with **auto start/stop**. The climate under it, `climate.clim_veranda`, comes from `dev/sim_climate/` and is not scheduled. |
+| atelier | A **reversible air conditioner** from `dev/sim_climate/`: standard presets, `heat`, `cool`, `auto` and `fan_only`, with `fan_modes`, `swing_modes` and `swing_horizontal_modes` (the values of #61). In `cool`, `input_boolean.clim_atelier` cools the room, and its presets give cooling setpoints (`eco` 27 °C, `comfort` 25 °C). |
+| mezzanine | **Versatile Thermostat**, "over a climate", in **AC mode**: `heat`, `cool` and `off`. In `cool`, its presets are at 27 / 25 / 23 °C (`eco`, `comfort`, `boost`). The climate under it, `climate.clim_mezzanine`, comes from `dev/sim_climate/` and is not scheduled. |
+| combles | A **cooling-only air conditioner** from `dev/sim_climate/`: `cool`, `fan_only` and `off`, with `fan_modes` and standard presets at cooling setpoints. The room has no heater. |
+| suite parentale | A **reversible Daikin**, simulated from what Home Assistant's `daikin` integration exposes: `heat`, `cool`, `heat_cool`, `dry` and `fan_only`, the presets `none`, `away`, `eco` and `boost`, with `fan_modes` and `swing_modes`. A preset does not change the setpoint. |
+
+The sample weeks of the air conditioners show what a slot can choose. The suite parentale has
+a slot that cools, a heat/cool slot, a dry slot, a fan-only slot and an off slot. The atelier
+has an auto slot on the weekend.
+
+The simulated Daikin differs from the real one on one point. In `heat_cool`, it takes a range
+of temperatures, so that the development HA has a thermostat for heat/cool slots.
+
+Two Versatile Thermostats also watch a **window**, an `input_boolean` you turn on to open it:
+
+| Window | What the VTherm does while the window is open |
+|---|---|
+| `input_boolean.fenetre_bureau` | It keeps its preset and sets the frost setpoint. |
+| `input_boolean.fenetre_chambre` | It turns off. |
+
+To try auto start/stop, set `input_number.temperature_veranda` to 28 °C: the veranda turns off
+within a minute. Set the slider to 12 °C: the veranda turns back on after about 7 minutes.
+
+These VTherm features change the thermostat by themselves. They only exist on a new
+development HA: an existing one keeps its Versatile Thermostats as they are.
 
 The dev-only integration [`dev/sim_rooms/`](dev/sim_rooms/model.py) gives the rooms a realistic
 thermal model. The radiator, the air, the walls and the sensor each have their own inertia. A
@@ -87,9 +138,8 @@ docker compose -f dev/compose.yaml down && git clean -fdX dev/hass
 
 ### A second, new development HA
 
-To try something on a clean development HA, or to record the demo, start a second one next to
-yours. The second development HA is another compose project, with its own configuration folder
-and its own port:
+To try something on a clean development HA, start a second one next to yours. The second
+development HA is another compose project, with its own configuration folder and its own port:
 
 ```bash
 mkdir -p /tmp/ha-fresh/packages && cp dev/hass/configuration.yaml /tmp/ha-fresh/ && cp dev/hass/packages/simulation.yaml /tmp/ha-fresh/packages/
@@ -142,7 +192,7 @@ Change these files in the same commit:
 - `tests/integration/requirements-min.txt`, with the `pytest-homeassistant-custom-component`
   version that ships this Home Assistant version;
 - the name of the minimum-version job in `.github/workflows/tests.yml`;
-- `README.md` and `README.fr.md`.
+- `README.md`, `README.fr.md`, `docs/installation.md` and `docs/installation.fr.md`.
 
 `tests/js/release.test.mjs` checks that these files give the same minimum version. If this Home
 Assistant version needs another Python version, also change the Python version of the
@@ -185,64 +235,166 @@ beta. You can also run this workflow by hand from the *Actions* tab. A failure n
 push or a release. The failure warns of a coming change in Home Assistant: fix it before the
 Home Assistant release if possible, without raising the minimum version.
 
-## Demo animation
+## Reviewing the card in the development HA
 
-The README shows `docs/demo.gif`. To record the demo again, start a second, new development HA
-(see [above](#a-second-new-development-ha)), then run:
+To check a card change the way a user sees it, drive the development HA with Playwright. The
+review library in [`dev/review/`](dev/review/README.md) opens a slot, an override or a cell of
+the *Presets* tab, measures what it shows, and compares the thermostats' states with what the
+card said.
 
-```bash
-DEMO_NETWORK=ha-chauffage-fresh_default scripts/demo.sh      # Playwright + ffmpeg in Docker
-```
-
-The demo needs the sample data, the *Pièces* view and the simulated week of a new development
-HA, with the French names *Normal*, *Vacances* and *Absent*.
-
-### The time of the demo
-
-The demo runs at the real time of the development HA, in its time zone. The integration
-computes the end of a change by hand from its own clock, so the browser can't fake the time.
-
-The scenario sets *End of overrides* to *For the override duration, or less if a slot starts
-first* before it starts, and sets it back at the end. Record the demo between 21:00 and 22:00,
-the development HA's time. A change by hand then ends at the next slot, at 22:30, and the card
-says "today, at the next slot". At another hour, the change by hand ends after 2 hours.
-
-To record at another hour, give the second development HA a time zone where it is between 21:00
-and 22:00, before you start it. For example, at 01:00 in Paris, it is 21:00 in `Etc/GMT+3`:
+Run a script from the root of the repository, with the development HA running:
 
 ```bash
-sed -i 's|Europe/Paris|Etc/GMT+3|' /tmp/ha-fresh/configuration.yaml
+dev/review/run.sh dev/review/examples/slot.mjs
 ```
 
-`scripts/demo.sh` warns you when the development HA is not between 21:00 and 22:00.
+The script runs in the Playwright Docker image, so you install nothing. The screenshots go to
+`dev/review/out/`. Open them: a row can measure right and still look wrong.
 
-### The scenario
+Before a script changes slots or overrides, take a `backup` of the thermostats it touches, and
+`restore` it at the end. [`dev/review/README.md`](dev/review/README.md) lists every helper.
 
-The scenario lives in [`dev/demo/record.mjs`](dev/demo/record.mjs). It shows, in order:
+## Demos
 
-1. a *Télétravail* schedule created as a copy of *Normal*, its days shown one by one, and its
-   Tuesday edited;
-2. the Chauffage panel, opened from the card's top right, and its *Presets* tab: a preset's
-   popover, then a thermostat's cell;
-3. *Vacances* activated;
-4. a thermostat's more-info dialog. The living room's setpoint is raised by one degree with the
-   dialog's +. The setpoint becomes an override, and the dialog says until when and why: "today,
-   at the next slot". Then *Edit its week* opens the thermostat's page in the panel;
-5. the thermostat cards of the *Pièces* view, with 30 more minutes for the living room's
-   override;
-6. the living room's *History*, and one day shown larger.
+The README shows three demos, in `docs/media/`:
 
-At the end, the scenario restores everything: it removes the override and the new schedule,
-activates *Normal* again, sets *End of overrides* back, and does not save the edits of
-the weeks. If a run stops half-way, its log gives the setting to set back.
+| GIF | What it shows |
+|---|---|
+| `week.gif` | a schedule copied and edited, another one activated, then the history |
+| `override.gif` | a change by hand on a phone, then its end dragged later and 30 more minutes, on the room's card |
+| `panel.gif` | the *Presets* tab of the panel, then the settings of Chauffage |
+
+Each demo has its scenario in `dev/demo/scenarios/<name>.mjs`. `dev/demo/lib.mjs` logs in,
+records the frames and cleans up, for every scenario.
+
+### 1. Record the demos
+
+```bash
+scripts/demo.sh            # every demo
+scripts/demo.sh override   # one demo
+```
+
+The script needs only Docker. Your development HA can keep running.
+
+**The demo HA.** The script starts a new development HA, the demo HA, on port 8127. The clock
+of the demo HA runs on a Tuesday at 17:30, Paris time, whatever the real time. So the demos
+show the same day and the same hour at every recording. The demo HA has the sample data and
+the simulated week of a new development HA. The script removes the demo HA at the end.
+
+- To record at another time, set `DEMO_TIME`, for example `DEMO_TIME="wednesday 08:00"`.
+- To keep the demo HA running after the recording, set `DEMO_KEEP=1`. Open it at
+  <http://localhost:8127>, with `dev` / `dev`.
+
+**The GIFs.** The script saves every frame the browser paints, without loss. Then ffmpeg makes
+a GIF at 15 frames a second, with one palette built for the whole GIF. The script writes
+`docs/media/<name>.gif`.
+
+### 2. Check each GIF
+
+Open each GIF before you commit it. A GIF can play to the end and still show the wrong thing.
+Keep a demo under 30 seconds and under 2 MB.
+
+### 3. Add a demo
+
+1. Copy a scenario in `dev/demo/scenarios/`, and give it a new name.
+2. Write its `scene`. Write its `prepare` with the integration's API, if the scene needs a state
+   that the sample data doesn't have.
+3. Add the name to the default list of `scripts/demo.sh`.
+4. Show the GIF in the README section of its topic, and on the docs page of its topic.
 
 ## Trying a version on a real Home Assistant
 
-To try a development version on your own Home Assistant, publish a pre-release (see
-[Releasing](#releasing)). Then install the pre-release from HACS, with beta versions enabled.
+### With a pre-release
 
-Without HACS, copy `custom_components/chauffage/` into `<config>/custom_components/chauffage/`,
-then restart Home Assistant.
+To try a version on a real Home Assistant, publish a pre-release (see [Releasing](#releasing)).
+Then install the pre-release from HACS, with beta versions enabled. HACS installs and updates a
+pre-release like any release.
+
+### Our shortcut: scripts/deploy.sh
+
+**`scripts/deploy.sh` is a hack, at your own risk.** We keep it for our own quick tries between
+two pre-releases. We don't support it: please don't open issues about it.
+
+The script copies a commit straight into the configuration folder of your Home Assistant. HACS
+doesn't know about it, and your Home Assistant runs a version that nobody released. Roll back, or
+release the version, as soon as you have tried it.
+
+#### 1. Check the prerequisites
+
+- Home Assistant runs in a Docker container.
+- Your machine has `bash` and `git`.
+- `ssh <host>` works without a password, for example with a host alias in `~/.ssh/config`.
+- The SSH user can write to the Home Assistant configuration folder and can run `docker`.
+- The host has `bash` and `tar`.
+
+#### 2. Set up `.env`
+
+```bash
+PROD_HA_CONFIG=home-assistant:/docker/homeassistant/config   # host:/folder, or a local folder
+PROD_HA_CONTAINER=homeassistant
+```
+
+#### 3. Deploy
+
+Commit your changes, then run:
+
+```bash
+scripts/deploy.sh
+```
+
+The script installs the last commit of your current branch. Changes that are not committed are
+not deployed. Before it changes anything, the script prints the commit's sha.
+
+The script stops Home Assistant, installs the commit, and starts Home Assistant again. The first
+deploy also saves what is installed and its data in `<config>/.chauffage-backup`. Later deploys
+keep this backup, and say which release it holds.
+
+#### 4. Deploy another branch
+
+To deploy another branch without checking it out, run `scripts/deploy.sh --branch <branch>`. To
+pin the commit you reviewed, give its full sha instead.
+
+For a branch that is only on GitHub, for example a contributor's, fetch it first:
+
+```bash
+git fetch origin <branch>
+scripts/deploy.sh --branch origin/<branch>
+```
+
+Run the script from your own checkout of `main`.
+
+#### 5. Roll back
+
+```bash
+scripts/deploy.sh --rollback
+```
+
+The rollback stops Home Assistant, puts back the release and its data, starts Home Assistant,
+and deletes the backup.
+
+Every change made in Chauffage since the first deploy is lost, for example a week you edited.
+The rollback keeps the data of the dev version in `<config>/.chauffage-dev-data-<time>`. This
+file has the format of the dev version, so the release may not read it.
+
+If Chauffage was not installed before the first deploy, the rollback removes it.
+
+#### 6. Or keep the version
+
+If the version works, don't roll back:
+
+1. Release the commit you tried (see [Releasing](#releasing)).
+2. Update Chauffage from HACS to that release.
+
+Home Assistant keeps the data you changed during the test. The backup is then out of date: the
+next deploy makes a new one, and a rollback only deletes it.
+
+#### What the backup does not cover
+
+- **HACS.** HACS still shows the release you installed before the first deploy, until you
+  update from HACS.
+- **The integration's configuration.** The backup holds `.storage/chauffage`, not the
+  integration's entry in `.storage/core.config_entries`. If your version raises the major
+  version of the entry, the release can no longer load the integration after the rollback.
 
 ## Data versions and migrations
 
@@ -281,11 +433,11 @@ change the installation or the stored data. The stored data is always migrated a
 
 Run `scripts/test.sh`. Everything must be green, and every migration must have its fixture.
 
-### 2. Decide whether to record the demo again
+### 2. Decide whether to record the demos again
 
-Ask the question at every release. Record the demo again (see [Demo animation](#demo-animation)) when the card
-looks different, or when a visible feature is worth showing: then extend the scenario. Don't
-record it again when the changes cannot be seen.
+Ask the question at every release. Record a demo again (see [Demos](#demos)) when what it shows
+looks different. When a visible feature is worth showing, extend the scenario of its topic, or
+add a demo. Don't record anything again when the changes cannot be seen.
 
 ### 3. Set the version
 
@@ -418,8 +570,8 @@ point here.
 - **Write the commits in English**, short and descriptive.
 - **Write the docs for the reader.** Read [docs/writing-style.md](docs/writing-style.md) before
   you edit a doc, a changelog entry or a pull request.
-- **Keep the French docs up to date.** The English docs (`README.md`, `CONTRIBUTING.md`) are the
-  reference. Update the French version (`*.fr.md`) in the same commit.
+- **Keep the French docs up to date.** The English docs (`README.md`, `CONTRIBUTING.md` and the
+  pages of `docs/`) are the reference. Update the French version (`*.fr.md`) in the same commit.
 - **Write the tests first** (see [Tests first](#tests-first)): `tests/integration/` for the
   integration, `tests/js/` for the card.
 - **Record the decisions.** When you make a choice that a future contributor might question,
