@@ -461,6 +461,32 @@ def slot_at(day: list[list[Any]], hhmm: str) -> tuple[Slot | None, bool]:
     return slot, starts_now
 
 
+def is_gap(raw: list[Any]) -> bool:
+    """A slot of a layer where the layer has nothing: no preset and no settings (an off slot
+    has no preset but its HVAC mode). The layer below shows through."""
+    return raw[1] is None and not (len(raw) > 2 and raw[2])
+
+
+def merge_days(days: list[list[list[Any]]]) -> list[list[Any]]:
+    """One day from days stacked top first: at each time, the slot of the top day that has one
+    there, with its settings (the last day, the schedule's, has no gaps). Two slots in a row
+    asking the same are one slot."""
+    def raw_at(day: list[list[Any]], hhmm: str) -> list[Any] | None:
+        found = None
+        for raw in day:
+            if raw[0] <= hhmm:
+                found = raw
+        return found
+
+    merged: list[list[Any]] = []
+    for start in sorted({raw[0] for day in days for raw in day}):
+        raw = next(r for r in (raw_at(day, start) for day in days) if r is not None and not is_gap(r))
+        slot = [start, *raw[1:]]
+        if not merged or merged[-1][1:] != slot[1:]:
+            merged.append(slot)
+    return merged
+
+
 def slots_after(week: list[list[list[Any]]], now: datetime) -> Iterator[tuple[datetime, Slot]]:
     """(start, slot) of the slots starting after now, for 7 days, in order. Every start is an
     instant after now."""
@@ -510,13 +536,22 @@ class Plan:
     mappings: dict[str, dict[str, Any]]
     overrides: dict[str, Any]
     use_presets: bool = True
+    layer_weeks: dict[str, dict[str, Any]] = field(default_factory=dict)  # {thermostat: {layer id: week}}
+    layers: tuple[str, ...] = ()  # the layers of the active schedule that apply now, top first
     # {thermostat: the fan and the vanes it had before a slot or an override chose others}
     own_settings: dict[str, dict[str, str]] = field(default_factory=dict)
 
     def week(self, entity_id: str) -> list[list[list[str]]] | None:
-        """The thermostat's week in the active schedule (None: none, or not 7 days)."""
+        """The thermostat's week in the active schedule, with the layers that apply on top
+        (None: none, or not 7 days)."""
         week = self.weeks.get(entity_id, {}).get(self.schedule)
-        return week if week and len(week) == 7 else None
+        if not week or len(week) != 7:
+            return None
+        own = self.layer_weeks.get(entity_id, {})
+        layers = [own[layer] for layer in self.layers if layer in own and len(own[layer]) == 7]
+        if not layers:
+            return week
+        return [merge_days([layer[day] for layer in layers] + [week[day]]) for day in range(7)]
 
     def slot_at(self, entity_id: str, now: datetime) -> tuple[Slot | None, bool]:
         week = self.week(entity_id)

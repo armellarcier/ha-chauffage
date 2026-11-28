@@ -102,6 +102,7 @@ every step, the cards to add, and how to update.
 | [The Chauffage panel](docs/panel.md) | set Chauffage up, choose who may change what, pause a thermostat, and change the options |
 | [Schedules](docs/schedules.md) | create schedules, edit a week, read the history, and change the active schedule |
 | [Activation rules](docs/activation-rules.md) | switch the schedule automatically, for example with EDF Tempo or a calendar |
+| [Layers](docs/layers.md) | change a schedule for some rooms and some hours, for example while a room is occupied |
 | [Presets](docs/presets.md) | set what *Comfort* or *Eco* means on each thermostat |
 | [Air conditioners](docs/air-conditioners.md) | choose what the device does in a slot: heat, cool, dry or fan only |
 | [Overrides](docs/overrides.md) | choose how long a change by hand lasts, and start or end an override |

@@ -149,6 +149,7 @@ Utilisez ces événements avec le déclencheur *Événement* :
 | `chauffage_override_end_changed` | Seule la fin d'une dérogation change. |
 | `chauffage_override_ended` | Une dérogation s'arrête. |
 | `chauffage_schedule_activated` | Un planning est activé. |
+| `chauffage_layer_started`, `chauffage_layer_ended` | Un [calque](layers.fr.md) commence ou cesse de s'appliquer. |
 
 Le journal de bord indique qui a changé le thermostat, utilisé la carte, appelé l'action ou
 choisi le planning.
@@ -180,6 +181,14 @@ Quand Chauffage sait pourquoi la dérogation s'arrête à ce moment, les événe
 - `entity_id`, le sélecteur *Planning actif* ;
 - `source` : `card`, `panel`, `entity` (le sélecteur ou un interrupteur de planning), `service`
   ou `rules`.
+
+### Événements des calques
+
+`chauffage_layer_started` et `chauffage_layer_ended` portent :
+
+- `layer` (l'identifiant stable) et `layer_name` ;
+- `schedule`, le planning qui contient le calque ;
+- `entity_id`, le sélecteur *Planning actif*.
 
 ### Exemple
 

@@ -104,6 +104,7 @@ comment mettre à jour.
 | [Le panneau Chauffage](docs/panel.fr.md) | configurer Chauffage, choisir qui peut modifier quoi, suspendre un thermostat, et changer les options |
 | [Plannings](docs/schedules.fr.md) | créer des plannings, modifier une semaine, lire l'historique, et changer de planning actif |
 | [Règles d'activation](docs/activation-rules.fr.md) | changer de planning automatiquement, par exemple avec Tempo d'EDF ou un calendrier |
+| [Calques](docs/layers.fr.md) | changer un planning pour certaines pièces et certaines heures, par exemple tant qu'une pièce est occupée |
 | [Préréglages](docs/presets.fr.md) | régler ce que veut dire *Confort* ou *Éco* sur chaque thermostat |
 | [Climatisations](docs/air-conditioners.fr.md) | choisir ce que fait l'appareil dans un créneau : chauffer, refroidir, déshumidifier ou ventiler |
 | [Dérogations](docs/overrides.fr.md) | choisir combien de temps dure un changement à la main, et créer ou arrêter une dérogation |
