@@ -415,8 +415,11 @@ async def test_the_options_cannot_change_the_control_while_chauffage_is_not_runn
 async def test_the_options_save_the_other_settings_while_chauffage_is_not_running(bench: Bench):
     await start(bench, day=NIGHT_OFF, options=None)
     await stop_chauffage(bench)
-    result = await options_with_control(bench, True)
+    options = bench.hass.config_entries.options
+    flow = await options.async_init(bench.entry.entry_id)
+    result = await options.async_configure(flow["flow_id"], {"hvac_mode_control": True, "override_duration": 90})
     assert result["type"] == "create_entry"
+    assert bench.entry.options["override_duration"] == 90
 
 
 async def test_chauffage_stopped_during_the_list_of_the_options_changes_nothing(bench: Bench):
