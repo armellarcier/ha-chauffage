@@ -129,7 +129,11 @@ export async function copyDay(card, climate, d, to) {
 
 // ----- overrides -----
 
-const today = () => (new Date().getDay() + 6) % 7;
+// The row of today, drawn through its first day: on a Sunday grouped with Saturday, Saturday's
+const today = (card) => {
+  const row = $(card, '.dgroup.today .day');
+  return row ? Number(row.dataset.day) : (new Date().getDay() + 6) % 7;
+};
 
 /**
  * Opens the popover of a thermostat's override: a tap on the override, or "New override" in
@@ -139,7 +143,7 @@ export async function openOverride(card, climate) {
   const band = $(card, `.override[data-climate="${climate}"]`);
   if (band) band.click();
   else {
-    openMenu(card, climate, today());
+    openMenu(card, climate, today(card));
     await settle();
     act(card, 'override-new', { climate });
   }

@@ -9,6 +9,12 @@ Each entry says whether the release **migrates stored data** and what to do when
 
 ## [Unreleased]
 
+### Fixed
+
+- **The options no longer fail while Chauffage is stopped** (#159). If Chauffage is not running,
+  the options keep *Control the HVAC mode* as it is and say why. Your other settings still
+  save. A name in the list of the slots that change is now shown as you typed it.
+
 ## [0.11.0-alpha.2] - 2026-11-28
 
 **A second alpha: install it only to try it.** It brings the rewrite the setting of
@@ -80,6 +86,28 @@ Also check these points:
 - **The import of the v0.1 package.** The setup no longer offers to import the package, and the
   repair that explains how to remove the package is gone.
 - **The support of Versatile Thermostat before 10.5.**
+
+## [0.10.1-beta.1] - 2026-11-28
+
+**A beta: you can turn rooms on and off yourself again** (#159). Install it to try it. The
+stored data does not change format.
+
+### Upgrading
+
+Update from HACS, with beta versions enabled, then restart Home Assistant and reload the page.
+You can upgrade from 0.10.0 directly. No stored data is migrated.
+
+### Added
+
+- **Turn rooms on and off yourself** (#159). Turn off the new setting *Control the HVAC mode*,
+  and Chauffage leaves the HVAC mode to you, as before 0.10. Turning a thermostat off or on by
+  hand is then not an override, and a thermostat that you turned off stays off. A Versatile
+  Thermostat keeps getting its slots while it is off.
+  - Set it for the house in the ⚙ of the Chauffage panel or in the integration's options, or
+    for one thermostat with the ⚙ of its page in the panel.
+  - Before the setting turns off, the panel or the options list the slots that change. A slot without a
+    preset, such as *Off*, is removed. A *Heat* or *Cool* slot loses its HVAC mode.
+  - The setting is on by default: nothing changes when you upgrade.
 
 ## [0.10.0] - 2026-11-25
 
