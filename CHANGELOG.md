@@ -9,6 +9,16 @@ Each entry says whether the release **migrates stored data** and what to do when
 
 ## [Unreleased]
 
+## [0.10.1] - 2026-11-29
+
+**You can turn rooms on and off yourself again** (#159). This release is 0.10.1-beta.1, below,
+without changes. The stored data does not change format.
+
+### Upgrading
+
+Update from HACS, then restart Home Assistant and reload the page. You can upgrade from 0.10.0
+or 0.10.1-beta.1 directly. No stored data is migrated.
+
 ## [0.10.1-beta.1] - 2026-11-28
 
 **A beta: you can turn rooms on and off yourself again** (#159). Install it to try it. The
