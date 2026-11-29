@@ -186,10 +186,9 @@ Read what Chauffage holds through the bench: `bench.presets()`, `bench.overrides
 `await bench.stored()`. Never read `runtime.installation`. To simulate data stored by an older version,
 call `bench.edit_stored_data(...)`.
 
-### The safety nets of the rewrite
+### The safety nets
 
-These tests keep the behavior while the code is rewritten (see
-[docs/rewrite-plan.md](docs/rewrite-plan.md)):
+These tests keep the behavior when you restructure the code:
 
 | Test | What it checks |
 |---|---|

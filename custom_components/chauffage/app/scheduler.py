@@ -1,7 +1,7 @@
 """Sends the thermostats their slot: every minute, and when something asks for it (ApplyReason).
 
-The scheduler also owns two of the three resend mechanisms (docs/rewrite-plan.md, section 6,
-item 3): the retry of a failed command at the next minutes, and the forced apply of one
+The scheduler also owns two of the three resend mechanisms (docs/decisions.md,
+"The three resend mechanisms stay"): the retry of a failed command at the next minutes, and the forced apply of one
 thermostat (`realign`). The commands pending for a day are the gateway's.
 """
 
