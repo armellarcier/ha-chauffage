@@ -1,6 +1,6 @@
 """The card asks the integration what a preset is worth on a thermostat while the user edits it
-(chauffage/preset/preview): the integration alone computes it (docs/rewrite-plan.md, section 6,
-item 6)."""
+(chauffage/preset/preview): the integration alone computes it (docs/decisions.md, "The
+rewrite")."""
 
 from conftest import WEEKDAY, Bench
 

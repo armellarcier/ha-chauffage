@@ -197,10 +197,9 @@ Lisez ce que Chauffage garde à travers le banc : `bench.presets()`, `bench.over
 appelez `await bench.stored()`. Ne lisez jamais `runtime.installation`. Pour simuler des données
 enregistrées par une ancienne version, appelez `bench.edit_stored_data(...)`.
 
-### Les filets de sécurité de la réécriture
+### Les filets de sécurité
 
-Ces tests gardent le comportement pendant la réécriture du code (voir
-[docs/rewrite-plan.md](docs/rewrite-plan.md)) :
+Ces tests gardent le comportement quand vous restructurez le code :
 
 | Test | Ce qu'il vérifie |
 |---|---|

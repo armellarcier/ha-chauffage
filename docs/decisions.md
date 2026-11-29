@@ -2202,8 +2202,8 @@ behind the back of HACS. The docs present the script as a hack, to undo or relea
 ### The rewrite (2026-11)
 
 The owner wants a clean and maintainable codebase, and considers the procedural code of the
-runtime and the card unmaintainable. [rewrite-plan.md](rewrite-plan.md) plans a rewrite in
-phases. The owner decided these points on 2026-11-25:
+runtime and the card unmaintainable. A plan, `docs/rewrite-plan.md`, laid out a rewrite in phases.
+The owner decided these points on 2026-11-25:
 
 - **Step by step, not in one go.** Each phase ships with the tests green.
 - **The rewrite happens on the `rewrite` branch.** Claude merges each phase into `rewrite` once
@@ -2226,6 +2226,10 @@ phases. The owner decided these points on 2026-11-25:
     for it (phases I6 and C5).
   The owner reversed one of these rules on 2026-11-26: Chauffage again says which rule chose the
   end of an override, in `ends_at` (see *The user chooses how a change by hand ends*).
+- **The three resend mechanisms stay.** Each one has its own job: the retry after a failed
+  call, the commands pending for 24 hours, and the forced apply of one thermostat. The pending
+  commands belong to `ThermostatGateway`. The retry and the forced apply choose what to send, so
+  they belong to the scheduler (`app/scheduler.py`).
 - **The card is built now, in TypeScript, with Lit and esbuild.** The tests run on the
   TypeScript sources through Node's type stripping, so the sources use erasable syntax only.
 - **HACS installs a ZIP built by the CI** (`zip_release`). The repository holds no built file.
@@ -2234,6 +2238,9 @@ phases. The owner decided these points on 2026-11-25:
   publishes `requested_state`, so the code for older versions goes.
 - **The rewrite removes the v0.1 import, in its first step.** A v0.1 user first installs a
   release that still imports.
+- **The rewrite went into `main` on 2026-11-29**, after two alphas on a real Home Assistant, and
+  shipped as 0.11.0. The plan was then removed: it described phases that were all delivered.
+  The git history keeps it. 0.10.x fixes go on the `release/0.10.x` branch.
 
 #### Phase C0: the build of the card
 
