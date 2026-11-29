@@ -9,6 +9,12 @@ Each entry says whether the release **migrates stored data** and what to do when
 
 ## [Unreleased]
 
+### Fixed
+
+- **The options no longer fail while Chauffage is stopped** (#159). If Chauffage is not running,
+  the options keep *Control the HVAC mode* as it is and say why. Your other settings still
+  save. A name in the list of the slots that change is now shown as you typed it.
+
 ## [0.11.0-alpha.2] - 2026-11-28
 
 **A second alpha: install it only to try it.** It brings the rewrite the setting of
