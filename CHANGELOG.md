@@ -12,13 +12,13 @@ Each entry says whether the release **migrates stored data** and what to do when
 ## [0.11.0] - 2026-11-29
 
 **The code of Chauffage is rewritten, to make it easier to maintain.** Chauffage behaves as
-0.10.1 does. This release gathers 0.11.0-alpha.1 and 0.11.0-alpha.2, below, with the fix listed
+0.10.1 does, with the two changes below. This release gathers 0.11.0-alpha.1 and 0.11.0-alpha.2, below, with the fix listed
 here. No stored data is migrated: the data stays in version 7. Chauffage now requires Versatile
 Thermostat 10.5 or later.
 
 ### Upgrading
 
-**From 0.10.0 or 0.10.1:**
+**From 0.10.0, 0.10.1-beta.1 or 0.10.1:**
 
 1. **Update Versatile Thermostat to 10.5 or later first**, if you use it. An older Versatile
    Thermostat turned off by itself would be taken for one turned off by hand.
@@ -41,12 +41,22 @@ Also check these points:
 **From 0.11.0-alpha.1 or 0.11.0-alpha.2:** update from HACS, then restart Home Assistant and
 reload the page.
 
-### Highlights
+### Added
 
 - **Turn rooms on and off yourself** (#159), new since 0.10.0 and also in 0.10.1. Turn off the
   setting *Control the HVAC mode*, and Chauffage leaves the HVAC mode to you.
-- **The more-info dialog follows your Home Assistant profile**, and **an override from the card
-  says when it ends**. See 0.11.0-alpha.1, below.
+
+### Changed
+
+- **The more-info dialog follows your Home Assistant profile.** Its week uses the language of
+  your profile and groups identical days, whatever the options of your dashboard cards.
+- **An override from the card says when it ends.** After the card's *Off*, or "until the next
+  slot", the card shows that the override ends at the next slot, as for a change by hand.
+
+### Removed
+
+- **The import of the v0.1 package.**
+- **The support of Versatile Thermostat before 10.5.**
 
 ### Fixed
 
