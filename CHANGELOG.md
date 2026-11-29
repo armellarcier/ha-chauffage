@@ -81,6 +81,28 @@ Also check these points:
   repair that explains how to remove the package is gone.
 - **The support of Versatile Thermostat before 10.5.**
 
+## [0.10.1-beta.1] - 2026-11-28
+
+**A beta: you can turn rooms on and off yourself again** (#159). Install it to try it. The
+stored data does not change format.
+
+### Upgrading
+
+Update from HACS, with beta versions enabled, then restart Home Assistant and reload the page.
+You can upgrade from 0.10.0 directly. No stored data is migrated.
+
+### Added
+
+- **Turn rooms on and off yourself** (#159). Turn off the new setting *Control the HVAC mode*,
+  and Chauffage leaves the HVAC mode to you, as before 0.10. Turning a thermostat off or on by
+  hand is then not an override, and a thermostat that you turned off stays off. A Versatile
+  Thermostat keeps getting its slots while it is off.
+  - Set it for the house in the ⚙ of the Chauffage panel or in the integration's options, or
+    for one thermostat with the ⚙ of its page in the panel.
+  - Before the setting turns off, the panel or the options list the slots that change. A slot without a
+    preset, such as *Off*, is removed. A *Heat* or *Cool* slot loses its HVAC mode.
+  - The setting is on by default: nothing changes when you upgrade.
+
 ## [0.10.0] - 2026-11-25
 
 **A slot says what the device does, not only how warm.** A slot can turn a thermostat off, and on
