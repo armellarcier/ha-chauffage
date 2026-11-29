@@ -31,7 +31,7 @@ MAX_MANUAL_OVERRIDE = 7 * 24 * 60  # minutes
 # minutes in the range. The arrows of the panel move it by 15 minutes, a step that is not a rule.
 OVERRIDE_DURATION_MIN, OVERRIDE_DURATION_MAX, OVERRIDE_DURATION_STEP = 15, 1440, 1  # minutes
 # Whether Chauffage controls the HVAC mode of the thermostats (#159), for the house; each
-# thermostat may follow it or say on or off (its "hvac_mode_control", model.py)
+# thermostat may follow it or say on or off (its "hvac_mode_control", storage/schema.py)
 CONF_HVAC_MODE_CONTROL = "hvac_mode_control"
 DEFAULT_HVAC_MODE_CONTROL = True
 CONF_USE_PRESETS = "use_presets"  # a preset uses the thermostat's climate preset with the same name
@@ -71,7 +71,7 @@ AIR_KEYS = ("fan_mode", "swing_mode", "swing_horizontal_mode")
 
 # Default presets: (id, color, default temperature when heating, when cooling). Their ids are
 # Versatile Thermostat's preset names, so a thermostat with those climate presets uses them (see
-# engine.value_on). Frost protection has no temperature when cooling: it never cools (#91).
+# Preset.value_on). Frost protection has no temperature when cooling: it never cools (#91).
 DEFAULT_PRESETS = (
     ("comfort", "#f57c00", 20.0, 25.0),
     ("eco", "#43a047", 17.0, 27.0),
@@ -112,13 +112,6 @@ EVENT_SCHEDULE_ACTIVATED = f"{DOMAIN}_schedule_activated"
 # The active-schedule select entity (same id whatever the language: automations refer to it)
 SCHEDULE_ENTITY = "select.chauffage_schedule"
 
-# The package (packages/chauffage/, v0.1): entities read by the import
-PACKAGE_SCHEDULES = "sensor.programmes_chauffage"
-PACKAGE_OVERRIDES = "sensor.derogations_chauffage"
-PACKAGE_MODE = "input_select.mode_chauffage"
-PACKAGE_AUTOMATIONS = ("chauffage_programmes_hebdo", "chauffage_derogation_manuelle")  # unique ids
-PACKAGE_DATA_VERSION = 1  # newest package data version the import understands
-
 # Keys of the entities of each scheduled thermostat, and their platforms. The planned preset
 # sensor keeps its former key, "schedule": its unique id, so existing entity ids do not change
 PLANNED_PRESET_KEY, OVERRIDE_KEY, OVERRIDE_END_KEY, CONTROL_KEY = "schedule", "override", "override_end", "control"
@@ -137,3 +130,10 @@ def thermostat_unique_id(entry_id: str, climate: str, key: str) -> str:
 def schedule_unique_id(entry_id: str, schedule_id: str) -> str:
     """The unique id of a schedule's switch."""
     return f"{entry_id}_schedule_{schedule_id}"
+
+
+# Listener reasons: "data" (schedules, weeks, presets, overrides changed) or "tick" (every minute)
+DATA, TICK = "data", "tick"
+# The ids of the entities the cards open changed: the cards are told, nothing else is redone (the
+# entities must not be added or removed during a thermostat's rename, which moves them)
+ENTITIES = "entities"

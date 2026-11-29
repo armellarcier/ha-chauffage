@@ -120,10 +120,10 @@ Une consigne changée à la main reste une dérogation.
 
 **Où le régler.** Pour toute la maison, ouvrez le bouton ⚙ du panneau Chauffage, ou les options
 de l'intégration dans Paramètres → Appareils et services → Chauffage → *Configurer*. Pour un seul
-thermostat, ouvrez sa page dans le panneau, touchez son bouton ⚙, puis choisissez *Comme la maison*, *Activé* ou
-*Désactivé*.
+thermostat, ouvrez sa page dans le panneau, puis son bouton ⚙, et choisissez *Comme la maison*,
+*Activé* ou *Désactivé*.
 
-**Vos semaines changent.** Avant que le réglage se désactive, le panneau ou les options listent les
-créneaux qui changent. Vous confirmez ou vous annulez. Un créneau sans préréglage, par exemple *Éteint* ou
+**Vos semaines changent.** Avant que le réglage se désactive, le panneau ou les options listent
+les créneaux qui changent. Vous confirmez ou vous annulez. Un créneau sans préréglage, par exemple *Éteint* ou
 *Ventilation*, est supprimé, et le créneau d'avant continue. Un créneau *Chauffe* ou *Clim*
 garde son préréglage et perd son mode HVAC. Réactiver le réglage ne change rien aux semaines.

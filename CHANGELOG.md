@@ -9,6 +9,84 @@ Each entry says whether the release **migrates stored data** and what to do when
 
 ## [Unreleased]
 
+### Fixed
+
+- **The options no longer fail while Chauffage is stopped** (#159). If Chauffage is not running,
+  the options keep *Control the HVAC mode* as it is and say why. Your other settings still
+  save. A name in the list of the slots that change is now shown as you typed it.
+
+## [0.11.0-alpha.2] - 2026-11-28
+
+**A second alpha: install it only to try it.** It brings the rewrite the setting of
+0.10.1-beta.1: you can turn rooms on and off yourself again (#159). The stored data does not
+change format.
+
+### Upgrading
+
+Update from HACS, with beta versions enabled, then restart Home Assistant and reload the page.
+You can upgrade from 0.11.0-alpha.1 directly. No stored data is migrated.
+
+From 0.10.0, follow the upgrade steps of 0.11.0-alpha.1 below.
+
+### Added
+
+- **Turn rooms on and off yourself** (#159). Turn off the new setting *Control the HVAC mode*,
+  and Chauffage leaves the HVAC mode to you, as before 0.10. Turning a thermostat off or on by
+  hand is then not an override, and a thermostat that you turned off stays off. A Versatile
+  Thermostat keeps getting its slots while it is off.
+  - Set it for the house in the ⚙ of the Chauffage panel or in the integration's options, or
+    for one thermostat behind the ⚙ of its page in the panel.
+  - Before the setting turns off, the panel or the options list the slots that change. A slot without a
+    preset, such as *Off*, is removed. A *Heat* or *Cool* slot loses its HVAC mode.
+  - The setting is on by default: nothing changes when you upgrade.
+
+## [0.11.0-alpha.1] - 2026-11-27
+
+**An alpha: install it only to try it.** The code of the integration and of the card is
+rewritten, to make Chauffage easier to maintain. Chauffage should behave as 0.10.0 does. The
+automated tests and two test campaigns on test Home Assistants pass, but no real installation
+has run it yet.
+
+No stored data is migrated: the data stays in version 7, as in 0.10.0. To go back, reinstall
+0.10.0 from HACS. You need no backup.
+
+### Upgrading
+
+**From 0.10.0:**
+
+1. **Update Versatile Thermostat to 10.5 or later first**, if you use it. Chauffage now
+   requires Versatile Thermostat 10.5. An older Versatile Thermostat turned off by itself would
+   be taken for one turned off by hand.
+2. Update from HACS, with beta versions enabled, then restart Home Assistant and reload the
+   page.
+3. Watch your thermostats for a day. If one does something you don't expect, its logbook says
+   what Chauffage sent and why. Please report it in an issue.
+
+Also check these points:
+
+- **From the v0.1 package, install 0.10.0 first.** Chauffage no longer imports the data of the
+  v0.1 package. Version 0.10.0 is the last release that imports it. Install 0.10.0, follow its
+  upgrade steps, then update to this release.
+- **Read the target of an override in your automations.** The override events and the override
+  sensors no longer carry `kind` and `value`, the format before 0.10. Read `target` instead, for
+  example `{"temperature": 21.5}`.
+- **Installed without HACS? Unzip `ha-chauffage.zip` into `custom_components/chauffage/`.** The
+  ZIP of a release now holds the files of the integration at its root, with the card built.
+  HACS installs this ZIP by itself.
+
+### Changed
+
+- **The more-info dialog follows your Home Assistant profile.** Its week uses the language of
+  your profile and groups identical days, whatever the options of your dashboard cards.
+- **An override from the card says when it ends.** After the card's *Off*, or "until the next
+  slot", the card shows that the override ends at the next slot, as for a change by hand.
+
+### Removed
+
+- **The import of the v0.1 package.** The setup no longer offers to import the package, and the
+  repair that explains how to remove the package is gone.
+- **The support of Versatile Thermostat before 10.5.**
+
 ## [0.10.1-beta.1] - 2026-11-28
 
 **A beta: you can turn rooms on and off yourself again** (#159). Install it to try it. The

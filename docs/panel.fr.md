@@ -39,8 +39,9 @@ vous pouvez copier une semaine vers un autre planning, et afficher l'*Historique
 Avec le niveau d'accès *Programmer*, *Modifier sa semaine* ouvre le tableau de bord qui contient
 la carte des plannings du thermostat, et non le panneau.
 
-Le bouton ⚙ en haut de la page ouvre le réglage *Contrôler le mode HVAC* du thermostat. Ce
-réglage dit si Chauffage allume et éteint ce thermostat. Voir [Allumer et éteindre les pièces vous-même](overrides.fr.md#allumer-et-éteindre-les-pièces-vous-même).
+Le bouton ⚙ de la page ouvre le réglage *Contrôler le mode HVAC* du thermostat : il dit si
+Chauffage allume et éteint ce thermostat.
+Voir [Allumer et éteindre les pièces vous-même](overrides.fr.md#allumer-et-éteindre-les-pièces-vous-même).
 
 Chaque page a sa propre adresse, par exemple `/chauffage/thermostats/climate.salon`. Vous pouvez
 mettre un lien vers une page dans un tableau de bord ou une notification.
@@ -103,7 +104,8 @@ Pour changer les options, allez dans Paramètres → Appareils et services → C
   [Choisir combien de temps dure une dérogation](overrides.fr.md#choisir-combien-de-temps-dure-une-dérogation).
 - **Thermostat éteint.** Combien de temps un thermostat éteint le reste, *Jusqu'au prochain
   créneau* par défaut. Voir
-$1- **Contrôler le mode HVAC.** Activé par défaut. Voir
+  [Éteindre un thermostat à la main](overrides.fr.md#éteindre-un-thermostat-à-la-main).
+- **Contrôler le mode HVAC.** Activé par défaut. Voir
   [Allumer et éteindre les pièces vous-même](overrides.fr.md#allumer-et-éteindre-les-pièces-vous-même).
 - **Utiliser les préréglages des thermostats.** Activée par défaut. Désactivez cette option pour
   piloter tous les thermostats avec des températures que vous réglez dans Chauffage.
@@ -116,5 +118,5 @@ $1- **Contrôler le mode HVAC.** Activé par défaut. Voir
 - **Niveau d'accès des utilisateurs non administrateurs.** *Utiliser* par défaut. Voir
   [Qui peut modifier quoi](#qui-peut-modifier-quoi).
 
-Vous pouvez aussi changer les trois premières options avec le bouton ⚙ du panneau, ou avec leurs
-entités.
+Vous pouvez aussi changer les quatre premières options avec le bouton ⚙ du panneau. Les trois
+premières ont aussi des entités.
