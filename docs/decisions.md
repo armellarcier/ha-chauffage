@@ -612,9 +612,9 @@ future contributor might question.
       can cool: the preset's color when cooling, in the presets tab, the legend of the week and
       the override block, and the refusal "used when cooling in a schedule". The cooling
       temperature keeps its rule: shown when a thermostat can cool.
-  - *Claude's proposal, to confirm:* a converted slot keeps its fan and its vanes, which are not
-    an HVAC mode.
-  - *Claude's proposals, made while implementing, to confirm:*
+  - *Claude's proposal, confirmed by the owner on 2026-11-29:* a converted slot keeps its fan
+    and its vanes, which are not an HVAC mode.
+  - *Claude's proposals, made while implementing, confirmed by the owner on 2026-11-29:*
     - **Stored as an optional key**, `hvac_mode_control` on the scheduled thermostat (absent: it
       follows the house), as `own_settings` was added: no new storage version. The house's
       value is an option of the config entry.
@@ -641,7 +641,8 @@ future contributor might question.
       dialog shows three: *As the house (on)*, *On*, *Off*.
     - **The thermostat's dialog is the settings dialog**, with only the section *Control the
       HVAC mode*, titled with the thermostat's name.
-  - *Claude's proposals, made while porting to the rewrite (0.11), to confirm:*
+  - *Claude's proposals, made while porting to the rewrite (0.11), confirmed by the owner on
+    2026-11-29:*
     - **The reader takes the setting**: `ThermostatGateway.read` and the learner read a
       thermostat with whether Chauffage controls its HVAC mode. `Settings` holds the house's
       setting, and `Installation` a thermostat's own. The runtime combines the two in
