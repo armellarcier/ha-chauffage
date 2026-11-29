@@ -11,7 +11,7 @@ from typing import Any
 
 import voluptuous as vol
 
-from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResult, OptionsFlow
+from homeassistant.config_entries import ConfigEntry, ConfigEntryState, ConfigFlow, ConfigFlowResult, OptionsFlow
 from homeassistant.core import callback
 from homeassistant.helpers import selector
 
@@ -75,6 +75,13 @@ class ChauffageOptionsFlow(OptionsFlow):
             title = (user_input.get(CONF_SIDEBAR_TITLE) or "").strip()
             if len(title) > SIDEBAR_TITLE_MAX:
                 errors[CONF_SIDEBAR_TITLE] = "sidebar_title_too_long"
+            # Turned on or off, the weeks are converted by Chauffage: it must be running (#159)
+            runtime = self._runtime()
+            current = runtime.settings.hvac_mode_control if runtime else self.config_entry.options.get(
+                CONF_HVAC_MODE_CONTROL, DEFAULT_HVAC_MODE_CONTROL)
+            changed = CONF_HVAC_MODE_CONTROL in user_input and user_input[CONF_HVAC_MODE_CONTROL] != current
+            if changed and runtime is None:
+                errors[CONF_HVAC_MODE_CONTROL] = "not_running"
             if not errors:
                 data = {**self.config_entry.options, **user_input}
                 if duration is not None:
@@ -85,12 +92,12 @@ class ChauffageOptionsFlow(OptionsFlow):
                 self._data = data
                 # Control the HVAC mode turned off (#159): the slots that change are shown first,
                 # as the panel does. Closing the dialog then changes nothing
-                if CONF_HVAC_MODE_CONTROL in user_input and self._runtime.settings.hvac_mode_control != data[CONF_HVAC_MODE_CONTROL]:
-                    _, changes = self._runtime.schedules.hvac_mode_changes(data[CONF_HVAC_MODE_CONTROL])
+                if changed:
+                    _, changes = runtime.schedules.hvac_mode_changes(data[CONF_HVAC_MODE_CONTROL])
                     if changes:
                         self._changes = changes
                         return await self.async_step_hvac_mode_control()
-                    await self._runtime.schedules.set_hvac_mode_control(data[CONF_HVAC_MODE_CONTROL])
+                    await runtime.schedules.set_hvac_mode_control(data[CONF_HVAC_MODE_CONTROL])
                 return self.async_create_entry(data=data)
         options = {**self.config_entry.options, **(user_input or {})}
         schema = vol.Schema({
@@ -138,18 +145,23 @@ class ChauffageOptionsFlow(OptionsFlow):
         })
         return self.async_show_form(step_id="init", data_schema=schema, errors=errors)
 
-    @property
     def _runtime(self) -> Any:
-        return self.config_entry.runtime_data
+        """Chauffage's runtime, while the entry is loaded."""
+        if self.config_entry.state is not ConfigEntryState.LOADED:
+            return None
+        return getattr(self.config_entry, "runtime_data", None)
 
     async def async_step_hvac_mode_control(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """The slots that change when the house stops controlling the HVAC mode (#159).
         Submitted, the weeks are converted and the options saved. Closed, nothing changes."""
+        runtime = self._runtime()
+        if runtime is None:  # Chauffage stopped meanwhile: nothing to convert with
+            return self.async_abort(reason="not_running")
         if user_input is not None:
-            await self._runtime.schedules.set_hvac_mode_control(self._data[CONF_HVAC_MODE_CONTROL])
+            await runtime.schedules.set_hvac_mode_control(self._data[CONF_HVAC_MODE_CONTROL])
             return self.async_create_entry(data=self._data)
         return self.async_show_form(step_id="hvac_mode_control", data_schema=vol.Schema({}),
-                                    description_placeholders={"changes": changes_text(self.hass, self._runtime, self._changes)})
+                                    description_placeholders={"changes": changes_text(self.hass, runtime, self._changes)})
 
 
 # The list of the slots that change, as the panel shows it (#159). Home Assistant does not
@@ -166,6 +178,11 @@ TEXTS = {
                        "dry": "Déshum.", "auto": "Auto", "fan_only": "Ventilation"},
     },
 }
+
+
+def markdown_text(text: str) -> str:
+    """A name, as plain text in Markdown: its `*`, `_`, `[` and the like are not markup."""
+    return "".join(f"\\{c}" if c in "\\`*_[]<>#|" else c for c in text)
 
 
 def days_text(days: list[int], names: list[str]) -> str:
@@ -191,13 +208,13 @@ def changes_text(hass: Any, runtime: Any, changes: list[dict[str, Any]]) -> str:
         slots.setdefault((c["start"], c["preset"], c["hvac_mode"], c["change"]), []).append(c["day"])
 
     def preset(preset_id: str) -> str:
-        return (installation.presets_by_id.get(preset_id) or {}).get("name", preset_id)
+        return markdown_text((installation.presets_by_id.get(preset_id) or {}).get("name", preset_id))
 
     lines = []
     for (entity_id, schedule), slots in groups.items():
         state = hass.states.get(entity_id)
         name = (state and state.attributes.get("friendly_name")) or entity_id
-        lines.append(f"- **{name}** · {installation.schedule_name(schedule) or schedule}")
+        lines.append(f"- **{markdown_text(name)}** · {markdown_text(installation.schedule_name(schedule) or schedule)}")
         for (start, preset_id, mode, change), days in sorted(slots.items(), key=lambda item: item[0][0]):
             before = ", ".join(x for x in (preset(preset_id) if preset_id else None,
                                            texts["hvac_modes"].get(mode, mode) if mode else None) if x)
