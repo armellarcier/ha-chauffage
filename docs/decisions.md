@@ -2183,6 +2183,19 @@ A review of every surface, before the merge into `main`, settled these choices.
 - **The demos are recorded in French only.** The development HA and its sample data are in
   French, and one recording per demo keeps `scripts/demo.sh` simple. The English README shows
   the same GIFs. The card follows the user's language, so an English recording stays possible.
+- **Every pull request gets a review, scoped by the `review-pr` skill.** Green CI is not enough:
+  every pull request gets at least an agent review before the merge. A generic review also asks
+  for new cases and new checks, and a fix for such a finding adds a rule. On #97, the review
+  fixes of a7133c9 added a refusal of a heat/cool range that no user had met. The refusal was
+  dropped for lack of a real case. Fixes add complexity in other ways too. `before_off` came
+  from the exploratory tests of #97 (3816c03), the review of 03d9af6 found that it broke, and
+  5321133 removed it. So the skill keeps the generic `/code-review` for bugs, and filters its
+  findings with the rules of this repository. A regression needs a test that proves it. A
+  finding that adds a rule or a case needs a real case, and goes to the owner.
+- **The `review-pr` skill runs `/code-review` and the scoped review side by side** (proposal).
+  A skill can't wrap the built-in `code-review` skill: the built-in skill keeps its own brief
+  and its own effort level. So two fresh agents review the pull request in parallel, and the
+  findings of both go through the same filter.
 
 ### Trying a commit on a real installation (scripts/deploy.sh)
 
