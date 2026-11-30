@@ -29,7 +29,10 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 /* the card */
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;width:100%;font-size:13px;line-height:1.35;position:relative;transition:max-width .25s ease}
 .narrow .card{max-width:360px}
-.nh{display:flex;flex-direction:column;gap:8px;margin-bottom:10px}
+/* One row of controls that wraps where space runs out: the icons stay right, the day strip comes last */
+.nh{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+.nh .push{margin-left:auto}
+.nh .strip{flex:1 1 420px}
 .line{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .spacer{flex:1}
 .ctl{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:18px;padding:5px 12px;font:inherit;font-size:12.5px;color:var(--fg);background:transparent;white-space:nowrap;cursor:pointer}
@@ -177,29 +180,32 @@ function render(){
   const sched=SCHEDULES.find(x=>x.id===S.schedule);
   const who=n===ALL.length?`All (${n})`:n===0?'None':`${n} of ${ALL.length}`;
   const grouped=S.group&&!S.history;
-  let third='';
-  if(S.view==='day') third=`<div class="strip">${DAYS.map((d,i)=>`<button class="chip${i===TODAY?' today':''}${S.day===i?' sel':''}" data-day="${i}" title="${FULL[i]}${i===TODAY?' (today)':''}">${narrow?LETTERS[i]:d}</button>`).join('')}</div>`;
-  else third=`<div class="line"><button class="chip${grouped?' on':''}" id="group" ${S.history?'disabled':''} aria-pressed="${grouped}">Group days</button>${S.history?'<span class="note">History shows each day, so the days are not grouped.</span>':''}</div>`;
+  const strip=S.view==='day'?`<div class="strip">${DAYS.map((d,i)=>`<button class="chip${i===TODAY?' today':''}${S.day===i?' sel':''}" data-day="${i}" title="${FULL[i]}${i===TODAY?' (today)':''}">${narrow?LETTERS[i]:d}</button>`).join('')}</div>`:'';
+  const groupChip=S.view==='week'?`<button class="chip${grouped?' on':''}" id="group" ${S.history?'disabled title="History shows each day, so the days are not grouped"':''} aria-pressed="${grouped}">Group days</button>`:'';
   let body='';
   if(!n) body='<div class="empty">No thermostat shown.</div>';
   else if(S.view==='day') body=group(DAYS[S.day],S.day,rooms);
   else if(grouped) body=group('Mon',0,rooms)+group('Tue–Fri',1,rooms)+group('Sat–Sun',5,rooms);
   else body=DAYS.map((d,i)=>group(d,i,rooms)).join('');
   let menu='';
-  if(S.menu==='rooms') menu=`<div class="pop" style="left:12px;top:${narrow?92:92}px" role="menu">
+  if(S.menu==='rooms') menu=`<div class="pop" data-for="rooms" role="menu">
       ${ALL.map(r=>`<button class="it" data-room="${r}" role="menuitemcheckbox" aria-checked="${S.shown.has(r)}"><span class="box${S.shown.has(r)?' on':''}">${S.shown.has(r)?'✓':''}</span><span class="nm">${ROOMS[r].n}</span><span class="lk" title="Open the thermostat">↗</span></button>`).join('')}
       <hr><button class="it" data-room="*"><span class="box${n===ALL.length?' on':''}">${n===ALL.length?'✓':''}</span><span class="nm">All</span></button></div>`;
-  if(S.menu==='schedule') menu=`<div class="pop" style="left:12px;top:50px" role="menu">
+  if(S.menu==='schedule') menu=`<div class="pop" data-for="sched" role="menu">
       ${SCHEDULES.map(s=>`<button class="it" data-sched="${s.id}"><span class="sdot${s.id===ACTIVE?'':' off'}"></span><span class="nm">${s.n}${s.id===ACTIVE?'<small>active</small>':''}</span>${s.id===S.schedule?'✓':''}</button>`).join('')}
       <hr><button class="it"><span class="nm">+ New schedule</span></button></div>`;
   document.getElementById('card').innerHTML=`<div class="nh">
-      <div class="line"><button class="ctl big" id="sched" aria-haspopup="menu"><span class="sdot${S.schedule===ACTIVE?'':' off'}"></span>${sched.n} <span class="caret">▾</span></button><span class="spacer"></span>
-        <button class="icon${S.history?' on':''}" id="history" title="History: the measured temperature of each day" aria-pressed="${S.history}">${ICON_HISTORY}</button>
-        <button class="icon" title="Settings">${ICON_GEAR}</button></div>
-      <div class="line"><button class="ctl" id="rooms" aria-haspopup="menu">Thermostats · ${who} <span class="caret">▾</span></button><span class="spacer"></span>
-        <span class="seg3" role="group" aria-label="View"><button data-view="week" class="${S.view==='week'?'on':''}">Week</button><button data-view="day" class="${S.view==='day'?'on':''}">Day</button></span></div>
-      ${third}</div><div class="${S.history?'hist':''}">${n?axis():''}${body}</div>${menu}`;
-  const c=document.getElementById('card'), on=(sel,f)=>c.querySelectorAll(sel).forEach(b=>b.onclick=e=>{e.stopPropagation();f(b);render()});
+      <button class="ctl big" id="sched" aria-haspopup="menu"><span class="sdot${S.schedule===ACTIVE?'':' off'}"></span>${sched.n} <span class="caret">▾</span></button>
+      <button class="ctl" id="rooms" aria-haspopup="menu">Thermostats · ${who} <span class="caret">▾</span></button>
+      <span class="seg3" role="group" aria-label="View"><button data-view="week" class="${S.view==='week'?'on':''}">Week</button><button data-view="day" class="${S.view==='day'?'on':''}">Day</button></span>
+      ${groupChip}
+      <button class="icon push${S.history?' on':''}" id="history" title="History: the measured temperature of each day" aria-pressed="${S.history}">${ICON_HISTORY}</button>
+      <button class="icon" title="Settings">${ICON_GEAR}</button>
+      ${strip}</div><div class="${S.history?'hist':''}">${n?axis():''}${body}</div>${menu}`;
+  const c=document.getElementById('card');
+  const pop=c.querySelector('.pop');
+  if(pop){const btn=c.querySelector('#'+pop.dataset.for);pop.style.left=btn.offsetLeft+'px';pop.style.top=(btn.offsetTop+btn.offsetHeight+4)+'px'}
+  const on=(sel,f)=>c.querySelectorAll(sel).forEach(b=>b.onclick=e=>{e.stopPropagation();f(b);render()});
   on('#sched',()=>S.menu=S.menu==='schedule'?null:'schedule');
   on('#rooms',()=>S.menu=S.menu==='rooms'?null:'rooms');
   on('#history',()=>S.history=!S.history);
