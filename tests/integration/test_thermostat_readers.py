@@ -92,5 +92,5 @@ def test_a_vtherm_is_read_in_the_hvac_mode_it_was_asked_only_if_it_offers_it():
     valve = {"hvac_modes": ["heat", "sleep", "off"], "preset_mode": "eco", "temperature": 17.0,
              "requested_state": {"hvac_mode": "heat_cool", "target_temperature": None, "preset": "eco"}}
     assert VTHERM.asked(valve) == (None, "eco", 17.0)
-    window = valve | {"requested_state": {"hvac_mode": "heat", "target_temperature": None, "preset": "eco"}}
-    assert VTHERM.asked(window) == ("heat", "eco", 17.0)
+    back_to_heat = valve | {"requested_state": {"hvac_mode": "heat", "target_temperature": None, "preset": "eco"}}
+    assert VTHERM.asked(back_to_heat) == ("heat", "eco", 17.0)
