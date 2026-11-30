@@ -673,8 +673,8 @@ future contributor might question.
     one that the VTherm does not offer. The real case is a VTherm over a Sonoff TRVZB, with
     *follow underlying temp change* on. The valve's button switches the valve to its own Auto
     mode, which ZHA shows as `heat_cool`. The VTherm copies `heat_cool`, stays in `heat`, and
-    keeps `heat_cool` after the valve goes back to `heat` (reported upstream as
-    jmcollin78/versatile_thermostat#2296). Read in `heat_cool`, a thermostat without a range
+    keeps `heat_cool` after the valve goes back to `heat`. VTherm 10.5.1 and 10.6.4 both do it
+    (reported upstream as jmcollin78/versatile_thermostat#2296). Read in `heat_cool`, a thermostat without a range
     gets no setpoint from a preset: Chauffage made no override and sent no slot for 4 hours.
     So when the VTherm's `hvac_modes` don't list the mode of `requested_state`, Chauffage reads
     the HVAC mode from the state, as for a VTherm without `requested_state`. The preset and the
