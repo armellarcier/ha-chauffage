@@ -23,7 +23,9 @@ class VThermReader(GenericReader):
     def asked(self, attributes: Mapping[str, Any]) -> tuple[str | None, str | None, float | None]:
         """VTherm's target_temperature in requested_state is the last manual setpoint, so it
         counts only on the manual preset, and only when it is known. The HVAC mode is None
-        without requested_state: the state says it."""
+        without requested_state: the state says it. The HVAC mode of requested_state counts only
+        when the VTherm offers it: a VTherm may copy a mode of the device under it, for example
+        a valve's own Auto mode shown as heat_cool (#177)."""
         hvac_mode, preset, temperature = super().asked(attributes)
         requested = attributes.get("requested_state")
         if isinstance(requested, Mapping) and requested.get("preset") is not None:
@@ -32,7 +34,9 @@ class VThermReader(GenericReader):
             if is_manual_preset(preset) and target is not None:
                 temperature = target
         if isinstance(requested, Mapping) and requested.get("hvac_mode") is not None:
-            hvac_mode = preset_value(requested["hvac_mode"])
+            requested_mode = preset_value(requested["hvac_mode"])
+            if requested_mode in [preset_value(mode) for mode in attributes.get("hvac_modes") or ()]:
+                hvac_mode = requested_mode
         return hvac_mode, preset, temperature
 
     def ready(self, attributes: Mapping[str, Any]) -> bool:

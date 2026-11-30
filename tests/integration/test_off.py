@@ -6,7 +6,7 @@ import pytest
 from homeassistant.core import Context, Event, callback
 from homeassistant.util import dt as dt_util
 
-from conftest import CTX_AUTOMATION, CTX_USER, KINDS, MANUAL_PRESET, WEEKDAY, Bench
+from conftest import CTX_AUTOMATION, CTX_USER, KINDS, MANUAL_PRESET, WEEKDAY, Bench, every_day
 from hvac_helpers import (
     AC_MODES, BUREAU, HEAT, NIGHT_OFF, OFF, PRESETS, SALON, ac, clear, salon, start_ac, start_salon, state,
 )
@@ -527,3 +527,41 @@ async def test_a_vtherm_10_5_heating_at_the_frost_setpoint_for_its_window_says_s
     await bench.hass.async_block_till_done()
     assert bench.runtime.read_model.snapshot()["thermostats"]["climate.salon"]["cause"] == "window"
     assert bench.overrides() == {}
+
+
+# ----- Versatile Thermostat asked for an HVAC mode it does not offer (#177) -----
+
+# A VTherm over a Sonoff TRVZB: the valve's own Auto mode, shown as heat_cool by ZHA, is copied
+# into requested_state, while the VTherm stays in heat and offers only heat, sleep and off
+VALVE_MODES = ["heat", "sleep", "off"]
+
+
+def vtherm_asked_heat_cool(bench: Bench, preset: str = "eco", temperature: float | None = None,
+                           context: Context | None = None) -> None:
+    climate_preset = MANUAL_PRESET["vtherm"] if temperature is not None else preset
+    bench.thermostat(SALON, preset if temperature is None else climate_preset, temperature, state="heat",
+                     context=context or Context(), hvac_modes=VALVE_MODES,
+                     requested_state={"hvac_mode": "heat_cool", "preset": climate_preset,
+                                      "target_temperature": temperature})
+
+
+async def test_a_vtherm_asked_for_an_hvac_mode_it_does_not_offer_still_gets_its_overrides(bench: Bench):
+    """The VTherm stays in heat: a setpoint turned on the thermostat starts an override."""
+    await start_vtherm(bench, "10:00")
+    vtherm_asked_heat_cool(bench)
+    await bench.hass.async_block_till_done()
+    assert bench.overrides() == {}
+    vtherm_asked_heat_cool(bench, temperature=19.0)
+    await bench.hass.async_block_till_done()
+    assert bench.overrides()[SALON]["target"] == {"temperature": 19.0}
+
+
+async def test_a_vtherm_asked_for_an_hvac_mode_it_does_not_offer_still_gets_its_slots(bench: Bench):
+    """Activating another schedule sends the slot's preset to this VTherm too."""
+    await start_vtherm(bench, "10:00")
+    await bench.save_weeks({SALON: {"away": every_day(("00:00", "comfort"))}})
+    vtherm_asked_heat_cool(bench)
+    await bench.hass.async_block_till_done()
+    clear(bench)
+    await bench.activate_schedule("Away")
+    assert bench.applied() == {SALON: "comfort"}

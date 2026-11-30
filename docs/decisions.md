@@ -668,6 +668,18 @@ future contributor might question.
   `window_manager.window_state`, because the window action *frost* keeps the VTherm on, at the
   frost setpoint: the card must say "Window open" then too, and `hvac_off_reason` only exists
   while the VTherm is off. The auto start/stop still comes from `hvac_off_reason`.
+  - **The HVAC mode of `requested_state` counts only if the VTherm offers it** (#177, approved
+    by the owner). A VTherm can copy into `requested_state` an HVAC mode of the device under it,
+    one that the VTherm does not offer. The real case is a VTherm over a Sonoff TRVZB, with
+    *follow underlying temp change* on. The valve's button switches the valve to its own Auto
+    mode, which ZHA shows as `heat_cool`. The VTherm copies `heat_cool`, stays in `heat`, and
+    keeps `heat_cool` after the valve goes back to `heat`. VTherm 10.5.1 and 10.6.4 both do it
+    (reported upstream as jmcollin78/versatile_thermostat#2296). Read in `heat_cool`, a thermostat without a range
+    gets no setpoint from a preset: Chauffage made no override and sent no slot for 4 hours.
+    So when the VTherm's `hvac_modes` don't list the mode of `requested_state`, Chauffage reads
+    the HVAC mode from the state, as for a VTherm without `requested_state`. The preset and the
+    setpoint of `requested_state` still count. The regression came with 0.10.0, when Chauffage
+    started reading the HVAC mode from `requested_state`.
   - **A VTherm without `requested_state` keeps the behavior before #91** (#74): off, it is read
     as on. It gets its slots and its override while off, stays off, and starts again on them.
     Chauffage neither turns it on nor takes it for turned off by hand. An off slot is still

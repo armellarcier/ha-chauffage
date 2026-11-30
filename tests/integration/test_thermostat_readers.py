@@ -7,6 +7,7 @@ from custom_components.chauffage.thermostats.generic import GenericReader
 from custom_components.chauffage.thermostats.vtherm import VThermReader
 
 GENERIC, VTHERM = GenericReader(), VThermReader()
+MODES = {"hvac_modes": ["heat", "off"]}  # a VTherm always lists its HVAC modes
 
 
 def cause(attributes: dict, state: str) -> str | None:
@@ -33,27 +34,27 @@ def test_a_vtherm_is_not_ready_while_it_says_so():
 
 def test_a_vtherm_asked_for_no_setpoint_keeps_the_setpoint_it_shows():
     """A requested_state on the manual preset without a setpoint: the setpoint shown counts."""
-    shown = {"preset_mode": "none", "temperature": 19.0,
-             "requested_state": {"hvac_mode": "heat", "target_temperature": None, "preset": "none"}}
+    shown = MODES | {"preset_mode": "none", "temperature": 19.0,
+                     "requested_state": {"hvac_mode": "heat", "target_temperature": None, "preset": "none"}}
     assert VTHERM.asked(shown) == ("heat", "none", 19.0)
 
 
 def test_a_vtherm_is_read_as_it_was_asked_not_as_it_changed_itself():
     """VTherm keeps what it was asked for in requested_state (#92): an open window turns it off
     or sets the frost setpoint, and its intent stays heat."""
-    window = {"preset_mode": "none", "temperature": 7.0,
-              "requested_state": {"hvac_mode": "heat", "target_temperature": 17.5, "preset": "none"}}
+    window = MODES | {"preset_mode": "none", "temperature": 7.0,
+                      "requested_state": {"hvac_mode": "heat", "target_temperature": 17.5, "preset": "none"}}
     assert VTHERM.asked(window) == ("heat", "none", 17.5)
     assert GENERIC.asked(window) == (None, "none", 7.0)  # not a VTherm's attribute
 
 
 def test_a_vtherm_on_a_preset_keeps_the_setpoint_it_shows():
     """On a preset, requested_state keeps the last manual setpoint, not the preset's."""
-    window = {"preset_mode": "eco", "temperature": 7.0,
-              "requested_state": {"hvac_mode": "heat", "target_temperature": 19.0, "preset": "eco"}}
+    window = MODES | {"preset_mode": "eco", "temperature": 7.0,
+                      "requested_state": {"hvac_mode": "heat", "target_temperature": 19.0, "preset": "eco"}}
     assert VTHERM.asked(window) == ("heat", "eco", 7.0)
-    central = {"preset_mode": "frost", "temperature": 7.0,
-               "requested_state": {"hvac_mode": "heat", "target_temperature": 19.0, "preset": "comfort"}}
+    central = MODES | {"preset_mode": "frost", "temperature": 7.0,
+                       "requested_state": {"hvac_mode": "heat", "target_temperature": 19.0, "preset": "comfort"}}
     assert VTHERM.asked(central) == ("heat", "comfort", 7.0)
 
 
@@ -83,3 +84,13 @@ def test_why_a_vtherm_protects_itself():
     assert cause({"specific_states": {"hvac_off_reason": "hvac_off_auto_start_stop"}}, "heat") is None  # started again
     assert cause({"window_manager": {"window_state": "on"}}, "heat") == "window"  # VTherm 10.5
     assert cause({}, "heat") is None
+
+
+def test_a_vtherm_is_read_in_the_hvac_mode_it_was_asked_only_if_it_offers_it():
+    """A VTherm over a valve may copy the valve's own Auto mode, shown as heat_cool, into
+    requested_state (#177). A mode the VTherm does not offer comes from the state instead."""
+    valve = {"hvac_modes": ["heat", "sleep", "off"], "preset_mode": "eco", "temperature": 17.0,
+             "requested_state": {"hvac_mode": "heat_cool", "target_temperature": None, "preset": "eco"}}
+    assert VTHERM.asked(valve) == (None, "eco", 17.0)
+    back_to_heat = valve | {"requested_state": {"hvac_mode": "heat", "target_temperature": None, "preset": "eco"}}
+    assert VTHERM.asked(back_to_heat) == ("heat", "eco", 17.0)

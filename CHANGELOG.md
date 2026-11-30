@@ -9,6 +9,15 @@ Each entry says whether the release **migrates stored data** and what to do when
 
 ## [Unreleased]
 
+### Fixed
+
+- **A Versatile Thermostat over a valve gets its slots and its overrides again** (#177). A
+  VTherm can copy an HVAC mode of its valve that the VTherm does not offer. For example, the
+  button of a Sonoff TRVZB switches the valve to its own Auto mode. Chauffage then sent this
+  thermostat no slot, and a change on the thermostat started no override. Chauffage now
+  ignores an HVAC mode that the VTherm does not offer, and reads the HVAC mode the VTherm
+  shows.
+
 ## [0.11.0] - 2026-11-29
 
 **The code of Chauffage is rewritten, to make it easier to maintain.** Chauffage behaves as
