@@ -9,6 +9,19 @@ Each entry says whether the release **migrates stored data** and what to do when
 
 ## [Unreleased]
 
+## [0.11.1] - 2026-11-30
+
+**This release fixes a Versatile Thermostat that Chauffage could stop scheduling.** No stored data is
+migrated: the data stays in version 7.
+
+### Upgrading
+
+**From 0.11.0:** update from HACS, then restart Home Assistant.
+
+**From 0.10.0 or 0.10.1:** follow the upgrade steps of 0.11.0, below.
+
+To go back to 0.11.0, reinstall it from HACS. You need no backup.
+
 ### Fixed
 
 - **A Versatile Thermostat over a valve gets its slots and its overrides again** (#177). A
