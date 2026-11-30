@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Schedule card, new header</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap">
+<style>
+:root{
+  --bg:#eef1f4;--fg:#1b1f23;--muted:#5d6670;--card:#ffffff;--line:#dfe3e8;
+  --accent:#039be5;--accent-soft:#e1f3fc;--accent-fill:#039be5;--track:#e8ebef;--now:#1b1f23;--pop:#ffffff;
+  --sans:'Roboto',system-ui,-apple-system,'Segoe UI',sans-serif;color-scheme:light;
+}
+@media (prefers-color-scheme: dark){:root{
+  --bg:#111314;--fg:#e4e7ea;--muted:#9aa2aa;--card:#1d1f21;--line:#303336;
+  --accent:#29b6f6;--accent-soft:#10303f;--accent-fill:#0288d1;--track:#2a2d30;--now:#ffffff;--pop:#26292c;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--sans);font-size:15px;line-height:1.5}
+.wrap{max-width:900px;margin:0 auto;padding:24px 16px 48px;display:flex;flex-direction:column;gap:16px}
+h1{font-size:1.4rem;font-weight:500;margin:0}
+p{margin:0;max-width:70ch}
+.muted{color:var(--muted)}
+.bar-top{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;font-size:.875rem}
+.width{display:inline-flex;border:1px solid var(--line);border-radius:18px;overflow:hidden}
+.width button{border:0;background:transparent;color:var(--muted);font:inherit;padding:5px 14px;cursor:pointer}
+.width button.on{background:var(--accent-soft);color:var(--accent);font-weight:500}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* the card */
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;width:100%;font-size:13px;line-height:1.35;position:relative;transition:max-width .25s ease}
+.narrow .card{max-width:360px}
+.nh{display:flex;flex-direction:column;gap:8px;margin-bottom:10px}
+.line{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.spacer{flex:1}
+.ctl{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:18px;padding:5px 12px;font:inherit;font-size:12.5px;color:var(--fg);background:transparent;white-space:nowrap;cursor:pointer}
+.ctl .caret{color:var(--muted);font-size:10px}
+.ctl.big{font-size:14px;font-weight:500;padding:6px 14px}
+.sdot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#43a047}
+.sdot.off{background:transparent;border:1.5px solid var(--muted)}
+.icon{width:32px;height:32px;border-radius:50%;border:1px solid var(--line);display:inline-grid;place-items:center;color:var(--muted);background:transparent;padding:0;cursor:pointer}
+.icon svg{width:18px;height:18px;fill:currentColor}
+.icon.on{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
+.seg3{display:inline-flex;border:1px solid var(--line);border-radius:18px;overflow:hidden}
+.seg3 button{border:0;background:transparent;font:inherit;font-size:12.5px;padding:5px 14px;color:var(--muted);cursor:pointer}
+.seg3 button.on{background:var(--accent-soft);color:var(--accent);font-weight:500}
+.chip{border:1px solid var(--line);border-radius:16px;padding:4px 12px;font:inherit;font-size:12px;color:var(--fg);background:transparent;white-space:nowrap;cursor:pointer}
+.chip.on{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+.chip:disabled{opacity:.4;cursor:default}
+.strip{display:flex;gap:4px}
+.strip .chip{flex:1;padding:5px 0;text-align:center;position:relative}
+.strip .chip.sel{background:var(--accent-fill);border-color:var(--accent-fill);color:#fff;font-weight:500}
+.strip .chip.today::after{content:"";position:absolute;left:50%;bottom:2px;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:var(--accent)}
+.strip .chip.sel.today::after{background:#fff}
+.note{font-size:11.5px;color:var(--muted)}
+
+.axis{display:grid;grid-template-columns:138px 1fr 22px;gap:6px;font-size:10px;color:var(--muted);margin-bottom:2px}
+.ticks{position:relative;height:14px}
+.ticks span{position:absolute;transform:translateX(-50%)}
+.ticks span:first-child{transform:none}
+.ticks span:last-child{transform:translateX(-100%)}
+.group{display:grid;grid-template-columns:44px 1fr;gap:6px;border:1px solid transparent;border-radius:8px;padding:4px 4px 4px 0;margin-bottom:4px}
+.group.today{border-color:var(--accent);background:var(--accent-soft)}
+.group .day{align-self:center;font-size:12px;color:var(--muted);text-align:center;line-height:1.2}
+.group.today .day{color:var(--accent);font-weight:500}
+.group .day small{font-size:10px}
+.rows{display:flex;flex-direction:column;gap:3px;min-width:0}
+.row{display:grid;grid-template-columns:82px 1fr 22px;gap:6px;align-items:center}
+.name{font-size:11px;color:var(--muted);text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kebab{width:22px;height:22px;border-radius:5px;border:1px solid var(--line);display:grid;place-items:center;color:var(--muted);font-size:13px;line-height:1}
+.bar{position:relative;height:20px;border-radius:4px;overflow:hidden;background:var(--track)}
+.hist .bar{height:34px}
+.seg{position:absolute;top:0;bottom:0;color:#fff;font-size:10.5px;padding:0 3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:20px;border-right:2px solid var(--card)}
+.seg:last-child{border-right:0}
+.seg b{font-weight:700}
+.curve{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.curve polyline{fill:none;stroke:#fff;stroke-width:1.6;vector-effect:non-scaling-stroke;opacity:.95}
+.curve polyline.shadow{stroke:rgba(0,0,0,.45);stroke-width:3.2}
+.nowline{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--now);border-radius:1px;box-shadow:0 0 0 1px var(--card)}
+.empty{padding:16px;text-align:center;color:var(--muted)}
+
+.pop{position:absolute;z-index:3;background:var(--pop);border:1px solid var(--line);border-radius:10px;box-shadow:0 6px 24px rgba(0,0,0,.25);padding:6px 0;min-width:230px;font-size:13px}
+.it{display:flex;align-items:center;gap:10px;padding:8px 12px;cursor:pointer;width:100%;border:0;background:transparent;color:var(--fg);font:inherit;text-align:left}
+.it:hover{background:var(--track)}
+.box{width:16px;height:16px;border-radius:4px;border:2px solid var(--muted);display:grid;place-items:center;font-size:11px;color:#fff;flex:none}
+.box.on{background:var(--accent-fill);border-color:var(--accent-fill)}
+.it .nm{flex:1}
+.it .nm small{color:var(--muted);margin-left:6px}
+.lk{color:var(--muted);padding:0 4px}
+.pop hr{border:0;border-top:1px solid var(--line);margin:4px 0}
+
+.narrow .group{grid-template-columns:1fr}
+.narrow .group .day{text-align:left;padding-left:6px}
+.narrow .row{grid-template-columns:64px 1fr 22px}
+.narrow .axis{grid-template-columns:70px 1fr 22px}
+@media (max-width:520px){
+  .group{grid-template-columns:1fr}
+  .group .day{text-align:left;padding-left:6px}
+  .row{grid-template-columns:64px 1fr 22px}
+  .axis{grid-template-columns:70px 1fr 22px}
+}
+</style>
+</head>
+<body>
+<div class="wrap" id="wrap">
+  <h1>Schedule card: a new header</h1>
+  <p class="muted">Solution 7 of <a href="https://github.com/armellarcier/ha-chauffage/issues/181">#181</a>, as a clickable mockup. Sample data: it is Monday, 18:20. Every control works, except the links to the thermostats, the settings and the ⋮ menus of the rows.</p>
+  <div class="bar-top">
+    <span class="width" role="group" aria-label="Width"><button id="w-wide" class="on">Desktop</button><button id="w-narrow">Phone, 360 px</button></span>
+  </div>
+  <div class="card" id="card"></div>
+</div>
+<script>
+const C={eco:'#43a047',conf:'#f57c00',boost:'#d32f2f',hg:'#78909c',off:'#5b5f63',ecoC:'#00796b',confC:'#1976d2'};
+const NAME={eco:'Eco',conf:'Comfort',boost:'Boost',hg:'Frost protection',off:'⏻ Off',ecoC:'❄ Eco',confC:'❄ Comfort'};
+// What the room heads for in each preset (a cooled room heads down), for the measured curve
+const TARGET={eco:17,conf:20,boost:22,hg:13,off:null,ecoC:27,confC:25};
+const NOW=18*60+20, TODAY=0;
+const DAYS=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+const LETTERS=['M','T','W','T','F','S','S'];
+const FULL=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
+const KIND=['lun','mv','mv','mv','mv','we','we'];
+const ROOMS={
+  salon:{n:'Salon',lun:[[0,'eco'],[540,'hg'],[735,'boost'],[840,'off'],[1020,'conf'],[1290,'eco']],mv:[[0,'eco'],[390,'conf'],[510,'eco'],[1050,'conf'],[1350,'eco']],we:[[0,'eco'],[480,'conf'],[1380,'eco']]},
+  bureau:{n:'Bureau',lun:[[0,'eco'],[510,'conf'],[720,'eco'],[810,'conf'],[1080,'eco']],mv:[[0,'eco'],[510,'conf'],[1080,'eco']],we:[[0,'hg']]},
+  chambre:{n:'Chambre',lun:[[0,'eco'],[390,'conf'],[450,'eco'],[1260,'conf'],[1380,'eco']],mv:[[0,'eco'],[390,'conf'],[450,'eco'],[1260,'conf'],[1380,'eco']],we:[[0,'eco'],[540,'conf'],[600,'eco'],[1290,'conf'],[1380,'eco']]},
+  cuisine:{n:'Cuisine',lun:[[0,'eco'],[420,'conf'],[540,'eco'],[690,'conf'],[810,'eco'],[1110,'conf'],[1260,'eco']],mv:[[0,'eco'],[420,'conf'],[540,'eco'],[1110,'conf'],[1260,'eco']],we:[[0,'eco'],[540,'conf'],[840,'eco'],[1110,'conf'],[1290,'eco']]},
+  amis:{n:"Chambre d'amis",lun:[[0,'hg']],mv:[[0,'hg']],we:[[0,'hg']]},
+  atelier:{n:'Atelier',lun:[[0,'eco'],[540,'conf'],[1080,'eco']],mv:[[0,'eco'],[540,'conf'],[1080,'eco']],we:[[0,'eco'],[600,'boost'],[720,'conf'],[1020,'eco']]},
+  combles:{n:'Combles',lun:[[0,'off'],[780,'ecoC'],[960,'confC'],[1320,'off']],mv:[[0,'off'],[840,'ecoC'],[1320,'off']],we:[[0,'off'],[660,'confC'],[1320,'off']]},
+};
+const ALL=Object.keys(ROOMS);
+// The other schedules: every room on one preset all week
+const SCHEDULES=[{id:'normal',n:'Normal'},{id:'holidays',n:'Holidays',all:'hg'},{id:'away',n:'Away',all:'eco'}];
+const ACTIVE='normal';
+
+const S={schedule:'normal',view:'day',day:TODAY,group:true,history:false,shown:new Set(ALL),menu:null,narrow:false};
+
+const hm=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
+function slotsOf(room,day){
+  const s=SCHEDULES.find(x=>x.id===S.schedule);
+  if(s.all) return room==='combles'?[[0,'off']]:[[0,s.all]];
+  return ROOMS[room][KIND[day]];
+}
+// A made-up measured temperature: it moves towards what the slot heads for, slowly
+function curve(room,day,slots){
+  const start={salon:18,bureau:17.5,chambre:17,cuisine:17.5,amis:14,atelier:17,combles:26}[room];
+  const end=day===TODAY?NOW:1440;let t=start;const pts=[];
+  for(let m=0;m<=end;m+=10){
+    let p=slots[0][1];for(const [s,q] of slots) if(s<=m) p=q;
+    const target=TARGET[p]==null?(room==='combles'?29:15):TARGET[p];
+    t+=(target-t)*(target>t?0.045:0.02)+Math.sin((m+room.length*40)/90)*0.02;
+    pts.push([m,t]);
+  }
+  const lo=room==='combles'?22:12, hi=room==='combles'?30:23;
+  return pts.map(([m,v])=>`${(m/14.4).toFixed(2)},${(100-(v-lo)/(hi-lo)*100).toFixed(1)}`).join(' ');
+}
+function bar(room,day){
+  const slots=slotsOf(room,day);
+  const segs=slots.map(([s,p],i)=>{const e=i+1<slots.length?slots[i+1][0]:1440;
+    return `<div class="seg" style="left:${s/14.4}%;width:${(e-s)/14.4}%;background:${C[p]}" title="${hm(s)} ${NAME[p]}"><b>${hm(s)}</b> ${NAME[p]}</div>`}).join('');
+  const hist=S.history?`<svg class="curve" viewBox="0 0 100 100" preserveAspectRatio="none" aria-label="Measured temperature"><polyline class="shadow" points="${curve(room,day,slots)}"/><polyline points="${curve(room,day,slots)}"/></svg>`:'';
+  const now=day===TODAY&&S.schedule===ACTIVE?`<div class="nowline" style="left:calc(${NOW/14.4}% - 1px)"></div>`:'';
+  return `<div class="bar">${segs}${hist}${now}</div>`;
+}
+function group(label,day,rooms){
+  const today=day===TODAY&&S.schedule===ACTIVE;
+  const rows=rooms.map(r=>`<div class="row"><span class="name">${ROOMS[r].n}</span>${bar(r,day)}<span class="kebab" title="Override, edit the slot…">⋮</span></div>`).join('');
+  return `<div class="group${today?' today':''}"><div class="day">${label}${day===TODAY?'<br><small>today</small>':''}</div><div class="rows">${rows}</div></div>`;
+}
+function axis(){return `<div class="axis"><span></span><div class="ticks">${[0,6,12,18,24].map(h=>`<span style="left:${h/24*100}%">${h}h</span>`).join('')}</div><span></span></div>`}
+const ICON_HISTORY='<svg viewBox="0 0 24 24"><path d="M3 17.5 9 11.5l4 4 8-9 1.4 1.4-9.4 10.6-4-4-4.6 4.6z"/></svg>';
+const ICON_GEAR='<svg viewBox="0 0 24 24"><path d="M12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7m7.4-2.5.1-1-.1-1 2.1-1.6-2-3.5-2.5 1a7 7 0 0 0-1.7-1L15 3h-4l-.4 2.4a7 7 0 0 0-1.7 1l-2.5-1-2 3.5L6.5 11l-.1 1 .1 1-2.1 1.6 2 3.5 2.5-1a7 7 0 0 0 1.7 1L11 21h4l.4-2.4a7 7 0 0 0 1.7-1l2.5 1 2-3.5z"/></svg>';
+
+function render(){
+  const narrow=S.narrow||window.innerWidth<520;
+  const rooms=ALL.filter(r=>S.shown.has(r)), n=rooms.length;
+  const sched=SCHEDULES.find(x=>x.id===S.schedule);
+  const who=n===ALL.length?`All (${n})`:n===0?'None':`${n} of ${ALL.length}`;
+  const grouped=S.group&&!S.history;
+  let third='';
+  if(S.view==='day') third=`<div class="strip">${DAYS.map((d,i)=>`<button class="chip${i===TODAY?' today':''}${S.day===i?' sel':''}" data-day="${i}" title="${FULL[i]}${i===TODAY?' (today)':''}">${narrow?LETTERS[i]:d}</button>`).join('')}</div>`;
+  else third=`<div class="line"><button class="chip${grouped?' on':''}" id="group" ${S.history?'disabled':''} aria-pressed="${grouped}">Group days</button>${S.history?'<span class="note">History shows each day, so the days are not grouped.</span>':''}</div>`;
+  let body='';
+  if(!n) body='<div class="empty">No thermostat shown.</div>';
+  else if(S.view==='day') body=group(DAYS[S.day],S.day,rooms);
+  else if(grouped) body=group('Mon',0,rooms)+group('Tue–Fri',1,rooms)+group('Sat–Sun',5,rooms);
+  else body=DAYS.map((d,i)=>group(d,i,rooms)).join('');
+  let menu='';
+  if(S.menu==='rooms') menu=`<div class="pop" style="left:12px;top:${narrow?92:92}px" role="menu">
+      ${ALL.map(r=>`<button class="it" data-room="${r}" role="menuitemcheckbox" aria-checked="${S.shown.has(r)}"><span class="box${S.shown.has(r)?' on':''}">${S.shown.has(r)?'✓':''}</span><span class="nm">${ROOMS[r].n}</span><span class="lk" title="Open the thermostat">↗</span></button>`).join('')}
+      <hr><button class="it" data-room="*"><span class="box${n===ALL.length?' on':''}">${n===ALL.length?'✓':''}</span><span class="nm">All</span></button></div>`;
+  if(S.menu==='schedule') menu=`<div class="pop" style="left:12px;top:50px" role="menu">
+      ${SCHEDULES.map(s=>`<button class="it" data-sched="${s.id}"><span class="sdot${s.id===ACTIVE?'':' off'}"></span><span class="nm">${s.n}${s.id===ACTIVE?'<small>active</small>':''}</span>${s.id===S.schedule?'✓':''}</button>`).join('')}
+      <hr><button class="it"><span class="nm">+ New schedule</span></button></div>`;
+  document.getElementById('card').innerHTML=`<div class="nh">
+      <div class="line"><button class="ctl big" id="sched" aria-haspopup="menu"><span class="sdot${S.schedule===ACTIVE?'':' off'}"></span>${sched.n} <span class="caret">▾</span></button><span class="spacer"></span>
+        <button class="icon${S.history?' on':''}" id="history" title="History: the measured temperature of each day" aria-pressed="${S.history}">${ICON_HISTORY}</button>
+        <button class="icon" title="Settings">${ICON_GEAR}</button></div>
+      <div class="line"><button class="ctl" id="rooms" aria-haspopup="menu">Thermostats · ${who} <span class="caret">▾</span></button><span class="spacer"></span>
+        <span class="seg3" role="group" aria-label="View"><button data-view="week" class="${S.view==='week'?'on':''}">Week</button><button data-view="day" class="${S.view==='day'?'on':''}">Day</button></span></div>
+      ${third}</div><div class="${S.history?'hist':''}">${n?axis():''}${body}</div>${menu}`;
+  const c=document.getElementById('card'), on=(sel,f)=>c.querySelectorAll(sel).forEach(b=>b.onclick=e=>{e.stopPropagation();f(b);render()});
+  on('#sched',()=>S.menu=S.menu==='schedule'?null:'schedule');
+  on('#rooms',()=>S.menu=S.menu==='rooms'?null:'rooms');
+  on('#history',()=>S.history=!S.history);
+  on('#group',()=>S.group=!S.group);
+  on('[data-view]',b=>{S.view=b.dataset.view;S.menu=null});
+  on('[data-day]',b=>S.day=+b.dataset.day);
+  on('[data-sched]',b=>{S.schedule=b.dataset.sched;S.menu=null});
+  on('[data-room]',b=>{const r=b.dataset.room;if(r==='*')S.shown=new Set(ALL);else if(S.shown.has(r))S.shown.delete(r);else S.shown.add(r)});
+}
+document.addEventListener('click',e=>{if(S.menu&&!e.target.closest('.pop')){S.menu=null;render()}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&S.menu){S.menu=null;render()}});
+const setWidth=narrow=>{S.narrow=narrow;document.getElementById('wrap').classList.toggle('narrow',narrow);
+  document.getElementById('w-narrow').classList.toggle('on',narrow);document.getElementById('w-wide').classList.toggle('on',!narrow);render()};
+document.getElementById('w-wide').onclick=()=>setWidth(false);
+document.getElementById('w-narrow').onclick=()=>setWidth(true);
+window.addEventListener('resize',render);
+render();
+</script>
+</body>
+</html>
