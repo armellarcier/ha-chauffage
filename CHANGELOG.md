@@ -9,12 +9,23 @@ Each entry says whether the release **migrates stored data** and what to do when
 
 ## [Unreleased]
 
+## [0.10.2] - 2026-12-01
+
+**The repair about the *Planned preset* sensor no longer warns everyone** (#125). No stored data
+is migrated.
+
+### Upgrading
+
+Update from HACS, then restart Home Assistant. You can upgrade from 0.10.0 or 0.10.1 directly.
+
+To go back to 0.10.1, reinstall it from HACS. You need no backup.
+
 ### Fixed
 
 - **The repair about the *Planned preset* sensor no longer warns everyone** (#125). The repair
   showed as soon as the sensor was enabled, and said that Chauffage would remove the sensor.
-  The sensor stays. The repair now shows only when an automation, a script or a template helper reads one of
-  the deprecated attributes below, and it lists them.
+  The sensor stays. The repair now shows only when an automation, a script or a template helper
+  reads one of the deprecated attributes below, and it lists them.
 
 ### Added
 
