@@ -103,6 +103,10 @@
           "preset_name": { "name": "Nom du préréglage" },
           "target": { "name": "Consigne" },
           "hvac_mode": { "name": "Mode HVAC" },
+          "preset_mode": { "name": "Préréglage du thermostat" },
+          "temperature": { "name": "Température" },
+          "target_temp_low": { "name": "Température cible basse" },
+          "target_temp_high": { "name": "Température cible haute" },
           "next_preset": { "name": "Préréglage suivant" },
           "next_hvac_mode": { "name": "Mode HVAC suivant" },
           "next_preset_name": { "name": "Nom du préréglage suivant" },
@@ -133,13 +137,9 @@
       "title": "Retirer le package ha-chauffage",
       "description": "L'intégration Chauffage programme désormais vos thermostats ; les automatisations du package ont été désactivées. Pour terminer : supprimez `packages/chauffage/` et `www/chauffage/` de votre dossier de configuration, retirez la ligne `/local/chauffage/chauffage-loader.js` de `frontend: extra_module_url` et les trois lignes `sensor.*_chauffage` de `recorder: exclude` dans `configuration.yaml`, puis redémarrez Home Assistant. Dans vos propres automatisations, remplacez `input_select.mode_chauffage` par `{schedule_entity}`."
     },
-    "deprecated_planned_preset": {
-      "title": "Le capteur Préréglage prévu est déprécié",
-      "description": "Chauffage retirera le capteur *Préréglage prévu* dans une future version. Utilisez plutôt le capteur *Prochain changement* de chaque thermostat.\n\nCes capteurs sont activés :\n{sensors}\n\nLes désactiver ferme cet avertissement. Avant, vérifiez qu'aucune autre intégration ne les lit."
-    },
-    "deprecated_planned_preset_used": {
-      "title": "Le capteur Préréglage prévu est déprécié",
-      "description": "Chauffage retirera le capteur *Préréglage prévu* dans une future version. Utilisez plutôt le capteur *Prochain changement* de chaque thermostat.\n\nCes capteurs sont activés :\n{sensors}\n\nCes automatisations et scripts les utilisent :\n{users}\n\nModifiez-les. Désactiver les capteurs fermera ensuite cet avertissement. Avant, vérifiez qu'aucune autre intégration ne les lit."
+    "deprecated_planned_preset_attributes": {
+      "title": "Des automatisations lisent d'anciens attributs du capteur Préréglage prévu",
+      "description": "Chauffage retirera ces attributs du capteur *Préréglage prévu* dans une future version : `next_preset`, `next_start`, `target` et `temperatures`. Le capteur, lui, reste.\n\nCes automatisations et scripts les lisent :\n{users}\n\nModifiez-les :\n- Pour le créneau suivant, lisez le capteur *Prochain changement*.\n- Pour le créneau en cours, lisez les nouveaux attributs `hvac_mode`, `preset_mode` et `temperature` du capteur *Préréglage prévu*.\n\nCet avertissement se ferme dès qu'aucune automatisation ni aucun script ne les lit. Une entrée de modèle (template) ou un tableau de bord peut aussi les lire : cet avertissement ne peut pas les lister, vérifiez-les vous-même."
     },
     "missing": {
       "title": "Le thermostat programmé {entity_id} a disparu",

@@ -24,7 +24,7 @@ thermostat's page in the Chauffage panel.
 | Entity | What it says |
 |---|---|
 | **Control** (switch) | Off while the thermostat is **paused**. |
-| **Planned preset** (sensor) | Deprecated: use **Next change**. The preset planned now. |
+| **Planned preset** (sensor) | The preset of the slot running now, without the override. |
 | **Override** (binary sensor) | On while the thermostat has an override. |
 | **Override end** (sensor, disabled by default) | The end of the current override, as a timestamp. |
 | **Next change** (sensor) | When Chauffage next changes the thermostat, and to what. For preheating tools, see [Preheating tools](preheating.md). |
@@ -33,12 +33,17 @@ The sensors are unavailable while the thermostat is paused.
 
 **Attributes of the planned preset sensor.**
 
-- `preset_name`, and `target`.
-- `hvac_mode`: the slot's HVAC mode, for example `off` or `cool`. A heater's slot has no HVAC
-  mode. During a slot without a preset, the sensor's state is unknown.
-- `next_preset`, `next_preset_name`, `next_hvac_mode` and `next_start`.
-- `temperatures`: the temperature of each preset on this thermostat. During a slot that cools,
-  this is the temperature when cooling.
+- `preset_name`: the name of the preset.
+- `hvac_mode`, `preset_mode` and `temperature`: what the slot running now sends to the
+  thermostat, named like a climate entity's attributes. A heat/cool slot gives
+  `target_temp_low` and `target_temp_high` instead of `temperature`. During a slot without a
+  preset, the sensor's state is unknown.
+- `next_preset_name` and `next_hvac_mode`: the next slot.
+
+**Deprecated attributes.** Chauffage will remove `next_preset`, `next_start`, `target` and
+`temperatures` in a future version, 0.12 at the earliest. For the next slot, read the **Next
+change** sensor. If an automation or a script reads one of them, a repair in **Settings →
+Repairs** lists it.
 
 **Attributes of the override sensor.**
 
