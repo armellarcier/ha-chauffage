@@ -1,7 +1,8 @@
 """Per-thermostat sensors (unavailable while it is paused), attached to the thermostat's device.
 
 - planned preset (enabled by default): the preset planned now; attributes: what the slot sends,
-  named like a climate's, and the deprecated next preset, its start, target and temperatures;
+  named like a climate's, and the deprecated next preset, its name, HVAC mode and start, target and
+  temperatures;
 - override end (disabled by default: the override binary sensor carries the end): when the
   current override ends (unknown without override);
 - next change (enabled by default, for preheating tools, #82): when Chauffage next changes the
@@ -62,7 +63,7 @@ class PlannedPresetSensor(ThermostatSensorEntity, SensorEntity):
             "preset_name": self._name(planned["preset"]),
             # What the slot running now sends, named like a climate's attributes (#125)
             **self.runtime.current_slot_info(self.climate),
-            # Deprecated (#125): next_preset, next_start, target and temperatures
+            # Deprecated (#125): next_preset, next_preset_name, next_hvac_mode, next_start, target and temperatures
             "target": planned["target"],
             "next_preset": planned["next_preset"],
             "next_preset_name": self._name(planned["next_preset"]),

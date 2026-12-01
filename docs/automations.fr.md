@@ -41,12 +41,11 @@ Les capteurs sont indisponibles pendant la pause du thermostat.
   avec les noms des attributs d'une entité climate. Un créneau chaud/froid donne
   `target_temp_low` et `target_temp_high` à la place de `temperature`. Pendant un créneau sans
   préréglage, l'état du capteur est inconnu.
-- `next_preset_name` et `next_hvac_mode` : le créneau suivant.
-
-**Attributs dépréciés.** Chauffage retirera `next_preset`, `next_start`, `target` et
-`temperatures` dans une future version, la 0.12 au plus tôt. Pour le créneau suivant, lisez le
-capteur **Prochain changement**. Si une automatisation, un script ou une entrée de modèle en lit un, une réparation le
-signale dans **Paramètres → Réparations**.
+**Attributs dépréciés.** Chauffage retirera `next_preset`, `next_preset_name`,
+`next_hvac_mode`, `next_start`, `target` et `temperatures` dans une future version, la 0.12 au
+plus tôt. Pour le créneau suivant, lisez le capteur **Prochain changement**. Si une
+automatisation, un script ou une entrée de modèle en lit un, une réparation le signale dans
+**Paramètres → Réparations**.
 
 **Attributs du capteur de dérogation.**
 
