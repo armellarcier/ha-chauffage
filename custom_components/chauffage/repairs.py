@@ -37,7 +37,8 @@ def close_missing(hass: HomeAssistant, entity_id: str) -> None:
 
 DEPRECATED_ATTRIBUTES_ISSUE = "deprecated_planned_preset_attributes"
 # The attributes of the *Planned preset* sensor that go away (#125, docs/decisions.md, "Entities")
-DEPRECATED_ATTRIBUTES = frozenset({"next_preset", "next_start", "target", "temperatures"})
+DEPRECATED_ATTRIBUTES = frozenset({"next_preset", "next_preset_name", "next_hvac_mode", "next_start", "target",
+                                   "temperatures"})
 # An attribute read in a template, with its entity when the template names it:
 # state_attr('sensor.x', 'a'), states.sensor.x.attributes.a, states['sensor.x'].attributes['a'],
 # trigger.to_state.attributes.get('a')

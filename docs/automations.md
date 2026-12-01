@@ -38,12 +38,11 @@ The sensors are unavailable while the thermostat is paused.
   thermostat, named like a climate entity's attributes. A heat/cool slot gives
   `target_temp_low` and `target_temp_high` instead of `temperature`. During a slot without a
   preset, the sensor's state is unknown.
-- `next_preset_name` and `next_hvac_mode`: the next slot.
 
-**Deprecated attributes.** Chauffage will remove `next_preset`, `next_start`, `target` and
-`temperatures` in a future version, 0.12 at the earliest. For the next slot, read the **Next
-change** sensor. If an automation, a script or a template helper reads one of them, a repair in **Settings →
-Repairs** lists it.
+**Deprecated attributes.** Chauffage will remove `next_preset`, `next_preset_name`,
+`next_hvac_mode`, `next_start`, `target` and `temperatures` in a future version, 0.12 at the
+earliest. For the next slot, read the **Next change** sensor. If an automation, a script or a
+template helper reads one of them, a repair in **Settings → Repairs** lists it.
 
 **Attributes of the override sensor.**
 

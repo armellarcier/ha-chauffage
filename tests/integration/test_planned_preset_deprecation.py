@@ -1,6 +1,6 @@
-"""Four attributes of the *Planned preset* sensor are deprecated (#125): `next_preset`,
-`next_start`, `target` and `temperatures`. The sensor itself stays. A repair lists the automations
-and scripts that read these attributes, and only them."""
+"""Six attributes of the *Planned preset* sensor are deprecated (#125): `next_preset`,
+`next_preset_name`, `next_hvac_mode`, `next_start`, `target` and `temperatures`. The sensor itself
+stays. A repair lists the automations and scripts that read these attributes, and only them."""
 
 from unittest.mock import patch
 
@@ -59,7 +59,9 @@ async def test_an_automation_that_reads_the_sensor_s_state_raises_no_repair(benc
     {"trigger": "template", "value_template": "{{ state_attr('sensor.salon_planned_preset', 'next_start') }}"},
     {"trigger": "template", "value_template": "{{ states.sensor.salon_planned_preset.attributes.temperatures }}"},
     {"trigger": "template", "value_template": "{{ trigger.from_state.attributes['target'] }}"},
-], ids=["state_trigger", "state_attr", "attributes", "trigger_state"])
+    {"trigger": "state", "entity_id": SENSOR, "attribute": "next_hvac_mode"},
+    {"trigger": "template", "value_template": "{{ state_attr('sensor.salon_planned_preset', 'next_preset_name') }}"},
+], ids=["state_trigger", "state_attr", "attributes", "trigger_state", "next_hvac_mode", "next_preset_name"])
 async def test_an_automation_that_reads_a_deprecated_attribute_raises_the_repair(bench: Bench, read: dict):
     await setup_automation(bench, automation({"trigger": "state", "entity_id": SENSOR}, read))
     issue = issues(bench)[ISSUE]

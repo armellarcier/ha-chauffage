@@ -130,7 +130,7 @@
   "issues": {
     "deprecated_planned_preset_attributes": {
       "title": "Préréglage prévu : attributs dépréciés utilisés",
-      "description": "Ces attributs du capteur *Préréglage prévu* sont dépréciés : `next_preset`, `next_start`, `target` et `temperatures`.\n\nIls sont lus par :\n{users}\n\nPour le créneau suivant, utilisez le capteur *Prochain changement*. Pour le créneau en cours, utilisez `hvac_mode`, `preset_mode` et `temperature`.\n\nLes modèles écrits en YAML et les tableaux de bord ne sont pas vérifiés."
+      "description": "Ces attributs du capteur *Préréglage prévu* sont dépréciés : `next_preset`, `next_preset_name`, `next_hvac_mode`, `next_start`, `target` et `temperatures`.\n\nIls sont lus par :\n{users}\n\nPour le créneau suivant, utilisez le capteur *Prochain changement*. Pour le créneau en cours, utilisez `hvac_mode`, `preset_mode` et `temperature`.\n\nLes modèles écrits en YAML et les tableaux de bord ne sont pas vérifiés."
     },
     "missing": {
       "title": "Le thermostat programmé {entity_id} a disparu",

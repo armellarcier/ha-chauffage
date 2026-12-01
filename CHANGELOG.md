@@ -30,9 +30,10 @@ Each entry says whether the release **migrates stored data** and what to do when
 
 ### Deprecated
 
-- **Four attributes of the *Planned preset* sensor** (#125): `next_preset`, `next_start`,
-  `target` and `temperatures`. Chauffage will remove them in 0.12 at the earliest. For the next
-  slot, read the *Next change* sensor. The sensor itself is no longer deprecated.
+- **Six attributes of the *Planned preset* sensor** (#125): `next_preset`, `next_preset_name`,
+  `next_hvac_mode`, `next_start`, `target` and `temperatures`. Chauffage will remove them in
+  0.12 at the earliest. For the next slot, read the *Next change* sensor. The sensor itself is
+  no longer deprecated.
 
 ## [0.11.1] - 2026-11-30
 

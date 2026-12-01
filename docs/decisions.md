@@ -1067,21 +1067,24 @@ dashboards, automations, scripts and by voice without the card
   - **A parent context tells a preheat from a change by hand**, not "another integration". The
     HomeKit bridge reaches Home Assistant like another integration: its users would lose their
     overrides.
-- **The *Planned preset* sensor stays; four of its attributes are deprecated** (#125, the owner,
+- **The *Planned preset* sensor stays; six of its attributes are deprecated** (#125, the owner,
   2026-11-30). The first plan deprecated the whole sensor. Two users showed that the slot
   running now has no other home (#176, and a comment on #125): a script and a pellet stove read
   the sensor's state.
-  - **Deprecated: `next_preset`, `next_start`, `target` and `temperatures`.** *Next change*
-    answers the question of the first two better: `next_preset` ignores an override and stops at
-    midnight. `target` shows Chauffage's internal keys, such as `cool_temperature`.
+  - **Deprecated: `next_preset`, `next_preset_name`, `next_hvac_mode`, `next_start`, `target`
+    and `temperatures`** (the owner, 2026-12-01). The sensor keeps the slot running now, and
+    *Next change* gives the next slot. *Next change* also answers better: `next_preset` ignores
+    an override and stops at midnight. `target` shows Chauffage's internal keys, such as
+    `cool_temperature`. `temperatures` lists the presets, not the slot, and nothing replaces it.
   - **New attributes named like a climate's**: `hvac_mode`, `preset_mode` and `temperature`,
     computed as *Next change* computes them, for the slot running now. `hvac_mode` changes
-    meaning: a heater's slot gives `heat`, not none, as on a climate entity.
+    meaning: a heater's slot gives `heat`, not none, as on a climate entity (the owner,
+    2026-12-01).
   - **The repair warns only when an automation, a script or a template helper reads a
-    deprecated attribute**, and lists them. The first repair warned every installation with the sensor enabled, and said
-    the sensor would go: that was misleading once the sensor stays. Proposal (Claude), to
-    validate: a warning that nobody can close but by ignoring it would be noise, so no repair
-    when nothing is found. The repair says that a template written in YAML or a dashboard may
+    deprecated attribute**, and lists them (the owner, 2026-12-01). The first repair warned
+    every installation with the sensor enabled, and said the sensor would go: that was
+    misleading once the sensor stays. A warning that nobody can close but by ignoring it would
+    be noise, so no repair when nothing is found. The repair says that a template written in YAML or a dashboard may
     read the attributes too, as it cannot list them.
   - **The template helpers made in the UI are read too** (the owner). Their templates are in
     their config entry, so the repair finds them. A helper is listed by its entity.

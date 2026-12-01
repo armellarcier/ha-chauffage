@@ -130,7 +130,7 @@
   "issues": {
     "deprecated_planned_preset_attributes": {
       "title": "Planned preset sensor: deprecated attributes in use",
-      "description": "These attributes of the *Planned preset* sensor are deprecated: `next_preset`, `next_start`, `target` and `temperatures`.\n\nThey are read by:\n{users}\n\nFor the next slot, use the *Next change* sensor. For the current slot, use `hvac_mode`, `preset_mode` and `temperature`.\n\nTemplates written in YAML and dashboards are not checked."
+      "description": "These attributes of the *Planned preset* sensor are deprecated: `next_preset`, `next_preset_name`, `next_hvac_mode`, `next_start`, `target` and `temperatures`.\n\nThey are read by:\n{users}\n\nFor the next slot, use the *Next change* sensor. For the current slot, use `hvac_mode`, `preset_mode` and `temperature`.\n\nTemplates written in YAML and dashboards are not checked."
     },
     "missing": {
       "title": "Scheduled thermostat {entity_id} is gone",
