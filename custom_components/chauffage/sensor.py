@@ -1,7 +1,7 @@
 """Per-thermostat sensors (unavailable while it is paused), attached to the thermostat's device.
 
-- planned preset (enabled by default): the preset planned now; attributes: the next preset and
-  its start time, the temperature of each preset on this thermostat;
+- planned preset (enabled by default): the preset planned now; attributes: what the slot sends,
+  named like a climate's, and the deprecated next preset, its start, target and temperatures;
 - override end (disabled by default: the override binary sensor carries the end): when the
   current override ends (unknown without override);
 - next change (enabled by default, for preheating tools, #82): when Chauffage next changes the
@@ -36,8 +36,9 @@ async def async_setup_entry(
 
 
 class PlannedPresetSensor(ThermostatSensorEntity, SensorEntity):
-    """Deprecated for *Next change* (#125, docs/decisions.md, "Entities"). Still enabled by
-    default, as Hestia Confort reads it: a repair warns while one is enabled."""
+    """The preset of the slot running now, without the override. Its old attributes are
+    deprecated (#125, docs/decisions.md, "Entities"): a repair lists the automations and the
+    scripts that read them."""
     key = PLANNED_PRESET_KEY
     name_key = "planned_preset"
     update_on_tick = True
@@ -60,8 +61,9 @@ class PlannedPresetSensor(ThermostatSensorEntity, SensorEntity):
         planned = self.runtime.read_model.planned_targets(self.climate)
         return {
             "preset_name": self._name(planned["preset"]),
-            # The HVAC mode the slot chooses, as it runs on the thermostat (#91): none on a heater
-            "hvac_mode": planned["hvac_mode"],
+            # What the slot running now sends, named like a climate's attributes (#125)
+            **self.runtime.read_model.current_slot_info(self.climate),
+            # Deprecated (#125): next_preset, next_start, target and temperatures
             "target": planned["target"],
             "next_preset": planned["next_preset"],
             "next_preset_name": self._name(planned["next_preset"]),

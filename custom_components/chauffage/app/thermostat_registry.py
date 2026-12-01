@@ -21,7 +21,7 @@ if TYPE_CHECKING:
 class ThermostatRegistry:
     def __init__(self, runtime: ChauffageRuntime) -> None:
         self._runtime = runtime
-        self._planned_presets: set[str] = set()  # the deprecated sensors, seen at the last check
+        self._planned_presets: set[str] = set()  # the Planned preset sensors, seen at the last check
 
     @callback
     def check_missing(self) -> None:
@@ -33,8 +33,8 @@ class ThermostatRegistry:
 
     @callback
     def check_planned_preset(self, _event: Event | None = None) -> None:
-        """The deprecated *Planned preset* sensors enabled: a repair warns about them. Also when
-        the automations or the scripts are reloaded: the repair lists those that use them."""
+        """A repair lists the automations and the scripts that read a deprecated attribute of an
+        enabled *Planned preset* sensor (#125). Also when the automations or the scripts are reloaded."""
         registry = er.async_get(self._runtime.hass)
         self._planned_presets = {entity_id for entities in self._runtime.read_model.thermostat_entities().values()
                                  if (entity_id := entities.get("planned_preset"))}

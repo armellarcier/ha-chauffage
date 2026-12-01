@@ -9,6 +9,31 @@ Each entry says whether the release **migrates stored data** and what to do when
 
 ## [Unreleased]
 
+### Fixed
+
+- **The repair about the *Planned preset* sensor no longer warns everyone** (#125). The repair
+  showed as soon as the sensor was enabled, and said that Chauffage would remove the sensor.
+  The sensor stays. The repair now shows only when an automation or a script reads one of the
+  deprecated attributes below, and it lists them.
+
+### Added
+
+- **The *Planned preset* sensor says what the slot running now sends** (#125). Its new
+  `preset_mode` and `temperature` attributes are named like a climate entity's, as on the
+  *Next change* sensor. For example, an automation can set a heater without presets to the
+  temperature of the slot that just started.
+
+### Changed
+
+- **The `hvac_mode` attribute of the *Planned preset* sensor gives `heat` on a heater**, as a
+  climate entity does. It gave nothing before.
+
+### Deprecated
+
+- **Four attributes of the *Planned preset* sensor** (#125): `next_preset`, `next_start`,
+  `target` and `temperatures`. Chauffage will remove them in 0.12 at the earliest. For the next
+  slot, read the *Next change* sensor. The sensor itself is no longer deprecated.
+
 ## [0.11.1] - 2026-11-30
 
 **This release fixes a Versatile Thermostat that Chauffage could stop scheduling.** No stored data is

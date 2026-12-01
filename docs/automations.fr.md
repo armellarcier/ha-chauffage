@@ -27,7 +27,7 @@ ouvre la page du thermostat dans le panneau Chauffage.
 | Entité | Ce qu'elle indique |
 |---|---|
 | **Pilotage** (interrupteur) | Éteint quand le pilotage du thermostat est **suspendu**. |
-| **Préréglage prévu** (capteur) | Déprécié : utilisez **Prochain changement**. Le préréglage prévu maintenant. |
+| **Préréglage prévu** (capteur) | Le préréglage du créneau en cours, sans la dérogation. |
 | **Dérogation** (capteur binaire) | Allumé tant que le thermostat a une dérogation. |
 | **Fin de dérogation** (capteur, désactivé par défaut) | La fin de la dérogation en cours, sous forme d'horodatage. |
 | **Prochain changement** (capteur) | Le moment où Chauffage changera le thermostat, et ce qu'il enverra. Pour les outils de préchauffage, voir [Outils de préchauffage](preheating.fr.md). |
@@ -36,12 +36,17 @@ Les capteurs sont indisponibles pendant la pause du thermostat.
 
 **Attributs du capteur du préréglage prévu.**
 
-- `preset_name` et `target`.
-- `hvac_mode` : le mode HVAC du créneau, par exemple `off` ou `cool`. Le créneau d'un radiateur
-  n'a pas de mode HVAC. Pendant un créneau sans préréglage, l'état du capteur est inconnu.
-- `next_preset`, `next_preset_name`, `next_hvac_mode` et `next_start`.
-- `temperatures` : la température de chaque préréglage sur ce thermostat. Pendant un créneau qui
-  climatise, c'est la température en clim.
+- `preset_name` : le nom du préréglage.
+- `hvac_mode`, `preset_mode` et `temperature` : ce que le créneau en cours envoie au thermostat,
+  avec les noms des attributs d'une entité climate. Un créneau chaud/froid donne
+  `target_temp_low` et `target_temp_high` à la place de `temperature`. Pendant un créneau sans
+  préréglage, l'état du capteur est inconnu.
+- `next_preset_name` et `next_hvac_mode` : le créneau suivant.
+
+**Attributs dépréciés.** Chauffage retirera `next_preset`, `next_start`, `target` et
+`temperatures` dans une future version, la 0.12 au plus tôt. Pour le créneau suivant, lisez le
+capteur **Prochain changement**. Si une automatisation ou un script en lit un, une réparation le
+signale dans **Paramètres → Réparations**.
 
 **Attributs du capteur de dérogation.**
 
