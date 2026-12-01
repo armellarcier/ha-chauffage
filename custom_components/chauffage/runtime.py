@@ -25,7 +25,7 @@ import logging
 from typing import Any
 
 from homeassistant.components.climate.const import ClimateEntityFeature
-from homeassistant.config_entries import ConfigEntry
+from homeassistant.config_entries import SIGNAL_CONFIG_ENTRY_CHANGED, ConfigEntry, ConfigEntryChange
 from homeassistant.const import EVENT_HOMEASSISTANT_STARTED
 from homeassistant.core import CoreState, Context, Event, EventStateChangedData, HomeAssistant, State, callback
 from homeassistant.exceptions import TemplateError
@@ -36,6 +36,7 @@ from homeassistant.helpers.event import (
     async_track_time_change,
 )
 from homeassistant.helpers import device_registry as dr, entity_registry as er
+from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.state import async_reproduce_state
 from homeassistant.helpers.template import Template, result_as_boolean
 from homeassistant.util import dt as dt_util
@@ -231,6 +232,7 @@ class ChauffageRuntime:
         self._unsubs.append(self.hass.bus.async_listen(er.EVENT_ENTITY_REGISTRY_UPDATED, self._registry_updated))
         for reloaded in ("automation_reloaded", "script_reloaded"):
             self._unsubs.append(self.hass.bus.async_listen(reloaded, self._check_planned_preset))
+        self._unsubs.append(async_dispatcher_connect(self.hass, SIGNAL_CONFIG_ENTRY_CHANGED, self._config_entry_changed))
         self._track_thermostats()
         for entity_id in self.active:
             self._learn(self.hass.states.get(entity_id))
@@ -755,13 +757,27 @@ class ChauffageRuntime:
         else:
             start = plan.next_change(entity_id, now, thermostat, not_before=now, until=now + timedelta(days=8))
         slot = plan.slot_at(entity_id, start)[0] if start else None
+        return {"start": start, "preset": slot.preset if slot else None,
+                **self.sent_by(entity_id, slot, plan, thermostat)}
+
+    def current_slot_info(self, entity_id: str) -> dict[str, Any]:
+        """What the slot running now sends to a thermostat, without its override (#125): the
+        *Planned preset* sensor's attributes, named like a climate's, as in next_change_info."""
+        plan = self.plan()
+        thermostat = self.current(self.hass.states.get(entity_id))
+        current, _, _ = self.planned(entity_id, thermostat=thermostat)
+        return self.sent_by(entity_id, current, plan, thermostat)
+
+    def sent_by(self, entity_id: str, slot: engine.Slot | None, plan: engine.Plan,
+                thermostat: engine.Thermostat | None) -> dict[str, Any]:
+        """What a slot sends to a thermostat, named like a climate's attributes: its HVAC mode, its
+        own preset, its temperature (None when unknown), its range in heat/cool."""
         target = plan.target_of(entity_id, slot, thermostat) or {}
         # What it sends, in the slot's HVAC mode: a preset's cooling value in cool, not its heating one
         sent = engine.complete(target, thermostat, planned=target.get("hvac_mode")) if target else {}
         # The HVAC mode sent, or the one the thermostat keeps
         hvac_mode = sent.get("hvac_mode") or (thermostat.state if thermostat is not None and target else None)
-        info = {"start": start, "preset": slot.preset if slot else None, "hvac_mode": hvac_mode,
-                "preset_mode": sent.get("preset_mode"), "temperature": sent.get("temperature")}
+        info = {"hvac_mode": hvac_mode, "preset_mode": sent.get("preset_mode"), "temperature": sent.get("temperature")}
         if all(key in sent for key in engine.RANGE_KEYS):
             info.update({key: sent[key] for key in engine.RANGE_KEYS})
         elif info["temperature"] is None and slot is not None and slot.preset and hvac_mode != "off":
@@ -902,9 +918,16 @@ class ChauffageRuntime:
             self._check_planned_preset()
 
     @callback
+    def _config_entry_changed(self, _change: ConfigEntryChange, entry: ConfigEntry) -> None:
+        """A template helper made, edited or deleted in the UI: the repair lists those that read
+        a deprecated attribute of the *Planned preset* sensor."""
+        if entry.domain == "template":
+            self._check_planned_preset()
+
+    @callback
     def _check_planned_preset(self, _event: Event | None = None) -> None:
-        """The deprecated *Planned preset* sensors enabled: a repair warns about them. Also when
-        the automations or the scripts are reloaded: the repair lists those that use them."""
+        """A repair lists the automations and the scripts that read a deprecated attribute of an
+        enabled *Planned preset* sensor (#125). Also when the automations or the scripts are reloaded."""
         registry = er.async_get(self.hass)
         self._planned_presets = {entity_id for entities in self.thermostat_entities().values()
                                  if (entity_id := entities.get("planned_preset"))}

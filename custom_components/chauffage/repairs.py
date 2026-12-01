@@ -1,18 +1,20 @@
-"""Repair of a scheduled thermostat whose entity is gone from Home Assistant (docs/decisions.md,
+"""Repairs. A scheduled thermostat whose entity is gone from Home Assistant (docs/decisions.md,
 "Scheduled thermostats"), answered from Settings → Repairs: forget it, or keep it (an entity made
-again with the same id).
+again with the same id). And the deprecated attributes of the *Planned preset* sensor: a warning
+lists the automations and the scripts that read them (#125).
 
 The issues themselves are raised and closed by the runtime.
 """
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from homeassistant.components.repairs import RepairsFlow
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.data_entry_flow import FlowResult
-from homeassistant.helpers import issue_registry as ir
+from homeassistant.helpers import entity_registry as er, issue_registry as ir
 
 from .const import DOMAIN
 
@@ -33,31 +35,76 @@ def close_missing(hass: HomeAssistant, entity_id: str) -> None:
     ir.async_delete_issue(hass, DOMAIN, f"{MISSING}_{entity_id}")
 
 
-DEPRECATED_PLANNED_PRESET = "deprecated_planned_preset"
+DEPRECATED_ATTRIBUTES_ISSUE = "deprecated_planned_preset_attributes"
+# The attributes of the *Planned preset* sensor that go away (#125, docs/decisions.md, "Entities")
+DEPRECATED_ATTRIBUTES = frozenset({"next_preset", "next_preset_name", "next_hvac_mode", "next_start", "target",
+                                   "temperatures"})
+# An attribute read in a template, with its entity when the template names it:
+# state_attr('sensor.x', 'a'), states.sensor.x.attributes.a, states['sensor.x'].attributes['a'],
+# trigger.to_state.attributes.get('a')
+_READ_IN_TEMPLATE = re.compile(r"""
+    state_attr\(\s*['"](?P<named>[\w.]+)['"]\s*,\s*['"](?P<named_attribute>\w+)['"]
+  | (?:states(?:\.(?P<dotted>\w+\.\w+)|\[\s*['"](?P<indexed>[\w.]+)['"]\s*\])\.)?
+    attributes(?:\.get\(\s*['"]|\[\s*['"]|\.)(?P<attribute>\w+)
+""", re.VERBOSE)
+
+
+def raw_configs(hass: HomeAssistant) -> dict[str, Any]:
+    """{automation, script or template helper made in the UI: its configuration}."""
+    configs = {}
+    for domain in ("automation", "script"):
+        if (component := hass.data.get(domain)) is not None:
+            for entity in component.entities:
+                configs[entity.entity_id] = getattr(entity, "raw_config", None) or {}
+    registry = er.async_get(hass)
+    for entry in hass.config_entries.async_entries("template"):
+        entities = er.async_entries_for_config_entry(registry, entry.entry_id)
+        configs[entities[0].entity_id if entities else entry.title] = dict(entry.options)
+    return configs
+
+
+def deprecated_attributes_read(config: Any, sensors: list[str]) -> set[str]:
+    """The deprecated attributes of the sensors a configuration reads: in a trigger or a
+    condition (`attribute:`), or in a template. An attribute of another entity, or a service
+    call's `target:`, is not one. An attribute read without its entity, as
+    `trigger.to_state.attributes.target`, counts: the caller keeps only the configurations that
+    name a sensor."""
+    if isinstance(config, dict):
+        found = set()
+        if isinstance(config.get("attribute"), str):
+            entity_ids = config.get("entity_id") or []
+            entity_ids = [entity_ids] if isinstance(entity_ids, str) else entity_ids
+            if not entity_ids or set(entity_ids) & set(sensors):
+                found = {config["attribute"]} & DEPRECATED_ATTRIBUTES
+        return found.union(*(deprecated_attributes_read(value, sensors) for value in config.values()))
+    if isinstance(config, list):
+        return set().union(*(deprecated_attributes_read(value, sensors) for value in config))
+    if isinstance(config, str):
+        found = set()
+        for match in _READ_IN_TEMPLATE.finditer(config):
+            entity = match["named"] or match["dotted"] or match["indexed"]
+            if entity is None or entity in sensors:
+                found.add(match["named_attribute"] or match["attribute"])
+        return found & DEPRECATED_ATTRIBUTES
+    return set()
 
 
 @callback
 def check_planned_preset(hass: HomeAssistant, sensors: list[str]) -> None:
-    """The *Planned preset* sensor is deprecated (docs/decisions.md, "Entities"): a warning while
-    one is enabled (`sensors`), with the automations and scripts that use it, if any."""
-    from homeassistant.components.automation import automations_with_entity
-    from homeassistant.components.script import scripts_with_entity
-
-    users = sorted({user for sensor in sensors
-                    for user in (*automations_with_entity(hass, sensor), *scripts_with_entity(hass, sensor))})
-    used = f"{DEPRECATED_PLANNED_PRESET}_used"
-    issue_id = (used if users else DEPRECATED_PLANNED_PRESET) if sensors else None
-    # Only the other one is deleted: an issue created again keeps the user's *Ignore*
-    for other in (DEPRECATED_PLANNED_PRESET, used):
-        if other != issue_id:
-            ir.async_delete_issue(hass, DOMAIN, other)
-    if issue_id is None:
+    """A warning while an automation, a script or a template helper reads a deprecated attribute
+    of an enabled *Planned preset* sensor (`sensors`). The sensor itself stays."""
+    users = {user: read for user, config in raw_configs(hass).items()
+             if any(sensor in str(config) for sensor in sensors)
+             and (read := deprecated_attributes_read(config, sensors))}
+    if not users:
+        ir.async_delete_issue(hass, DOMAIN, DEPRECATED_ATTRIBUTES_ISSUE)
         return
+    # Created again with the same id: the issue keeps the user's *Ignore*
     ir.async_create_issue(
-        hass, DOMAIN, issue_id, is_fixable=False, is_persistent=False,
-        severity=ir.IssueSeverity.WARNING, translation_key=issue_id,
-        translation_placeholders={"sensors": "\n".join(f"- {s}" for s in sorted(sensors)),
-                                  "users": "\n".join(f"- {u}" for u in users)},
+        hass, DOMAIN, DEPRECATED_ATTRIBUTES_ISSUE, is_fixable=False, is_persistent=False,
+        severity=ir.IssueSeverity.WARNING, translation_key=DEPRECATED_ATTRIBUTES_ISSUE,
+        translation_placeholders={"users": "\n".join(
+            f"- {user}: {', '.join(sorted(read))}" for user, read in sorted(users.items()))},
     )
 
 

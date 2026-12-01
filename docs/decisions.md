@@ -1009,16 +1009,36 @@ dashboards, automations, scripts and by voice without the card
   - **A parent context tells a preheat from a change by hand**, not "another integration". The
     HomeKit bridge reaches Home Assistant like another integration: its users would lose their
     overrides.
-- **The *Planned preset* sensor is deprecated** (#125, the owner). *Next change* answers the same
-  question better: `next_preset` ignores an override and stops at midnight, and `target` shows
-  Chauffage's internal keys, such as `cool_temperature`.
-  - **A repair warns while one is enabled**, with the automations and scripts that use it, as
-    Home Assistant's own integrations do. Nobody has to remember to warn the users.
-  - **No removal version is promised**: 0.12 at the earliest. Hestia Confort detects Chauffage
-    through this sensor, and must move to *Next change* first.
-  - **Still enabled by default**, on a new installation too. Hestia Confort stops reading
-    Chauffage when the sensor has no state. The repair does not ask to disable the sensor: it
-    says to check first that no other integration reads it.
+- **The *Planned preset* sensor stays; six of its attributes are deprecated** (#125, the owner,
+  2026-11-30). The first plan deprecated the whole sensor. Two users showed that the slot
+  running now has no other home (#176, and a comment on #125): a script and a pellet stove read
+  the sensor's state.
+  - **Deprecated: `next_preset`, `next_preset_name`, `next_hvac_mode`, `next_start`, `target`
+    and `temperatures`** (the owner, 2026-12-01). The sensor keeps the slot running now, and
+    *Next change* gives the next slot. *Next change* also answers better: `next_preset` ignores
+    an override and stops at midnight. `target` shows Chauffage's internal keys, such as
+    `cool_temperature`. `temperatures` lists the presets, not the slot, and nothing replaces it.
+  - **New attributes named like a climate's**: `hvac_mode`, `preset_mode` and `temperature`,
+    computed as *Next change* computes them, for the slot running now. `hvac_mode` changes
+    meaning: a heater's slot gives `heat`, not none, as on a climate entity (the owner,
+    2026-12-01).
+  - **The repair warns only when an automation, a script or a template helper reads a
+    deprecated attribute**, and lists them (the owner, 2026-12-01). The first repair warned
+    every installation with the sensor enabled, and said the sensor would go: that was
+    misleading once the sensor stays. A warning that nobody can close but by ignoring it would
+    be noise, so no repair when nothing is found. The repair says that a template written in YAML or a dashboard may
+    read the attributes too, as it cannot list them.
+  - **The template helpers made in the UI are read too** (the owner). Their templates are in
+    their config entry, so the repair finds them. A helper is listed by its entity.
+  - **What counts as reading**: an `attribute:` key in a trigger or a condition, and
+    `attributes.x`, `attributes['x']`, `attributes.get('x')` or `state_attr(…, 'x')` in a
+    template, in an automation, a script or a template helper whose configuration names the
+    sensor. An attribute of another entity, such as `state_attr('climate.salon', 'target')`, is
+    not a read, nor is a service call's `target:`. An attribute read without its entity, such as
+    `trigger.to_state.attributes.target`, is one.
+  - **No removal version is promised**: 0.12 at the earliest.
+  - **Still enabled by default**, on a new installation too. Hestia Confort detects Chauffage
+    through this sensor's unique id.
 - **No "resume the rules" service.** Rules are never disabled: a schedule chosen by hand stays
   until their outcome changes, then they take over again by themselves. The select's
   `rules_choice` attribute shows what they give, and an automation can activate it.
