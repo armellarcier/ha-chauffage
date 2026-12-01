@@ -96,7 +96,7 @@ async def test_the_repair_follows_the_automations_once_they_are_reloaded(bench: 
     await setup_automation(bench, automation({"trigger": "state", "entity_id": SENSOR}))
     assert issues(bench) == {}
     with patch("custom_components.chauffage.repairs.raw_configs",
-               return_value={"automation.heating": {"triggers": [{"attribute": "next_start"}]}}):
+               return_value={"automation.heating": {"triggers": [{"entity_id": SENSOR, "attribute": "next_start"}]}}):
         bench.hass.bus.async_fire("automation_reloaded")
         await bench.hass.async_block_till_done()
     assert "automation.heating" in issues(bench)[ISSUE].translation_placeholders["users"]
@@ -132,4 +132,18 @@ async def test_the_repair_follows_the_template_helpers_created_and_deleted(bench
     assert "sensor.prochain" in issues(bench)[ISSUE].translation_placeholders["users"]
     await bench.hass.config_entries.async_remove(entry.entry_id)
     await bench.hass.async_block_till_done()
+    assert issues(bench) == {}
+
+
+async def test_an_automation_that_reads_a_deprecated_attribute_only_in_a_template_raises_the_repair(bench: Bench):
+    await setup_automation(bench, automation(
+        {"trigger": "time", "at": "06:00:00"},
+        actions=[{"variables": {"t": "{{ state_attr('sensor.salon_planned_preset', 'target') }}"}}]))
+    assert "automation.heating: target" in issues(bench)[ISSUE].translation_placeholders["users"]
+
+
+async def test_a_template_helper_that_never_names_the_sensor_raises_no_repair(bench: Bench):
+    """`attributes.target` of another entity: the helper does not read Chauffage."""
+    await add_template_helper(bench, "{{ states.climate | selectattr('attributes.target', 'defined') | list | count }}")
+    await start(bench)
     assert issues(bench) == {}

@@ -1029,9 +1029,9 @@ dashboards, automations, scripts and by voice without the card
     their config entry, so the repair finds them. A helper is listed by its entity.
   - **What counts as reading**: an `attribute:` key in a trigger or a condition, and
     `attributes.x`, `attributes['x']`, `attributes.get('x')` or `state_attr(…, 'x')` in a
-    template, in an automation or a script that uses the sensor, or in a template helper. An
-    attribute of another entity, such as `state_attr('climate.salon', 'target')`, is not a read,
-    nor is a service call's `target:`. An attribute read without its entity, such as
+    template, in an automation, a script or a template helper whose configuration names the
+    sensor. An attribute of another entity, such as `state_attr('climate.salon', 'target')`, is
+    not a read, nor is a service call's `target:`. An attribute read without its entity, such as
     `trigger.to_state.attributes.target`, is one.
   - **No removal version is promised**: 0.12 at the earliest.
   - **Still enabled by default**, on a new installation too. Hestia Confort detects Chauffage
