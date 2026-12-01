@@ -1,4 +1,4 @@
-"""The old attributes of the *Planned preset* sensor are deprecated (#125): `next_preset`,
+"""Four attributes of the *Planned preset* sensor are deprecated (#125): `next_preset`,
 `next_start`, `target` and `temperatures`. The sensor itself stays. A repair lists the automations
 and scripts that read these attributes, and only them."""
 
@@ -7,6 +7,7 @@ from unittest.mock import patch
 import pytest
 from homeassistant.helpers import entity_registry as er, issue_registry as ir
 from homeassistant.setup import async_setup_component
+from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from conftest import Bench, every_day
 
@@ -99,3 +100,36 @@ async def test_the_repair_follows_the_automations_once_they_are_reloaded(bench: 
         bench.hass.bus.async_fire("automation_reloaded")
         await bench.hass.async_block_till_done()
     assert "automation.heating" in issues(bench)[ISSUE].translation_placeholders["users"]
+
+
+async def add_template_helper(bench: Bench, state: str) -> MockConfigEntry:
+    """A template sensor created in the UI, as Settings → Helpers → Template makes it."""
+    entry = MockConfigEntry(domain="template", title="Prochain",
+                            options={"template_type": "sensor", "name": "Prochain", "state": state})
+    entry.add_to_hass(bench.hass)
+    assert await bench.hass.config_entries.async_setup(entry.entry_id)
+    await bench.hass.async_block_till_done()
+    return entry
+
+
+async def test_a_template_helper_that_reads_a_deprecated_attribute_raises_the_repair(bench: Bench):
+    await add_template_helper(bench, "{{ state_attr('sensor.salon_planned_preset', 'next_preset') }}")
+    await start(bench)
+    users = issues(bench)[ISSUE].translation_placeholders["users"]
+    assert "sensor.prochain: next_preset" in users
+
+
+async def test_a_template_helper_that_reads_the_sensor_s_state_raises_no_repair(bench: Bench):
+    """A helper that reads another entity's `target` is not reading the sensor."""
+    await add_template_helper(bench, "{{ states('sensor.salon_planned_preset') }} {{ state_attr('climate.salon', 'target') }}")
+    await start(bench)
+    assert issues(bench) == {}
+
+
+async def test_the_repair_follows_the_template_helpers_created_and_deleted(bench: Bench):
+    await start(bench)
+    entry = await add_template_helper(bench, "{{ states.sensor.salon_planned_preset.attributes.next_start }}")
+    assert "sensor.prochain" in issues(bench)[ISSUE].translation_placeholders["users"]
+    await bench.hass.config_entries.async_remove(entry.entry_id)
+    await bench.hass.async_block_till_done()
+    assert issues(bench) == {}

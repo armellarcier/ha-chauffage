@@ -42,7 +42,7 @@ The sensors are unavailable while the thermostat is paused.
 
 **Deprecated attributes.** Chauffage will remove `next_preset`, `next_start`, `target` and
 `temperatures` in a future version, 0.12 at the earliest. For the next slot, read the **Next
-change** sensor. If an automation or a script reads one of them, a repair in **Settings →
+change** sensor. If an automation, a script or a template helper reads one of them, a repair in **Settings →
 Repairs** lists it.
 
 **Attributes of the override sensor.**

@@ -129,8 +129,8 @@
   },
   "issues": {
     "deprecated_planned_preset_attributes": {
-      "title": "Automations read old attributes of the Planned preset sensor",
-      "description": "Chauffage will remove these attributes of the *Planned preset* sensor in a future version: `next_preset`, `next_start`, `target` and `temperatures`. The sensor itself stays.\n\nThese automations and scripts read them:\n{users}\n\nUpdate them:\n- For the next slot, read the *Next change* sensor.\n- For the slot running now, read the new `hvac_mode`, `preset_mode` and `temperature` attributes of the *Planned preset* sensor.\n\nThis warning closes once no automation or script reads them. A template helper or a dashboard may read them too: this warning can't list them, so check them yourself."
+      "title": "Planned preset sensor: deprecated attributes in use",
+      "description": "These attributes of the *Planned preset* sensor are deprecated: `next_preset`, `next_start`, `target` and `temperatures`.\n\nThey are read by:\n{users}\n\nFor the next slot, use the *Next change* sensor. For the current slot, use `hvac_mode`, `preset_mode` and `temperature`.\n\nTemplates written in YAML and dashboards are not checked."
     },
     "missing": {
       "title": "Scheduled thermostat {entity_id} is gone",

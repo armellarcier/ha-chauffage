@@ -45,7 +45,7 @@ Les capteurs sont indisponibles pendant la pause du thermostat.
 
 **Attributs dépréciés.** Chauffage retirera `next_preset`, `next_start`, `target` et
 `temperatures` dans une future version, la 0.12 au plus tôt. Pour le créneau suivant, lisez le
-capteur **Prochain changement**. Si une automatisation ou un script en lit un, une réparation le
+capteur **Prochain changement**. Si une automatisation, un script ou une entrée de modèle en lit un, une réparation le
 signale dans **Paramètres → Réparations**.
 
 **Attributs du capteur de dérogation.**

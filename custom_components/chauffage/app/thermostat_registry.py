@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from homeassistant.config_entries import ConfigEntry, ConfigEntryChange
 from homeassistant.core import Event, callback
 from homeassistant.helpers import entity_registry as er
 
@@ -95,7 +96,15 @@ class ThermostatRegistry:
         entry = er.async_get(self._runtime.hass).async_get(entity_id) if entity_id else None
         if entity_id in self._planned_presets or (
                 entry is not None and entry.domain == "sensor" and entry.platform == DOMAIN
-                and entry.unique_id.endswith(f"_{PLANNED_PRESET_KEY}")):
+                and entry.unique_id.endswith(f"_{PLANNED_PRESET_KEY}")) or (
+                entry is not None and entry.platform == "template" and entry.config_entry_id):
+            self.check_planned_preset()  # a template helper is listed by its entity, made after its entry
+
+    @callback
+    def config_entry_changed(self, _change: ConfigEntryChange, entry: ConfigEntry) -> None:
+        """A template helper made, edited or deleted in the UI: the repair lists those that read
+        a deprecated attribute of the *Planned preset* sensor."""
+        if entry.domain == "template":
             self.check_planned_preset()
 
     @callback

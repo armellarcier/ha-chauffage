@@ -19,10 +19,11 @@ from collections.abc import Callable
 from datetime import datetime
 from typing import Any
 
-from homeassistant.config_entries import ConfigEntry
+from homeassistant.config_entries import SIGNAL_CONFIG_ENTRY_CHANGED, ConfigEntry
 from homeassistant.const import EVENT_HOMEASSISTANT_STARTED
 from homeassistant.core import CoreState, Event, HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.event import async_track_time_change
 
 from ..const import TICK
@@ -79,6 +80,8 @@ class ChauffageRuntime:
         self._unsubs.append(self.hass.bus.async_listen(er.EVENT_ENTITY_REGISTRY_UPDATED, self.registry.registry_updated))
         for reloaded in ("automation_reloaded", "script_reloaded"):
             self._unsubs.append(self.hass.bus.async_listen(reloaded, self.registry.check_planned_preset))
+        self._unsubs.append(async_dispatcher_connect(
+            self.hass, SIGNAL_CONFIG_ENTRY_CHANGED, self.registry.config_entry_changed))
         self.manual_changes.track()
         for entity_id in self.installation.active:
             self.learner.learn(self.hass.states.get(entity_id))
