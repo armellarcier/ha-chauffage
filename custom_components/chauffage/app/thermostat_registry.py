@@ -96,9 +96,8 @@ class ThermostatRegistry:
         entry = er.async_get(self._runtime.hass).async_get(entity_id) if entity_id else None
         if entity_id in self._planned_presets or (
                 entry is not None and entry.domain == "sensor" and entry.platform == DOMAIN
-                and entry.unique_id.endswith(f"_{PLANNED_PRESET_KEY}")) or (
-                entry is not None and entry.platform == "template" and entry.config_entry_id):
-            self.check_planned_preset()  # a template helper is listed by its entity, made after its entry
+                and entry.unique_id.endswith(f"_{PLANNED_PRESET_KEY}")):
+            self.check_planned_preset()
 
     @callback
     def config_entry_changed(self, _change: ConfigEntryChange, entry: ConfigEntry) -> None:
