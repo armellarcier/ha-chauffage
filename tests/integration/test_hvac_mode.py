@@ -93,7 +93,8 @@ async def test_the_planned_preset_sensor_says_the_slot_s_hvac_mode(bench: Bench)
     salon, bureau = (bench.hass.states.get(f"sensor.{name}_planned_preset").attributes for name in names)
     # A slot that says none heats, on an air conditioner that heats and cools
     assert (salon["hvac_mode"], salon["next_hvac_mode"], salon["next_preset"]) == ("heat", "cool", "comfort")
-    assert (bureau["hvac_mode"], bureau["next_hvac_mode"]) == (None, None)  # a heater does not cool
+    # A heater heats: the HVAC mode it gets, like a climate (#125). Its slots choose none
+    assert (bureau["hvac_mode"], bureau["next_hvac_mode"]) == ("heat", None)
     await bench.go_to("18:00")
     sensor = bench.hass.states.get("sensor.salon_planned_preset")
     assert sensor.state == "unknown"  # a fan-only slot has no preset

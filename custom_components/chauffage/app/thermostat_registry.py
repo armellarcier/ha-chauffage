@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from homeassistant.config_entries import ConfigEntry, ConfigEntryChange
 from homeassistant.core import Event, callback
 from homeassistant.helpers import entity_registry as er
 
@@ -21,7 +22,7 @@ if TYPE_CHECKING:
 class ThermostatRegistry:
     def __init__(self, runtime: ChauffageRuntime) -> None:
         self._runtime = runtime
-        self._planned_presets: set[str] = set()  # the deprecated sensors, seen at the last check
+        self._planned_presets: set[str] = set()  # the Planned preset sensors, seen at the last check
 
     @callback
     def check_missing(self) -> None:
@@ -33,8 +34,8 @@ class ThermostatRegistry:
 
     @callback
     def check_planned_preset(self, _event: Event | None = None) -> None:
-        """The deprecated *Planned preset* sensors enabled: a repair warns about them. Also when
-        the automations or the scripts are reloaded: the repair lists those that use them."""
+        """A repair lists the automations and the scripts that read a deprecated attribute of an
+        enabled *Planned preset* sensor (#125). Also when the automations or the scripts are reloaded."""
         registry = er.async_get(self._runtime.hass)
         self._planned_presets = {entity_id for entities in self._runtime.read_model.thermostat_entities().values()
                                  if (entity_id := entities.get("planned_preset"))}
@@ -96,6 +97,13 @@ class ThermostatRegistry:
         if entity_id in self._planned_presets or (
                 entry is not None and entry.domain == "sensor" and entry.platform == DOMAIN
                 and entry.unique_id.endswith(f"_{PLANNED_PRESET_KEY}")):
+            self.check_planned_preset()
+
+    @callback
+    def config_entry_changed(self, _change: ConfigEntryChange, entry: ConfigEntry) -> None:
+        """A template helper made, edited or deleted in the UI: the repair lists those that read
+        a deprecated attribute of the *Planned preset* sensor."""
+        if entry.domain == "template":
             self.check_planned_preset()
 
     @callback
