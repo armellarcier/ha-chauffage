@@ -35,7 +35,7 @@ async def async_setup_entry(
 
 
 class PlannedPresetSensor(ThermostatSensorEntity, SensorEntity):
-    """The preset of the slot running now, without the override. Its old attributes are
+    """The preset of the slot running now, without the override. Some of its attributes are
     deprecated (#125, docs/decisions.md, "Entities"): a repair lists the automations and the
     scripts that read them."""
     key = PLANNED_PRESET_KEY

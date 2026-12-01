@@ -13,8 +13,8 @@ Each entry says whether the release **migrates stored data** and what to do when
 
 - **The repair about the *Planned preset* sensor no longer warns everyone** (#125). The repair
   showed as soon as the sensor was enabled, and said that Chauffage would remove the sensor.
-  The sensor stays. The repair now shows only when an automation or a script reads one of the
-  deprecated attributes below, and it lists them.
+  The sensor stays. The repair now shows only when an automation, a script or a template helper reads one of
+  the deprecated attributes below, and it lists them.
 
 ### Added
 

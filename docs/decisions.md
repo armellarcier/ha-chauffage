@@ -1009,7 +1009,7 @@ dashboards, automations, scripts and by voice without the card
   - **A parent context tells a preheat from a change by hand**, not "another integration". The
     HomeKit bridge reaches Home Assistant like another integration: its users would lose their
     overrides.
-- **The *Planned preset* sensor stays; its old attributes are deprecated** (#125, the owner,
+- **The *Planned preset* sensor stays; four of its attributes are deprecated** (#125, the owner,
   2026-11-30). The first plan deprecated the whole sensor. Two users showed that the slot
   running now has no other home (#176, and a comment on #125): a script and a pellet stove read
   the sensor's state.
@@ -1019,16 +1019,20 @@ dashboards, automations, scripts and by voice without the card
   - **New attributes named like a climate's**: `hvac_mode`, `preset_mode` and `temperature`,
     computed as *Next change* computes them, for the slot running now. `hvac_mode` changes
     meaning: a heater's slot gives `heat`, not none, as on a climate entity.
-  - **The repair warns only when an automation or a script reads a deprecated attribute**, and
-    lists them. The first repair warned every installation with the sensor enabled, and said
+  - **The repair warns only when an automation, a script or a template helper reads a
+    deprecated attribute**, and lists them. The first repair warned every installation with the sensor enabled, and said
     the sensor would go: that was misleading once the sensor stays. Proposal (Claude), to
     validate: a warning that nobody can close but by ignoring it would be noise, so no repair
-    when nothing is found. The repair says that a template helper or a dashboard may read the
-    attributes too, as it cannot list them.
+    when nothing is found. The repair says that a template written in YAML or a dashboard may
+    read the attributes too, as it cannot list them.
+  - **The template helpers made in the UI are read too** (the owner). Their templates are in
+    their config entry, so the repair finds them. A helper is listed by its entity.
   - **What counts as reading**: an `attribute:` key in a trigger or a condition, and
     `attributes.x`, `attributes['x']`, `attributes.get('x')` or `state_attr(…, 'x')` in a
-    template, in an automation or a script that uses the sensor. A service call's `target:` is
-    not a read.
+    template, in an automation or a script that uses the sensor, or in a template helper. An
+    attribute of another entity, such as `state_attr('climate.salon', 'target')`, is not a read,
+    nor is a service call's `target:`. An attribute read without its entity, such as
+    `trigger.to_state.attributes.target`, is one.
   - **No removal version is promised**: 0.12 at the earliest.
   - **Still enabled by default**, on a new installation too. Hestia Confort detects Chauffage
     through this sensor's unique id.

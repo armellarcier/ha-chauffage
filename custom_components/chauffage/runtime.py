@@ -25,7 +25,7 @@ import logging
 from typing import Any
 
 from homeassistant.components.climate.const import ClimateEntityFeature
-from homeassistant.config_entries import ConfigEntry
+from homeassistant.config_entries import SIGNAL_CONFIG_ENTRY_CHANGED, ConfigEntry, ConfigEntryChange
 from homeassistant.const import EVENT_HOMEASSISTANT_STARTED
 from homeassistant.core import CoreState, Context, Event, EventStateChangedData, HomeAssistant, State, callback
 from homeassistant.exceptions import TemplateError
@@ -36,6 +36,7 @@ from homeassistant.helpers.event import (
     async_track_time_change,
 )
 from homeassistant.helpers import device_registry as dr, entity_registry as er
+from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.state import async_reproduce_state
 from homeassistant.helpers.template import Template, result_as_boolean
 from homeassistant.util import dt as dt_util
@@ -231,6 +232,7 @@ class ChauffageRuntime:
         self._unsubs.append(self.hass.bus.async_listen(er.EVENT_ENTITY_REGISTRY_UPDATED, self._registry_updated))
         for reloaded in ("automation_reloaded", "script_reloaded"):
             self._unsubs.append(self.hass.bus.async_listen(reloaded, self._check_planned_preset))
+        self._unsubs.append(async_dispatcher_connect(self.hass, SIGNAL_CONFIG_ENTRY_CHANGED, self._config_entry_changed))
         self._track_thermostats()
         for entity_id in self.active:
             self._learn(self.hass.states.get(entity_id))
@@ -912,7 +914,15 @@ class ChauffageRuntime:
         entry = er.async_get(self.hass).async_get(entity_id) if entity_id else None
         if entity_id in self._planned_presets or (
                 entry is not None and entry.domain == "sensor" and entry.platform == DOMAIN
-                and entry.unique_id.endswith(f"_{PLANNED_PRESET_KEY}")):
+                and entry.unique_id.endswith(f"_{PLANNED_PRESET_KEY}")) or (
+                entry is not None and entry.platform == "template" and entry.config_entry_id):
+            self._check_planned_preset()  # a template helper is listed by its entity, made after its entry
+
+    @callback
+    def _config_entry_changed(self, _change: ConfigEntryChange, entry: ConfigEntry) -> None:
+        """A template helper made, edited or deleted in the UI: the repair lists those that read
+        a deprecated attribute of the *Planned preset* sensor."""
+        if entry.domain == "template":
             self._check_planned_preset()
 
     @callback
