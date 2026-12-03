@@ -9,6 +9,25 @@ Each entry says whether the release **migrates stored data** and what to do when
 
 ## [Unreleased]
 
+### Added
+
+- **See one day for every thermostat** (#181). Tap *Day* in the header of the schedule card. The
+  card shows today, with one row for each thermostat. Tap another day in the line of days to see
+  that day, for example Saturday. Each device remembers *Week* or *Day*.
+- **Show one thermostat alone in one tap** (#181). Tap *Only* on a thermostat's row, in the
+  thermostats menu.
+
+### Changed
+
+- **The header of the schedule card fits on one line** (#181). On a phone, the header took half
+  the screen. Some controls moved:
+  - The chips of the thermostats, *Multiple* and *All* became the thermostats menu. Tick the
+    thermostats to show, or tap *Only* or *All*.
+  - The tabs of the schedules became the schedule menu, at the top left. The actions of a
+    schedule's ⋮, for example *Rename…*, and *New schedule* are in the schedule menu too.
+  - The links to the thermostats moved to the thermostats menu, on each thermostat's row.
+  - *History* became an icon, at the top right.
+
 ## [0.11.2] - 2026-12-01
 
 **The repair about the *Planned preset* sensor no longer warns everyone** (#125). No stored data

@@ -12,6 +12,31 @@ Sur une climatisation, chaque créneau choisit aussi un mode HVAC, par exemple *
 
 ![Un planning Télétravail créé en copiant Normal, son mardi modifié, Vacances activé, puis l'historique du salon et la veille en grand](media/week.gif)
 
+## Choisir ce que montre la carte
+
+L'en-tête de la carte regroupe les commandes ci-dessous, sur une ligne qui passe à la ligne sur
+un téléphone.
+
+**Un planning.** Ouvrez le menu des plannings, en haut à gauche, et touchez un planning pour
+afficher ses semaines. Un point vert signale le planning actif.
+
+**Les thermostats.** Ouvrez le menu des thermostats, à côté du menu des plannings. Cochez ou
+décochez un thermostat pour l'afficher ou le masquer. Touchez *Seul* sur la ligne d'un
+thermostat pour n'afficher que lui. Touchez *Tous*, en haut du menu, pour afficher de nouveau
+tous les thermostats.
+
+**Une journée pour tous les thermostats.** Touchez *Jour*. La carte montre aujourd'hui, avec une
+ligne par thermostat. Pour voir un autre jour, touchez ce jour dans la ligne des jours, par
+exemple *sam.*. Touchez *Semaine* pour revoir toute la semaine.
+
+![La vue Semaine, puis la vue Jour sur aujourd'hui, sur samedi, puis de nouveau sur aujourd'hui. Ensuite le menu des thermostats, avec Seul et Tous](media/day.gif)
+
+Chaque appareil retient votre choix entre *Semaine* et *Jour*. La vue *Jour* s'ouvre toujours
+sur aujourd'hui.
+
+Dans la vue *Jour*, vous modifiez le jour affiché, comme dans la vue *Semaine*. Par exemple, un
+créneau modifié le samedi change tous les samedis, pas le dimanche.
+
 ## Créer un planning
 
 Une nouvelle installation démarre avec un seul planning, *Normal*. Dans la carte, ouvrez le menu
@@ -27,8 +52,7 @@ automatisations.
 ## Modifier une semaine
 
 Dans la carte, choisissez le planning dans le menu des plannings, puis modifiez la semaine du
-thermostat. Vos
-modifications s'appliquent une fois enregistrées.
+thermostat. Vos modifications s'appliquent une fois enregistrées.
 
 - **Changer le préréglage d'un créneau.** Touchez le créneau, puis touchez un préréglage.
 - **Ajouter un créneau.** Touchez deux fois un créneau, à l'heure où le nouveau créneau doit
@@ -44,7 +68,7 @@ modifications s'appliquent une fois enregistrées.
 - **Modifier d'un coup des jours identiques.** Quand *Grouper les jours* est activé, les jours
   identiques partagent une ligne. Modifier la ligne modifie chacun de ses jours.
 - **Copier une journée vers d'autres thermostats.** Cochez plusieurs thermostats dans le menu
-  *Thermostats*, puis touchez *Copier vers les autres thermostats* dans le menu ⋮ du jour.
+  des thermostats, puis touchez *Copier vers les autres thermostats* dans le menu ⋮ du jour.
 - **Enregistrer.** Touchez *Enregistrer* dans la barre *Modifications non enregistrées*, ou
   *Annuler* pour abandonner vos modifications.
 
@@ -55,8 +79,9 @@ de la carte. Chaque ligne montre alors le dernier jour de son nom. Par exemple, 
 montre lundi dernier. La carte trace la température mesurée, et la consigne appliquée en
 pointillés.
 
-Pour agrandir un jour, ouvrez le menu ⋮ du jour, puis touchez *Voir la journée en grand*. Quand
-la carte montre un seul thermostat, vous pouvez aussi toucher le nom du jour. Dans le jour
+Pour agrandir un jour, touchez l'icône de l'historique, ouvrez le menu ⋮ du jour, puis touchez
+*Voir la journée en grand*. Quand la carte montre un seul thermostat, vous pouvez aussi toucher
+le nom du jour. Dans le jour
 agrandi, faites glisser le doigt ou passez la souris pour lire l'heure, la température mesurée
 et la consigne.
 
