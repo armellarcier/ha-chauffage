@@ -1374,6 +1374,35 @@ dashboards, automations, scripts and by voice without the card
   card puts it back where it was scrolled, before it places the popover on the cell.
 - ***Several* starts from the room tapped when every room is shown** (#91). With every room
   shown, the first tap removed a room. A person who presses *Several* wants to pick rooms.
+- **The schedule card has a one-line header, and a *Day* view** (#181, solution 7, chosen by
+  the owner on an interactive mockup). On a phone, the chips of the thermostats, the tools and
+  the tabs of the schedules took half the screen. The new header is one row of controls that
+  wraps: the schedule in a menu, the thermostats in a menu with checkboxes, *Week* or *Day*,
+  *Group days* in the *Week* view, then the history and a link on the right. The *Day* view
+  shows one day for every thermostat shown, with the days of the week on a line of their own.
+  *Claude's proposals, made while implementing, to be confirmed by the owner:*
+  - **The thermostats menu replaces the chips, *Several* and *All***. A checkbox adds or
+    removes a thermostat, and *All* shows them all. The last thermostat shown cannot be
+    unchecked: the card never shows an empty week. The marks of a chip (paused, override,
+    missing) move to the thermostat's row in the menu, next to the link that opens it.
+  - **The schedule menu lists the schedules, then what the ⋮ of a tab offered**, for the
+    schedule shown: rename, move, delete, a new schedule. *Activate* stays in the bar under the
+    header, shown on a schedule that is not active.
+  - **The icon on the right opens the Chauffage panel**, as the logo of the old header did. The
+    settings are one tap further, in the panel. A second icon would do the same as the panel.
+  - **The choice of *Week* or *Day* is kept on the device**, as *Group days*, with no card
+    option. A wall panel keeps its *Day* view. The day is not kept: the *Day* view opens on
+    today.
+  - **At midnight, the *Day* view moves on to the new today if it showed today.** A day the user
+    picked stays. The dot of today always moves.
+  - **The *Day* view edits the day shown**, as a row of the *Week* view with the days not
+    grouped. A slot changed on Saturday changes every Saturday, not Sunday, even when Saturday
+    and Sunday share a row in the *Week* view. Today's ⋮ still starts an override.
+  - **The *Day* view shows the day chosen in every schedule.** As in the *Week* view, today
+    stands out, with the current time, in the active schedule only. The dot under today's chip
+    shows in every schedule, as a date does.
+  - **The row of the *Day* view is named after its day, with "today" under it on today**, as in
+    the mockup.
 - **The HVAC mode first, then the presets** (#91). The slot popover had one row, *Off*, *Fan
   only* and the presets, and a *Heat · Cool* row under it. The owner tested it on an air
   conditioner: the question "what does the device do?" came after "how warm?", and the presets
