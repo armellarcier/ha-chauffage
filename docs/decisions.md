@@ -1429,6 +1429,9 @@ dashboards, automations, scripts and by voice without the card
     name such as "Lun" no longer fits in a seventh of the card.
   - **Picking another day closes the popover and the menu of the day left.** They point at a row
     that is no longer drawn. A new day at midnight closes them too.
+  - ***New override…* comes first in the ⋮ of today's row**, in the *Week* and *Day* views. Beta
+    testers on a phone and on a wall panel did not find it as the seventh entry, after the copy
+    and paste entries. The order changes, not the entries.
 - **The HVAC mode first, then the presets** (#91). The slot popover had one row, *Off*, *Fan
   only* and the presets, and a *Heat · Cool* row under it. The owner tested it on an air
   conditioner: the question "what does the device do?" came after "how warm?", and the presets

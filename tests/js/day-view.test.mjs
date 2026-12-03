@@ -229,4 +229,27 @@ describe('the thermostats menu', () => {
     await tickThermostat(card, 'climate.salon');
     assert.deepEqual(shown(card), ['climate.salon', 'climate.bureau']);
   });
+
+  test('after Only then All, "Copy the week of" goes back to the first thermostat shown', async () => {
+    const card = createCard(fakeHass()); await settle();
+    await showOnly(card, 'climate.bureau');
+    assert.match(text(control(card, 'copyweek-menu')), /Bureau/);
+    await showAll(card);
+    assert.match(text(control(card, 'copyweek-menu')), /Salon/);
+  });
+});
+
+describe('the menu of today\'s row', () => {
+  const items = (card) => $$(card, '.menu .mi').map((el) => el.dataset.act);
+
+  test('New override comes first, in the Week view and in the Day view', async () => {
+    const card = createCard(fakeHass()); await settle();
+    openMenu(card, 'climate.salon', MON); await settle(); // Mon–Fri, with today
+    assert.equal(items(card)[0], 'override-new');
+    openMenu(card, 'climate.salon', MON); await settle(); // closes it
+    await showView(card, 'day');
+    openMenu(card, 'climate.salon', FRI); await settle();
+    assert.equal(items(card)[0], 'override-new');
+    assert.ok(items(card).includes('copy-day'));
+  });
 });

@@ -132,7 +132,7 @@ export const STYLE = `
   .head-icon.loading { animation:chauffage-pulse 1s ease-in-out infinite; }
   /* Week or Day: two buttons joined */
   .views { flex:none; display:inline-flex; border:1px solid var(--divider-color); border-radius:18px; overflow:hidden; }
-  .views button { min-height:34px; padding:4px 14px; border:0; background:transparent; cursor:pointer;
+  .views button { min-height:40px; box-sizing:border-box; padding:4px 14px; border:0; background:transparent; cursor:pointer;
     color:var(--secondary-text-color); font-size:.88em; }
   .views button[aria-pressed="true"] { color:var(--primary-color); font-weight:500;
     background:rgba(3,169,244,.12); background:color-mix(in srgb, var(--primary-color) 12%, transparent); }
@@ -140,7 +140,7 @@ export const STYLE = `
      a dot under today */
   .week-head { container-type:inline-size; }
   .day-strip { flex:1 1 100%; display:flex; gap:4px; }
-  .dchip { flex:1 1 0; min-width:0; position:relative; min-height:36px; padding:4px 0; box-sizing:border-box;
+  .dchip { flex:1 1 0; min-width:0; position:relative; min-height:40px; padding:4px 0; box-sizing:border-box;
     border:1px solid var(--divider-color); border-radius:18px; background:transparent; cursor:pointer; font-size:.88em; }
   .dchip.on { background:var(--primary-color); border-color:var(--primary-color); color:var(--text-primary-color,#fff); font-weight:500; }
   .dchip.today::after { content:''; position:absolute; left:50%; bottom:3px; width:4px; height:4px; margin-left:-2px;
@@ -156,7 +156,11 @@ export const STYLE = `
   .tm-row .mi { flex:1; min-width:0; }
   .mi.pick span, .mi.tm span { padding-left:0; }
   .mi .tm-name { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .mi.tm .live { color:var(--secondary-text-color); font-size:.9em; }
+  .mi.tm .live { flex:0 100 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+    color:var(--secondary-text-color); font-size:.9em; }
+  /* The name keeps its room, and the mark shrinks first. A name that shrinks by a fraction of a
+     pixel draws its ellipsis: the name does not shrink, up to the row less the box */
+  .mi.tm .tm-name { flex:1 0 auto; max-width:calc(100% - 38px); }
   .thermo-menu .mi:disabled { opacity:1; cursor:default; }
   .box { flex:none; box-sizing:border-box; width:18px; height:18px; display:inline-flex; align-items:center; justify-content:center;
     border:2px solid var(--secondary-text-color); border-radius:4px; color:var(--text-primary-color,#fff); font-size:12px; line-height:1; }

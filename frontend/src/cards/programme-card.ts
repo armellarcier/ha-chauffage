@@ -829,7 +829,8 @@ export class ChauffageProgrammeCard extends LitElement {
       groups.push(html`${all('heat', 'weekAllHeat')}${all('cool', 'weekAllCool')}`);
     }
     if (this._historyOf(m.climate, m.day)) groups.push(item('zoom', t(this._isZoomed(m.climate, m.day) ? 'showSmaller' : 'showLarger'), () => this._toggleZoom(m.climate, m.day), ICON_ZOOM));
-    if (this._mayOverride(m.climate, m.day)) groups.push(item('override-new', t('newOverride'), () => this._newOverride(m.climate)));
+    // A new override first: on today's row, it is what a tap on a phone or a wall panel looks for
+    if (this._mayOverride(m.climate, m.day)) groups.unshift(item('override-new', t('newOverride'), () => this._newOverride(m.climate)));
     return html`<div class="menu" style=${`top:${m.top}px;right:${m.right}px`}>
       <div class="mh">${this._moreInfoLink(m.climate)} · ${this._rowLabel(m.day, 'long')}</div>
       ${groups.map((g, i) => html`${i ? html`<div class="sep"></div>` : nothing}${g}`)}
@@ -1356,7 +1357,6 @@ export class ChauffageProgrammeCard extends LitElement {
   // Only, in the thermostats menu: that thermostat alone. The choice is made: the menu closes
   _showOnly(climate) {
     this._shown = [climate];
-    this._focus = climate;
     this._thermoMenu = null;
     this._saveShown();
     this.requestUpdate();
