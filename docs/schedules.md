@@ -13,9 +13,10 @@ On an air conditioner, each slot also chooses an HVAC mode, for example *Cool* (
 
 ## Create a schedule
 
-A new installation starts with one schedule, *Normal*. In the card, tap **+** to create a
-schedule, empty or as a copy of another schedule. To rename, move or delete a schedule, open its
-tab and tap **⋮**. Who may change the schedules depends on the
+A new installation starts with one schedule, *Normal*. In the card, open the schedule menu, at
+the top left, and tap *New schedule* to create a schedule, empty or as a copy of another
+schedule. To rename, move or delete a schedule, show it, then open the schedule menu. Who may
+change the schedules depends on the
 [access level](panel.md#who-may-change-what).
 
 Each schedule has a **stable id**, shown in *Rename…*. The stable id never changes, even when you
@@ -23,7 +24,7 @@ rename the schedule. Use the stable id in your automations.
 
 ## Edit a week
 
-In the card, open the schedule's tab, then edit the thermostat's week. Your changes apply once
+In the card, pick the schedule in the schedule menu, then edit the thermostat's week. Your changes apply once
 you save them.
 
 - **Change a slot's preset.** Tap the slot, then tap a preset.
@@ -37,8 +38,8 @@ you save them.
   day, then tap *Paste*. The same menu copies a day to *Mon–Fri*, to *Sat–Sun* or to every day.
 - **Edit identical days at once.** With *Group days* on, identical days share a row, and editing
   the row edits each of its days.
-- **Copy a day to other thermostats.** Show several thermostats with *Multiple*, then tap
-  *Copy to the other thermostats* in the day's ⋮ menu.
+- **Copy a day to other thermostats.** Tick several thermostats in the *Thermostats* menu, then
+  tap *Copy to the other thermostats* in the day's ⋮ menu.
 - **Save.** Tap *Save* in the *Unsaved changes* bar, or *Cancel* to drop your changes.
 
 ## See what happened: the history
@@ -64,7 +65,7 @@ of the next day. Turn off both slots.
 One schedule is active at a time. The **Active schedule** select (`select.chauffage_schedule`)
 shows which one.
 
-- **From the card**, open the schedule's tab, then tap *Activate*.
+- **From the card**, pick the schedule in the schedule menu, then tap *Activate*.
 - **From the Chauffage panel**, on the *Schedules* tab, open the schedule's ⋮ menu, then tap
   *Activate*.
 - **From an automation**, call `chauffage.activate_schedule` with the schedule's stable id. The

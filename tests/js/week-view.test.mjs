@@ -3,7 +3,7 @@
 import { afterEach, describe, mock, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { cleanup, createCard, fakeHass, integrationData } from './helpers.mjs';
-import { settle } from './driver.mjs';
+import { openThermostatsMenu, settle } from './driver.mjs';
 import { CHIP_STYLE, STYLE as STYLE_TEXT, coolColor, derivedCoolColor, makeLocale, overrideLabel, planText } from '../../frontend/src/index.ts';
 import { $, $$, icons, rgb, text } from './houses/dom.mjs';
 import * as heaterAndAtelier from './houses/heater-and-atelier.mjs';
@@ -147,14 +147,15 @@ afterEach(() => cleanup());
     });
   });
 
-  describe('the thermostat card chip and the row chip', () => {
+  describe('the thermostat card chip and the mark in the thermostats menu', () => {
     test('a VTherm heating at the frost setpoint for its open window says so, without setpoint', async () => {
       const hass = setup({ thermostats: { 'climate.salon': { paused: false, revision: 7, cause: 'window' } } });
       hass.states['climate.salon'].attributes.temperature = 7;
       hass.states['climate.salon'].attributes.requested_state = { hvac_mode: 'heat', preset: 'eco', target_temperature: 17 };
       assert.equal(text($(await thermostatCard(hass), '.tc-state')), 'Fenêtre ouverte · Éco');
       const card = await cardOf(hass, { show: ['climate.salon', 'climate.atelier'] });
-      assert.equal(text($(card, '.chip[data-climate="climate.salon"] .live')), 'fenêtre ouverte');
+      await openThermostatsMenu(card);
+      assert.equal(text($(card, '[data-act="show-thermostat"][data-climate="climate.salon"] .live')), 'fenêtre ouverte');
     });
 
     test('an off slot reads Éteint, grey, without setpoint; a fan-only slot reads Ventilation', async () => {
@@ -177,9 +178,10 @@ afterEach(() => cleanup());
       const tc = await thermostatCard(hass);
       assert.equal(text($(tc, '.tc-state')), 'Fenêtre ouverte · Confort');
       const card = await cardOf(hass, { show: ['climate.salon', 'climate.atelier'] });
-      assert.equal(text($(card, '.chip[data-climate="climate.salon"] .live')), 'fenêtre ouverte');
+      await openThermostatsMenu(card);
+      assert.equal(text($(card, '[data-act="show-thermostat"][data-climate="climate.salon"] .live')), 'fenêtre ouverte');
       hass.push({ ...hass.data, thermostats: { ...hass.data.thermostats, 'climate.salon': { paused: false, revision: 7, cause: 'auto_start_stop' } } }); await settle();
-      assert.equal(text($(card, '.chip[data-climate="climate.salon"] .live')), 'arrêt auto');
+      assert.equal(text($(card, '[data-act="show-thermostat"][data-climate="climate.salon"] .live')), 'arrêt auto');
     });
   });
 }

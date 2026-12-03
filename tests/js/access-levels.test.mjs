@@ -5,7 +5,7 @@
 import { fakeHass, createCard, cleanup, integrationData, fakeDialogManager, WEEKDAY, WEEKEND } from './helpers.mjs';
 import { cutSlot, drawn, settle } from './driver.mjs';
 import { act, copyDay, day, save, unsaved } from './driver.mjs';
-import { escape, trySave } from './driver.mjs';
+import { escape, openSchedules, showSchedule, trySave } from './driver.mjs';
 import { test, describe, beforeEach, afterEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -53,13 +53,21 @@ describe('the access level in the schedule card', () => {
   beforeEach(() => mock.timers.enable({ apis: ['Date'], now: new Date('2026-10-12T10:00:00+02:00') })); // a Monday
   afterEach(() => { mock.timers.reset(); cleanup(); });
 
-  test('with Use, the weeks are read-only: no handle, no hint, no tab ⋮ or +, no copy of a week', async () => {
+  test('with Use, the weeks are read-only: no handle, no hint, no copy of a week, and the schedule menu only lists the schedules', async () => {
     const c = await card(as('use'));
     assert.equal($(c, '.handle'), null);
     assert.equal($(c, '.hint'), null);
-    assert.equal($(c, '[data-act="schedule-menu"]'), null);
-    assert.equal($(c, '[data-act="schedule-new"]'), null);
     assert.equal($(c, '[data-act="copyweek-menu"]'), null);
+    await openSchedules(c);
+    assert.deepEqual($$(c, '.sched-menu [data-act]').map((el) => el.dataset.act), ['show-schedule', 'show-schedule', 'show-schedule']);
+  });
+
+  test('with Use, the schedule menu stays open while Home Assistant sends new states', async () => {
+    const hass = as('use');
+    const c = await card(hass);
+    await openSchedules(c);
+    c.hass = { ...hass, states: { ...hass.states } }; await settle();
+    assert.ok($(c, '.sched-menu [data-act="show-schedule"]'));
   });
 
   test('with Use, tapping or dragging a slot changes nothing and opens nothing', async () => {
@@ -94,7 +102,8 @@ describe('the access level in the schedule card', () => {
     assert.ok((await dayMenu(c, 0)).includes('override-new'));
     act(c, 'override-new', { climate: 'climate.salon' }); await settle();
     assert.ok($(c, '.editor'), 'the override popover opens');
-    $(c, '.tab[data-schedule="away"]').click(); await settle();
+    escape(); await settle();
+    await showSchedule(c, 'away');
     $(c, '[data-act="activate-schedule"]').click(); await settle();
     assert.equal(hass.events.at(-1).type, 'chauffage/schedule/activate');
   });
@@ -103,9 +112,11 @@ describe('the access level in the schedule card', () => {
     const c = await card(as('plan'));
     assert.ok($(c, '.handle'));
     assert.ok($(c, '.hint'));
-    assert.ok($(c, '[data-act="schedule-menu"]'));
-    assert.ok($(c, '[data-act="schedule-new"]'));
     assert.ok($(c, '[data-act="copyweek-menu"]'));
+    await openSchedules(c);
+    assert.ok($(c, '.sched-menu [data-act="schedule-rename-open"]'));
+    assert.ok($(c, '.sched-menu [data-act="schedule-new"]'));
+    escape(); await settle();
     assert.deepEqual((await dayMenu(c, 0)).slice(0, 2), ['copy-day', 'paste-day']);
     escape(); await settle(); // the menu closed
     bar(c).querySelector('.seg[data-idx="2"]').click(); await settle();
@@ -117,8 +128,8 @@ describe('the access level in the schedule card', () => {
     assert.equal($(c, '.panel-open'), null);
     assert.equal($(c, '.settings-link'), null);
     assert.equal($(c, '[data-navigate^="/chauffage"]'), null);
-    $(c, '[data-act="schedule-menu"]').click(); await settle();
-    assert.ok($(c, '[data-act="schedule-rename"], [data-act="schedule-move"]'), 'the menu is open');
+    await openSchedules(c);
+    assert.ok($(c, '[data-act="schedule-rename-open"], [data-act="schedule-move"]'), 'the menu is open');
     assert.equal($(c, '[data-navigate^="/chauffage"]'), null, 'its menu does not open the panel either');
   });
 
@@ -147,6 +158,7 @@ describe('the access level in the schedule card', () => {
     assert.ok($(c, '.panel-open'));
     assert.ok($(c, '.handle'));
     assert.ok(!bar(c, 'climate.bureau').classList.contains('ro'));
+    await openSchedules(c);
     assert.ok($(c, '[data-act="schedule-new"]'));
   });
 
@@ -172,7 +184,9 @@ describe('the access level in the schedule card', () => {
     assert.equal($(c, '.handle'), null);
     changeTo(hass, 'plan'); await settle();
     assert.ok($(c, '.handle'));
+    await openSchedules(c);
     assert.ok($(c, '[data-act="schedule-new"]'));
+    escape(); await settle();
     changeTo(hass, 'set_up'); await settle();
     assert.ok($(c, '.panel-open'));
   });

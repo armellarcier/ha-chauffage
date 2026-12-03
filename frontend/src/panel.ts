@@ -391,7 +391,7 @@ export class ChauffagePanel extends LitElement {
       // Its presets first: what each one means for this thermostat is the legend of its weeks
       page.views.push(view('chauffage-presets-view', { thermostats: [route.id], definitions: false }, true));
       for (const id of page.schedules) {
-        // One week alone: no chips, tabs, hint, paused note, legend or save bar (the page has its own),
+        // One week alone: no header, hint, paused note, legend or save bar (the page has its own),
         // today marked in the active schedule only
         page.weekCards[id] = card('thermostat', id, [route.id]);
         page.weekCards[id].setWeekView(this._groupDays, this._historyOn);

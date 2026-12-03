@@ -4,16 +4,12 @@
 // gets "not_loaded", and never tries again.
 import { fakeHass, createCard, cleanup, integrationData } from './helpers.mjs';
 import { client } from '../../frontend/src/index.ts';
-import { settle } from './driver.mjs';
+import { activeSchedule as active, settle } from './driver.mjs';
 import { test, describe, afterEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
 
 const NOT_LOADED = { code: 'not_loaded', message: 'The Chauffage integration is not set up' };
 const flush = async () => { for (let i = 0; i < 5; i += 1) await Promise.resolve(); };
-const active = (card) => {
-  const dot = card.shadowRoot.querySelector('.tab .dot');
-  return dot && dot.closest('.tab').dataset.schedule;
-};
 
 // A connection as home-assistant-js-websocket gives it: `ready` after a reconnection, and a
 // server that answers each subscription with `answer()`: data, NOT_LOADED, or nothing
@@ -47,7 +43,7 @@ describe('the subscription to the integration', () => {
     const conn = connection(hass, () => data);
     const card = createCard(hass); await settle();
     await flush();
-    assert.equal(active(card), 'normal');
+    assert.equal(await active(card), 'normal');
     // Not replayed by Home Assistant's library: the card subscribes again itself
     assert.equal(conn.subscriptions[0].options.resubscribe, false);
 
@@ -55,7 +51,7 @@ describe('the subscription to the integration', () => {
     conn.reconnect();
     await flush();
     assert.equal(conn.subscriptions.length, 2);
-    assert.equal(active(card), 'holiday');
+    assert.equal(await active(card), 'holiday');
   });
 
   // The library numbers the messages from 1 again on the new socket: the former subscription's
@@ -84,7 +80,7 @@ describe('the subscription to the integration', () => {
     answer = integrationData({ schedule: 'Absent' });
     const card = createCard(hass); await settle();
     await flush();
-    assert.equal(active(card), 'away');
+    assert.equal(await active(card), 'away');
   });
 
   test('after a restart, the card waits for Chauffage to be set up, then gets its data', async () => {
@@ -101,7 +97,7 @@ describe('the subscription to the integration', () => {
     answer = integrationData({ schedule: 'Absent' });
     mock.timers.tick(5000);
     await flush();
-    assert.equal(active(card), 'away');
+    assert.equal(await active(card), 'away');
     assert.equal(card.shadowRoot.querySelector('.missing'), null);
   });
 
@@ -119,7 +115,7 @@ describe('the subscription to the integration', () => {
     await flush();
     assert.ok(conn.subscriptions[0].closed, 'the silent subscription is closed');
     assert.equal(card.shadowRoot.querySelector('.loading'), null);
-    assert.equal(active(card), 'normal');
+    assert.equal(await active(card), 'normal');
   });
 
   test('no new try once every card has left the page', async () => {

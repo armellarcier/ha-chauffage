@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { WEEKEND, cleanup, typeTime } from './helpers.mjs';
 import { joined, parseDay, serializeDay } from '../../frontend/src/index.ts';
 import { $, $$, click, copyDay, day, doubleTap, icons, openMenu, rgb, save, selected, settle, text, unsaved } from './driver.mjs';
-import { pasteDay, rows, weekHvac } from './driver.mjs';
+import { pasteDay, rows, showSchedule, weekHvac } from './driver.mjs';
 import * as heaterAndAtelier from './houses/heater-and-atelier.mjs';
 import * as weeksBefore91 from './houses/weeks-before-91.mjs';
 import * as suiteAndValve from './houses/suite-and-valve.mjs';
@@ -80,12 +80,12 @@ afterEach(() => cleanup());
   });
 
   describe('a schedule has no HVAC mode', () => {
-    test('no choice in its menu, no icon on its tab, nothing sent with it', async () => {
+    test('no choice in its menu, no icon on its button, nothing sent with it', async () => {
       const hass = setup();
       hass.data.schedules[0].hvac_mode = 'cool'; // what a development version stored
       const card = await cardOf(hass);
-      assert.equal($(card, '.tab .tab-hvac'), null);
-      click(card, '.tab-tool[data-act="schedule-menu"]'); await settle();
+      assert.equal($(card, '[data-act="schedule-menu"] .tab-hvac'), null);
+      click(card, '[data-act="schedule-menu"]'); await settle();
       assert.equal($(card, '.sched-menu [data-act="schedule-hvac"]'), null);
       assert.doesNotMatch(text($(card, '.sched-menu')), /Clims|Celui du thermostat/);
       click(card, '.sched-menu [data-act="schedule-move"][data-dir="1"]'); await settle();
@@ -450,7 +450,7 @@ afterEach(() => cleanup());
       const hass = setup();
       const card = await grouped(hass);
       await doubleTap(card, SALON, 6 * 60);
-      click(card, '.tab[data-schedule="away"]'); await settle();
+      await showSchedule(card, 'away');
       for (let d = 0; d < 7; d += 1) assert.deepEqual(day(card, SALON, d, 'normal'), DAY);
       assert.equal(unsaved(card), false, 'no day was left cut: nothing to save');
     });
@@ -460,7 +460,7 @@ afterEach(() => cleanup());
       const card = await grouped(hass);
       await select(card, SALON, 1);
       click(card, '.editor [data-act="preset"][data-preset="eco"]'); await settle();
-      click(card, '.tab[data-schedule="away"]'); await settle();
+      await showSchedule(card, 'away');
       await save(card);
       const saved = hass.events.at(-1).weeks[SALON].normal;
       for (let d = 0; d < 7; d += 1) assert.deepEqual(saved[d], [['00:00', 'eco'], ['14:00', 'eco'], ['20:00', 'frost']]);
@@ -558,7 +558,7 @@ afterEach(() => cleanup());
 // The salon, a heater, the atelier, which heats and cools, and the combles, which only cool, with
 // values of their own when cooling. The card shows the atelier.
 {
-  const { ALL, ATELIER, COMBLES, FAN, OFF, SALON, cardOf, setup } = atelierAndCombles;
+  const { ATELIER, COMBLES, FAN, OFF, SALON, cardOf, setup } = atelierAndCombles;
 
   describe('a day pasted to a thermostat that cannot follow every slot', () => {
     const SUMMER = ['00:00 eco', ['12:00', 'comfort', { hvac_mode: 'cool', fan_mode: 'low' }], ['18:00', null, FAN], ['22:00', null, OFF]];
@@ -582,29 +582,6 @@ afterEach(() => cleanup());
       const card = await cardOf(setup(), { show: [ATELIER, SALON] });
       await copyDay(card, SALON, 0, 'others');
       assert.doesNotMatch(text($(card, '.msg')), /non repris/);
-    });
-  });
-
-  describe('choosing several rooms', () => {
-    const shown = (card) => $$(card, '.chip.on[data-climate]').map((c) => c.dataset.climate);
-
-    test('Plusieurs pressed while every room is shown starts from the room tapped, then adds rooms', async () => {
-      const card = await cardOf(setup(), { show: 'all' });
-      assert.deepEqual(shown(card), ALL);
-      click(card, '[data-act="multi-sel"]'); await settle();
-      click(card, `.chip[data-climate="${ATELIER}"]`); await settle();
-      assert.deepEqual(shown(card), [ATELIER], 'the room tapped, not every room but it');
-      click(card, `.chip[data-climate="${COMBLES}"]`); await settle();
-      assert.deepEqual(shown(card), [ATELIER, COMBLES]);
-      click(card, `.chip[data-climate="${ATELIER}"]`); await settle(); // tapped again: removed, as before
-      assert.deepEqual(shown(card), [COMBLES]);
-    });
-
-    test('Plusieurs pressed with some rooms shown adds to them, as before', async () => {
-      const card = await cardOf(setup(), { show: [SALON] });
-      click(card, '[data-act="multi-sel"]'); await settle();
-      click(card, `.chip[data-climate="${ATELIER}"]`); await settle();
-      assert.deepEqual(shown(card), [SALON, ATELIER]);
     });
   });
 }

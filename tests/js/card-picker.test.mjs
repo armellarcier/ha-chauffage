@@ -1,7 +1,7 @@
 // The card in Home Assistant's "Add card" dialog: the list of cards (by card) and the
 // suggestions for an entity (by entity, from Home Assistant 2026.6).
 import { fakeHass, hassWithoutIntegration, integrationData, cleanup, ChauffageProgrammeCard, WEEKDAY } from './helpers.mjs';
-import { settle } from './driver.mjs';
+import { settle, shown, thermostats, tickThermostat } from './driver.mjs';
 import { test, describe, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -47,8 +47,6 @@ describe('the card in the "Add card" dialog', () => {
 
   // The selection saved on this device by a card of a dashboard: every thermostat
   const allChosenOnThisDevice = () => localStorage.setItem('chauffage-programme-card:shown', JSON.stringify(['climate.salon', 'climate.bureau']));
-  const shown = (card) => [...card.shadowRoot.querySelectorAll('.chip.on[data-climate]')].map((c) => c.dataset.climate);
-  const chips = (card) => card.shadowRoot.querySelectorAll('.chip[data-climate]').length;
 
   test('in the "By card" list, the preview has every thermostat but shows only the first one, whatever was chosen on this device', async () => {
     allChosenOnThisDevice();
@@ -62,7 +60,7 @@ describe('the card in the "Add card" dialog', () => {
     card.setConfig({ type: 'custom:chauffage-programme-card', ...(await ChauffageProgrammeCard.getStubConfig(hass)) }); await settle();
     card.hass = hass; await settle();
     picker.shadowRoot.appendChild(card); await settle();
-    assert.equal(chips(card), 2);
+    assert.equal((await thermostats(card)).length, 2);
     assert.deepEqual(shown(card), ['climate.salon']);
   });
 
@@ -87,7 +85,8 @@ describe('the card in the "Add card" dialog', () => {
     card.preview = true;
     document.body.appendChild(card); await settle();
     card.hass = fakeHass(); await settle();
-    card.shadowRoot.querySelector('.chip[data-climate="climate.bureau"]').click(); await settle();
+    await tickThermostat(card, 'climate.bureau');
+    await tickThermostat(card, 'climate.salon');
     assert.deepEqual(shown(card), ['climate.bureau']);
     assert.deepEqual(JSON.parse(localStorage.getItem('chauffage-programme-card:shown')), ['climate.salon', 'climate.bureau']);
   });

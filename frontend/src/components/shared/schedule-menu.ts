@@ -7,12 +7,14 @@ import { attributes } from './attributes.ts';
 import { openMoreInfo, panelPath, panelTitle } from '../../links.ts';
 
 // The menu of a schedule open: "+" (a new schedule: empty or a copy, then its name) or "⋮" (the
-// schedule `id`: rename, move, delete…), at `step`, under the button that opened it
+// schedule `id`: rename, move, delete…), at `step`, under the button that opened it. `pick`: the
+// menu of the card's header, which lists the schedules first, and ends with a new schedule
 export type ScheduleMenu = {
   kind: 'new' | 'menu';
   id: string;
   step: string;
   copy?: string | null;
+  pick?: boolean;
   top: number;
   left?: number;
   right?: number;
@@ -42,6 +44,8 @@ export interface ScheduleMenuHost {
   save(): Promise<boolean>;
   created(id: string): void;
   message(text: string): void;
+  // The card's header: shows the week of the schedule picked in its menu
+  show?(id: string): void;
 }
 
 // A name field of a menu takes the focus once, when it appears: once ha-card (a Lit component
@@ -102,10 +106,10 @@ export function scheduleMenu(host: ScheduleMenuHost) {
       // up); in the panel, the page is a row or the page itself
       const open = host.panel || !src.editable ? nothing
         : html`<button class="mi" data-navigate=${panelPath(`schedules/${id}`)}><span>${t('openInPanel', { panel: panelTitle(host.hass) })}</span></button><div class="sep"></div>`;
-      // A schedule's sheet shows one tab: no tab to move it next to; the list moves it up or down
+      // A schedule's sheet shows one schedule: no schedule to move it next to
       const moves = host.oneTab ? nothing
-        : html`${item('schedule-move', t(host.list ? 'moveUp' : 'moveLeft'), () => moveSchedule(host, -1), { 'data-dir': '-1' }, i <= 0)}
-        ${item('schedule-move', t(host.list ? 'moveDown' : 'moveRight'), () => moveSchedule(host, 1), { 'data-dir': '1' }, i >= schedules.length - 1)}`;
+        : html`${item('schedule-move', t('moveUp'), () => moveSchedule(host, -1), { 'data-dir': '-1' }, i <= 0)}
+        ${item('schedule-move', t('moveDown'), () => moveSchedule(host, 1), { 'data-dir': '1' }, i >= schedules.length - 1)}`;
       // The list's rows have no Activate button: it broke their layout. The menu closes at once,
       // as after every action
       const activate = host.list && id !== src.activeSchedule()
@@ -113,30 +117,47 @@ export function scheduleMenu(host: ScheduleMenuHost) {
       // The icon is the schedule switch's: set where Home Assistant sets every entity's icon, which
       // Home Assistant keeps for admins
       const icon = src.scheduleEntity(id) && src.admin ? item('schedule-icon', t('changeIcon'), () => openIcon(host)) : nothing;
-      body = html`${activate}${open}${item('schedule-rename-open', t('renameMenu'), () => goTo(host, 'rename'))}
+      const actions = html`${activate}${open}${item('schedule-rename-open', t('renameMenu'), () => goTo(host, 'rename'))}
         ${icon}
         ${moves}
         <div class="sep"></div>
         ${item('schedule-delete', html`${t('deleteMenu')}${reason ? html`<small>${reason}</small>` : nothing}`, () => goTo(host, 'delete'), {}, !!reason, 'mi danger')}`;
+      // The header's menu: the schedules, then, for whoever may plan, the actions on the schedule
+      // shown and a new schedule
+      body = !ed.pick ? actions : html`${pickList(host, id)}${src.plannable ? html`<div class="sep"></div>${actions}
+        ${host.oneTab ? nothing : html`<div class="sep"></div>${item('schedule-new', `+ ${t('newSchedule')}`, () => { ed.kind = 'new'; goTo(host, 'pick'); })}`}` : nothing}`;
     }
   }
   const side = ed.right != null ? `right:${ed.right}px` : `left:${ed.left || 0}px`;
-  return html`<div class="menu sched-menu" style=${`top:${ed.top || 0}px;${side}`}>${body}</div>`;
+  return html`<div class="menu sched-menu" role=${ed.pick && ed.step === 'list' ? 'menu' : nothing} style=${`top:${ed.top || 0}px;${side}`}>${body}</div>`;
+}
+
+// The schedules of the header's menu: the active one with a green dot, the one shown ticked.
+// A tap shows the schedule picked
+function pickList(host: ScheduleMenuHost, shown: string) {
+  const src = host.src;
+  const active = src.activeSchedule();
+  return src.schedules().map((m) => {
+    const icon = src.scheduleIcon(m);
+    return html`<button class="mi pick" role="menuitemradio" aria-checked=${String(m === shown)} data-act="show-schedule" data-schedule=${m}
+      @click=${() => { host.menu = null; host.show(m); }}><span class=${`dot${m === active ? '' : ' off'}`}></span>${icon ? html`<ha-icon class="pick-icon" icon=${icon}></ha-icon>` : nothing}<span class="tm-name">${src.scheduleName(m)}</span>${m === active ? html`<span class="tag">${host.loc.t('activeTag')}</span>` : nothing}<span class="tick">${m === shown ? '✓' : ''}</span></button>`;
+  });
 }
 
 // Opens the menu of the schedule `id` (`kind` 'menu') or the menu of a new schedule ('new'),
-// under the button `el` that opens it (canPlan). The same button again closes it.
-export function toggleScheduleMenu(host: ScheduleMenuHost, kind: 'new' | 'menu', id: string | null, el: HTMLElement | null) {
+// under the button `el` that opens it (canPlan). The same button again closes it. `pick`: the
+// menu of the card's header, open to everyone, whatever step it went to
+export function toggleScheduleMenu(host: ScheduleMenuHost, kind: 'new' | 'menu', id: string | null, el: HTMLElement | null, pick = false) {
   host.error = '';
   const ed = host.menu;
-  if (ed && ed.kind === kind && (kind === 'new' || ed.id === id)) { host.menu = null; return host.draw(); }
+  if (ed && (pick ? ed.pick : !ed.pick && ed.kind === kind && (kind === 'new' || ed.id === id))) { host.menu = null; return host.draw(); }
   // Under the button: from its left edge, or from its right edge for a button on the right
   // (the page's ⋮, above the card), so the menu stays in the window
   const card = host.frame().getBoundingClientRect();
   const b = el ? el.getBoundingClientRect() : { bottom: 0, left: 0, right: 0 };
   const onRight = b.left - card.left > card.width / 2;
   const left = Math.max(8, Math.min(b.left - card.left, card.width - 280));
-  host.menu = { kind, id, step: kind === 'new' ? 'pick' : 'list', top: b.bottom - card.top + 4,
+  host.menu = { kind, id, step: kind === 'new' ? 'pick' : 'list', pick, top: b.bottom - card.top + 4,
     ...(onRight ? { right: Math.max(0, card.right - b.right) } : { left }) };
   return host.draw();
 }
