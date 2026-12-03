@@ -80,11 +80,10 @@ afterEach(() => cleanup());
   });
 
   describe('a schedule has no HVAC mode', () => {
-    test('no choice in its menu, no icon on its button, nothing sent with it', async () => {
+    test('no choice in its menu, nothing sent with it', async () => {
       const hass = setup();
       hass.data.schedules[0].hvac_mode = 'cool'; // what a development version stored
       const card = await cardOf(hass);
-      assert.equal($(card, '[data-act="schedule-menu"] .tab-hvac'), null);
       click(card, '[data-act="schedule-menu"]'); await settle();
       assert.equal($(card, '.sched-menu [data-act="schedule-hvac"]'), null);
       assert.doesNotMatch(text($(card, '.sched-menu')), /Clims|Celui du thermostat/);

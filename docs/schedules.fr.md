@@ -50,9 +50,10 @@ modifications s'appliquent une fois enregistrées.
 
 ## Voir ce qui s'est passé : l'historique
 
-L'historique reste masqué tant que vous ne touchez pas *Historique* en haut de la carte. Chaque
-ligne montre alors le dernier jour de son nom. Par exemple, la ligne du lundi montre lundi
-dernier. La carte trace la température mesurée, et la consigne appliquée en pointillés.
+L'historique reste masqué tant que vous ne touchez pas l'icône de l'historique, en haut à droite
+de la carte. Chaque ligne montre alors le dernier jour de son nom. Par exemple, la ligne du lundi
+montre lundi dernier. La carte trace la température mesurée, et la consigne appliquée en
+pointillés.
 
 Pour agrandir un jour, ouvrez le menu ⋮ du jour, puis touchez *Voir la journée en grand*. Quand
 la carte montre un seul thermostat, vous pouvez aussi toucher le nom du jour. Dans le jour

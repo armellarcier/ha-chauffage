@@ -21,7 +21,7 @@ export type ScheduleMenu = {
 };
 
 // What the menus of the schedules need from the element that shows them: the programme card,
-// under its tabs, or the panel's list of schedules
+// under its header, or the panel's list of schedules
 export interface ScheduleMenuHost {
   hass: any;
   loc: any;
@@ -30,7 +30,7 @@ export interface ScheduleMenuHost {
   panel: boolean;
   // The panel's list of schedules: the schedule moves up or down, and is activated from its menu
   list: boolean;
-  // A schedule's sheet: its tab alone, so no tab to move it next to
+  // A schedule's sheet: one schedule, so no schedule to move it next to
   oneTab: boolean;
   menu: ScheduleMenu | null;
   error: string;
@@ -125,7 +125,7 @@ export function scheduleMenu(host: ScheduleMenuHost) {
       // The header's menu: the schedules, then, for whoever may plan, the actions on the schedule
       // shown and a new schedule
       body = !ed.pick ? actions : html`${pickList(host, id)}${src.plannable ? html`<div class="sep"></div>${actions}
-        ${host.oneTab ? nothing : html`<div class="sep"></div>${item('schedule-new', `+ ${t('newSchedule')}`, () => { ed.kind = 'new'; goTo(host, 'pick'); })}`}` : nothing}`;
+        <div class="sep"></div>${item('schedule-new', `+ ${t('newSchedule')}`, () => { ed.kind = 'new'; goTo(host, 'pick'); })}` : nothing}`;
     }
   }
   const side = ed.right != null ? `right:${ed.right}px` : `left:${ed.left || 0}px`;

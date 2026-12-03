@@ -44,9 +44,9 @@ you save them.
 
 ## See what happened: the history
 
-The history is off until you tap *History* at the top of the card. Each row then shows the last
-day of its name. For example, the Monday row shows last Monday. The card draws the temperature
-measured, and the setpoint applied as a dashed line.
+The history is off until you tap the history icon, at the top right of the card. Each row then
+shows the last day of its name. For example, the Monday row shows last Monday. The card draws the
+temperature measured, and the setpoint applied as a dashed line.
 
 To show a day larger, open the day's ⋮ menu, then tap *Show the day larger*. When the card shows
 one thermostat, you can also tap the name of the day. In the larger day, slide a finger or move

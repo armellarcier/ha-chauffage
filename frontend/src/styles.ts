@@ -59,7 +59,6 @@ export const STYLE = `
   select, input, button { font:inherit; color:var(--primary-text-color); }
   .chip { border:1px solid var(--divider-color); background:var(--card-background-color); border-radius:16px;
     padding:6px 12px; cursor:pointer; font-size:.88em; }
-  .chip.on { background:var(--primary-color); border-color:var(--primary-color); color:var(--text-primary-color,#fff); }
   .off-note { margin:6px 0; padding:6px 10px; border-radius:8px; font-size:.9em;
     background:rgba(255,152,0,.15); color:var(--primary-text-color); }
   .paused-note { display:flex; align-items:center; flex-wrap:wrap; gap:6px 10px; margin-top:8px; padding:6px 10px;

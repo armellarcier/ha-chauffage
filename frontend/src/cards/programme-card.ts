@@ -1327,7 +1327,7 @@ export class ChauffageProgrammeCard extends LitElement {
     </div>`;
   }
 
-  // The menus of the schedules' tabs: "+" and "⋮" (see schedule-menu.ts)
+  // The schedule menu of the header, and the ⋮ of a schedule's page (see schedule-menu.ts)
   _scheduleMenuHost(): ScheduleMenuHost {
     const card = this;
     return {
