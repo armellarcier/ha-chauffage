@@ -42,11 +42,11 @@ export async function removeSchedules(page, names) {
     schedules: data.schedules.filter((s) => !names.includes(s.name)).map((s) => ({ id: s.id })) });
 }
 
-// The browser state a demo starts from: no sidebar, every thermostat shown, no history, days
+// The browser state a demo starts from: no sidebar, every thermostat shown, the Week view, no history, days
 // grouped, and the panel's notices already read
 const FRESH_BROWSER = () => {
   localStorage.setItem('dockedSidebar', '"always_hidden"');
-  for (const key of ['shown', 'history', 'clip', 'group-days']) localStorage.removeItem(`chauffage-programme-card:${key}`);
+  for (const key of ['shown', 'history', 'clip', 'group-days', 'view']) localStorage.removeItem(`chauffage-programme-card:${key}`);
   for (const key of ['new-off', 'override-settings', 'access-level']) localStorage.setItem(`chauffage-panel:${key}`, 'seen');
   localStorage.setItem('chauffage-panel:next-steps', 'closed');
 };

@@ -6,7 +6,7 @@ import { commands } from '../client/commands.ts';
 import { client } from '../client/chauffage-client.ts';
 import { DismissController } from '../controllers/dismiss-controller.ts';
 import { SnapshotController } from '../controllers/snapshot-controller.ts';
-import { groupPreference, historyPreference, saveGroupPreference, saveHistoryPreference, saveShownPreference, shownPreference } from '../state/preferences.ts';
+import { groupPreference, historyPreference, saveGroupPreference, saveHistoryPreference, saveShownPreference, saveViewPreference, shownPreference, viewPreference } from '../state/preferences.ts';
 import { WeekDraft } from '../state/week-draft.ts';
 import { HistoryStore } from '../state/history-store.ts';
 import { OverrideDraft } from '../state/override-draft.ts';
@@ -75,6 +75,9 @@ export class ChauffageProgrammeCard extends LitElement {
   declare _msg: any;
   declare _overrideDraft: OverrideDraft;
   declare _overrideSel: any;
+  // The Day view shows one day: the day picked in the header, or null for today, which moves on at
+  // midnight
+  declare _day: number | null;
   // The integration's overrides that the overrides sent were last checked against (_sync)
   declare _overridesSeen: any;
   declare _previewed: any;
@@ -93,6 +96,8 @@ export class ChauffageProgrammeCard extends LitElement {
   declare _thermostats: any;
   declare _timer: any;
   declare _trial: any;
+  // The view chosen on this device: the whole week, or one day
+  declare _view: 'week' | 'day';
   declare _wantSchedule: any;
   declare _zoom: any;
 
@@ -170,6 +175,8 @@ export class ChauffageProgrammeCard extends LitElement {
     this._rows = null; // rows of days drawn last, each edited as a whole
     this._history.shown = historyPreference();
     this._groupPref = groupPreference();
+    this._view = viewPreference();
+    this._day = null;
   }
 
   createRenderRoot() {
@@ -411,10 +418,28 @@ export class ChauffageProgrammeCard extends LitElement {
     return this._groupPref ?? this._config.group_days !== false;
   }
 
+  // The Day view: one day for every thermostat shown. A week of a thermostat's page is a week
+  _dayView() {
+    return this._view === 'day' && this.sheet !== 'thermostat';
+  }
+
+  // The day of the Day view: the day picked, else today
+  _shownDay() {
+    return this._day ?? todayIdx();
+  }
+
   // Rows of days, in display order: one per day, or the days identical for every thermostat
   // shown on one row. What points at a day (selected slot, open menu, copied day) follows the
-  // first day of its row, which draws it.
+  // first day of its row, which draws it. The Day view has one row: its day alone, so that an
+  // edit changes that day only. What pointed at another day closes (a new day at midnight)
   _layoutRows() {
+    if (this._dayView()) {
+      const d = this._shownDay();
+      this._rows = [[d]];
+      if (this._draft.selection && this._draft.selection.day !== d) this._draft.selection = null;
+      if (this._menu && this._menu.day !== d) this._menu = null;
+      return;
+    }
     const order = this._loc.dayOrder;
     this._rows = this._grouped()
       ? rowsOfDays(order, (d) => this._shown.map((c) => serializeDay(dayOn(this._hass, c, this.week(c)[d])).join(',')).join('|'))
@@ -981,8 +1006,9 @@ export class ChauffageProgrammeCard extends LitElement {
   }
 
   // The header: one row of controls, which wraps where space runs out. The schedule shown and the
-  // thermostats shown, each in a menu, then Group days, then the icons on the right: the history,
-  // and the Chauffage panel. A schedule's sheet names its schedule in the page: no schedule menu
+  // thermostats shown, each in a menu, then Week or Day, Group days in the Week view, then the
+  // icons on the right: the history, and the Chauffage panel. The days of the week of the Day view
+  // on a line of their own. A schedule's sheet names its schedule in the page: no schedule menu
   _header() {
     const tr = this._loc.t;
     const src = this._source();
@@ -994,15 +1020,53 @@ export class ChauffageProgrammeCard extends LitElement {
     const schedule = this.sheet === 'schedule' || !id ? nothing
       : html`<button class="head-btn sched-btn" data-act="schedule-menu" data-schedule=${id} aria-haspopup="menu" aria-expanded=${String(!!(this._schedEd && this._schedEd.pick))}
         @click=${(e) => this._toggleScheduleMenu(e.currentTarget)}><span class=${`dot${id === src.activeSchedule() ? '' : ' off'}`}></span><span class="head-name">${src.scheduleName(id)}</span> <span class="caret">▾</span></button>`;
+    // A card of one thermostat has nothing to choose
+    const thermostats = count < 2 ? nothing
+      : html`<button class="head-btn" data-act="thermostats-menu" aria-haspopup="menu" aria-expanded=${String(!!this._thermoMenu)}
+        @click=${(e) => this._toggleThermostatsMenu(e.currentTarget)}><span class="head-name">${tr('thermostatsShown', { shown: who })}</span> <span class="caret">▾</span></button>`;
+    const dayView = this._dayView();
+    const viewButton = (which, label) => html`<button data-act="view" data-view=${which} aria-pressed=${String(dayView === (which === 'day'))}
+      @click=${() => this._showView(which)}>${label}</button>`;
     return html`<div class="week-head">
       ${schedule}
-      <button class="head-btn" data-act="thermostats-menu" aria-haspopup="menu" aria-expanded=${String(!!this._thermoMenu)}
-        @click=${(e) => this._toggleThermostatsMenu(e.currentTarget)}><span class="head-name">${tr('thermostatsShown', { shown: who })}</span> <span class="caret">▾</span></button>
-      <button class=${`chip tool${this._grouped() ? ' on' : ''}`} data-act="group-days" aria-pressed=${String(this._grouped())} @click=${() => this._toggleGroupDays()} title=${tr('groupDaysTitle')}>${tr('groupDays')}</button>
+      ${thermostats}
+      <span class="views" role="group">${viewButton('week', tr('week'))}${viewButton('day', tr('day'))}</span>
+      ${dayView ? nothing : html`<button class=${`chip tool${this._grouped() ? ' on' : ''}`} data-act="group-days" aria-pressed=${String(this._grouped())} @click=${() => this._toggleGroupDays()} title=${tr('groupDaysTitle')}>${tr('groupDays')}</button>`}
       <button class=${`head-icon push${history.shown ? ' on' : ''}${history.loading ? ' loading' : ''}`} data-act="history" aria-pressed=${String(!!history.shown)}
         @click=${() => this._toggleHistory()} title=${tr('historyTitle')} aria-label=${tr('history')}><ha-icon icon="mdi:chart-line"></ha-icon></button>
       ${this._panelOpen()}
+      ${dayView ? this._dayStrip() : nothing}
     </div>`;
+  }
+
+  // The days of the week of the Day view, from the user's first weekday: a chip per day, its
+  // first letter on a narrow card. A dot marks today, in every schedule
+  _dayStrip() {
+    const loc = this._loc;
+    const today = todayIdx();
+    const picked = this._shownDay();
+    return html`<div class="day-strip" role="group">${loc.dayOrder.map((d) => html`<button class=${`dchip${d === today ? ' today' : ''}${d === picked ? ' on' : ''}`}
+      data-act="pick-day" data-day=${d} data-letter=${loc.days[d].charAt(0)} aria-pressed=${String(d === picked)} title=${loc.days[d]} aria-label=${loc.days[d]}
+      @click=${() => this._pickDay(d)}><span class="dn">${loc.daysShort[d]}</span></button>`)}</div>`;
+  }
+
+  // Week or Day, kept on this device. The Day view opens on today
+  _showView(which) {
+    this._view = which;
+    this._day = null;
+    saveViewPreference(which);
+    this._draft.selection = null;
+    this._menu = null;
+    this.requestUpdate();
+  }
+
+  // A day picked in the Day view. The chip of today follows today again, past midnight
+  _pickDay(d) {
+    this._day = d === todayIdx() ? null : d;
+    this._draft.selection = null;
+    this._overrideSel = null;
+    this._menu = null;
+    this.requestUpdate();
   }
 
   // The schedule menu of the header: the schedules, then what the ⋮ of a schedule offers (see
@@ -1027,8 +1091,9 @@ export class ChauffageProgrammeCard extends LitElement {
     this.requestUpdate();
   }
 
-  // One row per thermostat: a tick shows it or hides it, the ↗ opens it. The last thermostat
-  // shown cannot be unticked. Then All. The menu stays open while the user ticks
+  // All, then one row per thermostat: a tick shows it or hides it, Only shows it alone, the ↗
+  // opens it. The last thermostat shown cannot be unticked. The menu stays open while the user
+  // ticks
   _thermostatsMenu() {
     const m = this._thermoMenu;
     if (!m) return nothing;
@@ -1041,11 +1106,13 @@ export class ChauffageProgrammeCard extends LitElement {
       return html`<div class="tm-row">
         <button class="mi tm" role="menuitemcheckbox" aria-checked=${String(on)} data-act="show-thermostat" data-climate=${t.entity} ?disabled=${on && last}
           @click=${() => this._toggleShown(t.entity)}>${box(on)}<span class="tm-name">${this._name(t.entity)}</span> <span class="live">${this._chipMark(t.entity)}</span></button>
+        <button class="tm-only" data-act="show-only" data-climate=${t.entity} aria-label=${tr('onlyTitle', { name: this._name(t.entity) })}
+          @click=${() => this._showOnly(t.entity)}>${tr('only')}</button>
         <button class="tm-open" data-more-info=${t.entity} title=${tr('openThermostat')} aria-label=${tr('openThermostat')}>${unsafeHTML(ICON_OPEN)}</button>
       </div>`;
     });
-    return html`<div class="menu thermo-menu" role="menu" style=${`top:${m.top}px;left:${m.left}px`}>${rows}<div class="sep"></div>
-      <button class="mi tm" role="menuitemcheckbox" aria-checked=${String(all)} data-act="show-all" @click=${() => this._showAll()}>${box(all)}<span class="tm-name">${tr('all')}</span></button></div>`;
+    return html`<div class="menu thermo-menu" role="menu" style=${`top:${m.top}px;left:${m.left}px`}>
+      <button class="mi tm" role="menuitemcheckbox" aria-checked=${String(all)} data-act="show-all" @click=${() => this._showAll()}>${box(all)}<span class="tm-name">${tr('all')}</span></button><div class="sep"></div>${rows}</div>`;
   }
 
   // Copying the week of the thermostat shown to another thermostat or schedule: a menu, as the
@@ -1283,6 +1350,15 @@ export class ChauffageProgrammeCard extends LitElement {
 
   _showAll() {
     this._shown = this._thermostats.map((t) => t.entity);
+    this._saveShown();
+    this.requestUpdate();
+  }
+
+  // Only, in the thermostats menu: that thermostat alone. The choice is made: the menu closes
+  _showOnly(climate) {
+    this._shown = [climate];
+    this._focus = climate;
+    this._thermoMenu = null;
     this._saveShown();
     this.requestUpdate();
   }

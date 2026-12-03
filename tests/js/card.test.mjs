@@ -213,11 +213,11 @@ describe('the header', () => {
     assert.equal(control(card, 'history').getAttribute('aria-pressed'), 'true');
   });
 
-  test('one row of controls: the schedule, the thermostats, Group days, then the icons', async () => {
+  test('one row of controls: the schedule, the thermostats, Week or Day, Group days, then the icons', async () => {
     const card = createCard(fakeHass()); await settle();
     const head = $(card, '.week-head');
     assert.deepEqual([...head.children].map((el) => el.dataset.act || el.className),
-      ['schedule-menu', 'thermostats-menu', 'group-days', 'history', 'panel-open']);
+      ['schedule-menu', 'thermostats-menu', 'views', 'group-days', 'history', 'panel-open']);
   });
 });
 
@@ -370,7 +370,7 @@ describe('choosing the displayed thermostats', () => {
     const card = createCard(fakeHass(), { show: ['climate.bureau'] }); await settle();
     await showAll(card);
     assert.deepEqual(shown(card), ['climate.salon', 'climate.bureau']);
-    assert.deepEqual(ticked(card), ['climate.salon', 'climate.bureau', 'all']);
+    assert.deepEqual(ticked(card), ['all', 'climate.salon', 'climate.bureau']);
   });
 
   test('the button says which thermostats are shown: all, one by its name, or how many', async () => {
@@ -443,7 +443,7 @@ describe('names of the thermostats', () => {
   });
 
   test('before Home Assistant 2025.10, a name made of pieces shows the thermostat\'s own name', async () => {
-    const card = createCard(fakeHass(), { thermostats: [{ entity: 'climate.salon', name: [{ type: 'area' }, { type: 'entity' }] }] }); await settle();
+    const card = createCard(fakeHass(), { thermostats: [{ entity: 'climate.salon', name: [{ type: 'area' }, { type: 'entity' }] }, 'climate.bureau'] }); await settle();
     assert.equal(await chip(card, 'climate.salon'), 'Salon');
   });
 });

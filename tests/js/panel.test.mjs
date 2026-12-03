@@ -895,7 +895,7 @@ describe('the dashboard card and the panel', () => {
 
   test('admins set the presets from the legend of the presets: one link, where the card shows them', async () => {
     const card = createCard(setup()); await settle();
-    assert.equal(card.shadowRoot.querySelector('[data-act="view"], .config-links'), null); // no links at the top
+    assert.equal(card.shadowRoot.querySelector('.week-head [data-navigate^="/chauffage/"], .config-links'), null); // no links at the top
     const links = [...card.shadowRoot.querySelectorAll('.legend [data-navigate^="/chauffage"]')];
     assert.deepEqual(links.map((l) => l.closest('.legend') && l.textContent), ['Régler les préréglages']);
     links[0].click(); await settle();
