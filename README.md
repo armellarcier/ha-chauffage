@@ -29,8 +29,8 @@ A **schedule** holds the weeks of every room. Create as many schedules as your l
 example *Normal*, *Remote work* or *Holidays*, and activate one with a tap. Chauffage can also
 switch the schedule for you, for example from the EDF Tempo color of the day or from a calendar.
 
-Turn on *History*, and under each week the card shows the temperature of the room over the last
-7 days. So you check at a glance that the room followed its schedule.
+Tap the history icon, and under each week the card shows the temperature of the room over the
+last 7 days. So you check at a glance that the room followed its schedule.
 
 See [Schedules](docs/schedules.md) and [Activation rules](docs/activation-rules.md).
 

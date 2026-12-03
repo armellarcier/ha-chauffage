@@ -3,8 +3,8 @@ import { fakeHass, integrationData, createCard, cleanup, ChauffageProgrammeCard,
 import { cutSlot } from './driver.mjs';
 import { test, describe, afterEach, beforeEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
-import { $, act, control, copyDay, day, doubleTap, openMenu, openOverride, openSlot, save, selected, settle, unsaved } from './driver.mjs';
-import { rowOf, scheduleShown, shown, thermostats } from './driver.mjs';
+import { $, $$, act, control, copyDay, day, doubleTap, escape, openMenu, openOverride, openSlot, save, selected, settle, text, unsaved } from './driver.mjs';
+import { activeSchedule, openSchedules, openThermostatsMenu, rowOf, schedules, scheduleShown, showAll, showSchedule, shown, thermostats, tickThermostat } from './driver.mjs';
 
 afterEach(() => cleanup());
 
@@ -40,8 +40,7 @@ describe('configuration and loading', () => {
 
   test('a thermostat listed twice is shown once (#39)', async () => {
     const card = createCard(fakeHass(), { thermostats: ['climate.salon', 'climate.bureau', { entity: 'climate.salon', name: 'Séjour' }] }); await settle();
-    assert.deepEqual(thermostats(card), ['climate.salon', 'climate.bureau']);
-    assert.equal(card.shadowRoot.querySelectorAll('.chip[data-climate="climate.salon"]').length, 1);
+    assert.deepEqual(await thermostats(card), ['climate.salon', 'climate.bureau']);
   });
 });
 
@@ -114,7 +113,6 @@ describe('today', () => {
 
 describe('activating a schedule', () => {
   const bar = (card) => card.shadowRoot.querySelector('.schedule-bar');
-  const tab = (card, schedule) => card.shadowRoot.querySelector(`.tab[data-schedule="${schedule}"]`);
 
   test('no activate button while viewing the active schedule', async () => {
     const card = createCard(fakeHass({ schedule: 'Normal' })); await settle();
@@ -123,14 +121,14 @@ describe('activating a schedule', () => {
 
   test('viewing another schedule offers to activate it', async () => {
     const card = createCard(fakeHass({ schedule: 'Normal' })); await settle();
-    tab(card, 'away').click(); await settle();
+    await showSchedule(card, 'away');
     assert.match(bar(card).textContent, /Planning actif : Normal/);
     assert.match(bar(card).textContent, /Activer « Absent »/);
   });
 
   test('the active schedule\'s name shows the active schedule\'s weeks, not an entity', async () => {
     const card = createCard(fakeHass({ schedule: 'Normal' })); await settle();
-    tab(card, 'away').click(); await settle();
+    await showSchedule(card, 'away');
     assert.equal(bar(card).querySelector('[data-more-info]'), null);
     bar(card).querySelector('[data-show-schedule="normal"]').click(); await settle();
     assert.equal(scheduleShown(card), 'normal');
@@ -139,7 +137,7 @@ describe('activating a schedule', () => {
   test('the button activates the schedule in the integration', async () => {
     const hass = fakeHass({ schedule: 'Normal' });
     const card = createCard(hass); await settle();
-    tab(card, 'holiday').click(); await settle();
+    await showSchedule(card, 'holiday');
     act(card, 'activate-schedule'); await settle();
     await settle();
     assert.deepEqual(hass.events, [{ type: 'chauffage/schedule/activate', schedule: 'holiday' }]);
@@ -148,7 +146,7 @@ describe('activating a schedule', () => {
   test('once the integration reports the new active schedule, the button disappears', async () => {
     const hass = fakeHass({ schedule: 'Normal' });
     const card = createCard(hass); await settle();
-    tab(card, 'away').click(); await settle();
+    await showSchedule(card, 'away');
     hass.push(integrationData({ schedule: 'Absent' })); await settle();
     assert.equal(bar(card), null);
   });
@@ -157,8 +155,69 @@ describe('activating a schedule', () => {
     const hass = fakeHass({ schedule: 'Normal' });
     const card = createCard(hass); await settle();
     hass.push(integrationData({ schedule: 'Vacances' })); await settle();
-    assert.ok(tab(card, 'holiday').querySelector('.dot'));
-    assert.equal(tab(card, 'normal').querySelector('.dot'), null);
+    assert.equal(await activeSchedule(card), 'holiday');
+  });
+});
+
+describe('the schedule menu', () => {
+  const button = (card) => $(card, '[data-act="schedule-menu"]');
+
+  test('its button names the schedule shown, with a green dot when the schedule is active', async () => {
+    const card = createCard(fakeHass({ schedule: 'Normal' })); await settle();
+    assert.equal(text(button(card)), 'Normal ▾');
+    assert.ok($(card, '[data-act="schedule-menu"] .dot:not(.off)'));
+    await showSchedule(card, 'away');
+    assert.equal(text(button(card)), 'Absent ▾');
+    assert.ok($(card, '[data-act="schedule-menu"] .dot.off'), 'a hollow dot: not the active schedule');
+  });
+
+  test('it lists every schedule: the active one marked, the one shown ticked', async () => {
+    const card = createCard(fakeHass({ schedule: 'Normal' })); await settle();
+    await showSchedule(card, 'away');
+    assert.deepEqual((await schedules(card)).map(({ id, active, shown: on }) => [id, active, on]),
+      [['normal', true, false], ['away', false, true], ['holiday', false, false]]);
+  });
+
+  test('picking a schedule shows its week, and closes the menu', async () => {
+    const card = createCard(fakeHass({ schedule: 'Normal' })); await settle();
+    await showSchedule(card, 'holiday');
+    assert.equal(scheduleShown(card), 'holiday');
+    assert.equal($(card, '.sched-menu'), null);
+  });
+
+  test('with access to the schedules, it offers what the ⋮ of the schedule offered, then a new schedule', async () => {
+    const card = createCard(fakeHass({ schedule: 'Normal' })); await settle();
+    await openSchedules(card);
+    for (const act of ['schedule-rename-open', 'schedule-move', 'schedule-delete', 'schedule-new']) assert.ok($(card, `.sched-menu [data-act="${act}"]`), act);
+  });
+
+  test('a tap outside closes it, and Escape too', async () => {
+    const card = createCard(fakeHass()); await settle();
+    await openSchedules(card);
+    $(card, '.bar').click(); await settle();
+    assert.equal($(card, '.sched-menu'), null);
+    await openSchedules(card);
+    escape(); await settle();
+    assert.equal($(card, '.sched-menu'), null);
+  });
+});
+
+describe('the header', () => {
+  test('the history is an icon on the right, pressed while it shows', async () => {
+    const hass = fakeHass({ reply: (msg) => (msg.type === 'chauffage/history' ? {} : null) });
+    const card = createCard(hass); await settle();
+    const history = control(card, 'history');
+    assert.equal(history.getAttribute('aria-pressed'), 'false');
+    assert.ok(history.getAttribute('aria-label'));
+    act(card, 'history'); await settle();
+    assert.equal(control(card, 'history').getAttribute('aria-pressed'), 'true');
+  });
+
+  test('one row of controls: the schedule, the thermostats, Group days, then the icons', async () => {
+    const card = createCard(fakeHass()); await settle();
+    const head = $(card, '.week-head');
+    assert.deepEqual([...head.children].map((el) => el.dataset.act || el.className),
+      ['schedule-menu', 'thermostats-menu', 'group-days', 'history', 'panel-open']);
   });
 });
 
@@ -228,7 +287,7 @@ describe('copy / paste', () => {
   test('pasting a copied day into another schedule and another thermostat', async () => {
     const card = createCard(fakeHass()); await settle();
     await copyDay(card, 'climate.salon', 0);
-    $(card, '.tab[data-schedule="away"]').click(); await settle();
+    await showSchedule(card, 'away');
     const row = rowOf(card, 'climate.bureau', 1);
     openMenu(card, 'climate.bureau', row); await settle();
     act(card, 'paste-day', { climate: 'climate.bureau', day: row }); await settle();
@@ -271,32 +330,96 @@ describe('saving', () => {
 });
 
 describe('choosing the displayed thermostats', () => {
-  const click = (el, options = {}) => el.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true, ...options }));
-  const chip = (card, id) => card.shadowRoot.querySelector(`.chip[data-climate="${id}"]`);
+  const item = (card, climate) => $(card, `[data-act="show-thermostat"][data-climate="${climate}"]`);
+  const ticked = (card) => $$(card, '.thermo-menu [role="menuitemcheckbox"][aria-checked="true"]').map((el) => el.dataset.climate || 'all');
+  const button = (card) => text($(card, '[data-act="thermostats-menu"]'));
+  const three = () => {
+    const hass = fakeHass();
+    hass.states['climate.cuisine'] = { state: 'heat', attributes: { friendly_name: 'Cuisine', current_temperature: 19 }, last_updated: '1' };
+    return createCard(hass, { thermostats: ['climate.salon', 'climate.bureau', 'climate.cuisine'] });
+  };
 
-  test('a click shows only that thermostat', async () => {
-    const card = createCard(fakeHass()); await settle();
-    click(chip(card, 'climate.bureau')); await settle();
-    assert.deepEqual(shown(card), ['climate.bureau']);
+  test('the thermostats menu lists every thermostat, ticked when it is shown', async () => {
+    const card = createCard(fakeHass(), { show: ['climate.bureau'] }); await settle();
+    assert.equal($(card, '.thermo-menu'), null);
+    await openThermostatsMenu(card);
+    assert.equal($(card, '[data-act="thermostats-menu"]').getAttribute('aria-expanded'), 'true');
+    assert.deepEqual($$(card, '[data-act="show-thermostat"]').map((el) => el.dataset.climate), ['climate.salon', 'climate.bureau']);
+    assert.deepEqual(ticked(card), ['climate.bureau']);
   });
 
-  test('Ctrl+click adds a thermostat', async () => {
-    const card = createCard(fakeHass(), { show: undefined }); await settle();
-    click(chip(card, 'climate.bureau'), { ctrlKey: true }); await settle();
+  test('a tick adds a thermostat, another tick removes it, and the menu stays open', async () => {
+    const card = createCard(fakeHass(), { show: ['climate.salon'] }); await settle();
+    await tickThermostat(card, 'climate.bureau');
     assert.deepEqual(shown(card), ['climate.salon', 'climate.bureau']);
+    assert.ok($(card, '.thermo-menu'));
+    await tickThermostat(card, 'climate.salon');
+    assert.deepEqual(shown(card), ['climate.bureau']);
+    assert.deepEqual(ticked(card), ['climate.bureau']);
   });
 
-  test('a chip only names its thermostat, with a mark when it has a temporary setpoint (#39)', async () => {
+  test('the last thermostat shown cannot be unticked: the card never shows an empty week', async () => {
+    const card = createCard(fakeHass(), { show: ['climate.salon'] }); await settle();
+    await openThermostatsMenu(card);
+    assert.ok(item(card, 'climate.salon').disabled);
+    await tickThermostat(card, 'climate.salon');
+    assert.deepEqual(shown(card), ['climate.salon']);
+  });
+
+  test('All shows every thermostat', async () => {
+    const card = createCard(fakeHass(), { show: ['climate.bureau'] }); await settle();
+    await showAll(card);
+    assert.deepEqual(shown(card), ['climate.salon', 'climate.bureau']);
+    assert.deepEqual(ticked(card), ['climate.salon', 'climate.bureau', 'all']);
+  });
+
+  test('the button says which thermostats are shown: all, one by its name, or how many', async () => {
+    const card = three(); await settle();
+    assert.equal(button(card), 'Thermostats · Tous (3) ▾');
+    await tickThermostat(card, 'climate.cuisine');
+    assert.equal(button(card), 'Thermostats · 2 sur 3 ▾');
+    await tickThermostat(card, 'climate.salon');
+    assert.equal(button(card), 'Thermostats · Bureau ▾');
+  });
+
+  test('a tap outside the menu closes it, and Escape too', async () => {
+    const card = createCard(fakeHass()); await settle();
+    await openThermostatsMenu(card);
+    $(card, '.bar').click(); await settle();
+    assert.equal($(card, '.thermo-menu'), null);
+    await openThermostatsMenu(card);
+    escape(); await settle();
+    assert.equal($(card, '.thermo-menu'), null);
+    await openThermostatsMenu(card);
+    act(card, 'thermostats-menu'); await settle(); // its button again
+    assert.equal($(card, '.thermo-menu'), null);
+  });
+
+  test('a thermostat\'s row names it, with a mark when it has a temporary setpoint (#39)', async () => {
     const override = { target: { preset_mode: 'boost' }, preset: 'boost', start: new Date(Date.now() - 600000).toISOString(), end: new Date(Date.now() + 3600000).toISOString() };
     const card = createCard(fakeHass({ overrides: { 'climate.bureau': override } })); await settle();
-    const text = (id) => chip(card, id).textContent.replace(/\s+/g, ' ').trim();
-    assert.equal(text('climate.salon'), 'Salon'); // no temperature nor preset: the "Now" view says it
-    assert.equal(text('climate.bureau'), 'Bureau ⏱');
+    await openThermostatsMenu(card);
+    assert.equal(text(item(card, 'climate.salon')), 'Salon'); // no temperature nor preset: the "Now" view says it
+    assert.equal(text(item(card, 'climate.bureau')), 'Bureau ⏱');
+  });
+
+  test('"Copy the week of" follows the last thermostat ticked, else the first one shown', async () => {
+    const card = three(); await settle();
+    assert.match(text(control(card, 'copyweek-menu')), /Salon/);
+    await tickThermostat(card, 'climate.salon');
+    await tickThermostat(card, 'climate.bureau');
+    await tickThermostat(card, 'climate.salon');
+    assert.match(text(control(card, 'copyweek-menu')), /Salon/);
+    await tickThermostat(card, 'climate.salon');
+    assert.match(text(control(card, 'copyweek-menu')), /Cuisine/);
   });
 });
 
 describe('names of the thermostats', () => {
-  const chip = (card, climate) => card.shadowRoot.querySelector(`.chip[data-climate="${climate}"]`).firstChild.textContent.trim();
+  const chip = async (card, climate) => {
+    await openThermostatsMenu(card);
+    return text($(card, `[data-act="show-thermostat"][data-climate="${climate}"] .tm-name`));
+  };
   // Like HA from 2025.10: the name of the card's config (text, or pieces such as the area) made
   // into the name shown, as the Tile card does
   const withNames = (hass) => Object.assign(hass, {
@@ -309,19 +432,19 @@ describe('names of the thermostats', () => {
 
   test('a thermostat is shown with its own name, or the name given in the card', async () => {
     const card = createCard(fakeHass(), { thermostats: [{ entity: 'climate.salon', name: 'Séjour' }, 'climate.bureau'] }); await settle();
-    assert.equal(chip(card, 'climate.salon'), 'Séjour');
-    assert.equal(chip(card, 'climate.bureau'), 'Bureau');
+    assert.equal(await chip(card, 'climate.salon'), 'Séjour');
+    assert.equal(await chip(card, 'climate.bureau'), 'Bureau');
   });
 
   test('a name made of pieces (area, device, entity) is shown as Home Assistant makes it', async () => {
     const card = createCard(withNames(fakeHass()), { thermostats: [{ entity: 'climate.salon', name: [{ type: 'area' }, { type: 'entity' }] }, 'climate.bureau'] }); await settle();
-    assert.equal(chip(card, 'climate.salon'), 'Rez-de-chaussée Salon');
-    assert.equal(chip(card, 'climate.bureau'), 'Bureau');
+    assert.equal(await chip(card, 'climate.salon'), 'Rez-de-chaussée Salon');
+    assert.equal(await chip(card, 'climate.bureau'), 'Bureau');
   });
 
   test('before Home Assistant 2025.10, a name made of pieces shows the thermostat\'s own name', async () => {
     const card = createCard(fakeHass(), { thermostats: [{ entity: 'climate.salon', name: [{ type: 'area' }, { type: 'entity' }] }] }); await settle();
-    assert.equal(chip(card, 'climate.salon'), 'Salon');
+    assert.equal(await chip(card, 'climate.salon'), 'Salon');
   });
 });
 
@@ -331,11 +454,13 @@ describe('thermostat more-info dialog', () => {
   beforeEach(() => { received = null; document.addEventListener('hass-more-info', intercept); });
   afterEach(() => document.removeEventListener('hass-more-info', intercept));
 
-  test('the chip\'s button opens the thermostat without changing the selection', async () => {
+  test('the ↗ of a thermostat in the thermostats menu opens it without changing the selection', async () => {
     const card = createCard(fakeHass()); await settle();
-    card.shadowRoot.querySelector('.chip[data-climate="climate.bureau"] .chip-open').click(); await settle();
+    await openThermostatsMenu(card);
+    $(card, '.thermo-menu [data-more-info="climate.bureau"]').click(); await settle();
     assert.equal(received, 'climate.bureau');
     assert.deepEqual(shown(card), ['climate.salon', 'climate.bureau']);
+    assert.equal($(card, '.thermo-menu'), null, 'the menu closes under the dialog');
   });
 
   test('the name in a paused notice opens the thermostat (#39)', async () => {

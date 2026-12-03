@@ -2,7 +2,7 @@
 import { fakeHass, createCard, cleanup, typeTime, pressKey } from './helpers.mjs';
 import { test, describe, afterEach, beforeEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
-import { day, settle } from './driver.mjs';
+import { day, settle, showSchedule, text } from './driver.mjs';
 import { I18N, makeLocale } from '../../frontend/src/index.ts';
 
 const user = (locale, extra = {}) => ({ locale: { time_format: 'language', number_format: 'language', first_weekday: 'language', ...locale }, ...extra });
@@ -99,7 +99,7 @@ describe('the card in English', () => {
   test('texts, presets and Sunday-first rows', async () => {
     const card = createCard(fakeHass({ locale: english }), { show: undefined }); await settle();
     const root = card.shadowRoot;
-    assert.equal(root.querySelector('[data-act="multi-sel"]').textContent, 'Multiple');
+    assert.equal(root.querySelector('[data-act="group-days"]').textContent, 'Group days');
     assert.match(root.querySelector('.legend').textContent, /Frost protection.*Eco.*Comfort.*Boost/);
     assert.equal(root.querySelector('.dgroup .day').textContent, 'Sat, Sun'); // Sunday's row first
     assert.match(root.querySelector('.bar[data-day="0"] .seg[data-idx="1"]').title, /6:30\s?AM/); // Monday
@@ -107,7 +107,7 @@ describe('the card in English', () => {
 
   test('the "activate schedule" bar', async () => {
     const card = createCard(fakeHass({ locale: english })); await settle();
-    card.shadowRoot.querySelector('.tab[data-schedule="away"]').click(); await settle();
+    await showSchedule(card, 'away');
     assert.match(card.shadowRoot.querySelector('.schedule-bar').textContent, /Active schedule: Normal/);
     assert.match(card.shadowRoot.querySelector('.schedule-bar').textContent, /Activate “Absent”/);
   });
@@ -116,7 +116,7 @@ describe('the card in English', () => {
     const hass = fakeHass({ locale: english });
     const card = createCard(hass); await settle();
     card.hass = { ...hass, locale: { ...english, language: 'fr' }, language: 'fr' }; await settle();
-    assert.equal(card.shadowRoot.querySelector('[data-act="multi-sel"]').textContent, 'Plusieurs');
+    assert.equal(text(card.shadowRoot.querySelector('[data-act="thermostats-menu"]')), 'Thermostats · Tous (2) ▾');
   });
 });
 

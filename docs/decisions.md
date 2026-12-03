@@ -1390,6 +1390,14 @@ dashboards, automations, scripts and by voice without the card
     header, shown on a schedule that is not active.
   - **The icon on the right opens the Chauffage panel**, as the logo of the old header did. The
     settings are one tap further, in the panel. A second icon would do the same as the panel.
+  - **A schedule's page in the panel has no schedule menu.** The page names the schedule, and its
+    ⋮ holds the actions, as before. The header keeps the thermostats menu, *Group days* and the
+    history.
+  - **A tap on the button of the other menu of the header opens that menu at once.** Elsewhere in
+    the card, a tap with a menu open only closes the menu. The two menus sit side by side, and a
+    user who opened the wrong one would otherwise tap twice.
+  - **A schedule moves up or down in the card too**, as in the panel's list. The schedules are a
+    list in a menu now, not tabs side by side.
   - **The choice of *Week* or *Day* is kept on the device**, as *Group days*, with no card
     option. A wall panel keeps its *Day* view. The day is not kept: the *Day* view opens on
     today.

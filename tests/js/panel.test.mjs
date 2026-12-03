@@ -3,7 +3,7 @@
 import { fakeHass, createCard, cleanup, integrationData, fakeDialogManager, WEEKDAY, WEEKEND } from './helpers.mjs';
 import { ChauffagePanel, leaveMoreInfo, ICONS, reloadPage, VERSION } from '../../frontend/src/index.ts';
 import { copyDay, cutSlot, day, drawn, openMenu, redraw, settle } from './driver.mjs';
-import { historyAsked, scheduleShown, unsavedWeeks, watchReloads, wholeWeek } from './driver.mjs';
+import { historyAsked, scheduleShown, thermostats, unsavedWeeks, watchReloads, wholeWeek } from './driver.mjs';
 import { test, describe, beforeEach, afterEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -439,12 +439,12 @@ describe('the Chauffage panel', () => {
   });
 
   describe('a schedule\'s sheet', () => {
-    test('shows every thermostat\'s week in this schedule, without tabs: the breadcrumb names it', async () => {
+    test('shows every thermostat\'s week in this schedule, without the schedule menu: the breadcrumb names it', async () => {
       const el = await panel(setup(), '/schedules/holiday');
       const [card] = cards(el);
       assert.equal(scheduleShown(card), 'holiday');
-      assert.deepEqual($$(card, '.chip[data-climate]').map((c) => c.dataset.climate), ['climate.salon', 'climate.bureau']);
-      assert.equal($(card, '.tabs'), null);
+      assert.deepEqual(await thermostats(card), ['climate.salon', 'climate.bureau']);
+      assert.equal($(card, '[data-act="schedule-menu"]'), null, 'no schedule menu: the page names the schedule');
       assert.equal($(card, '[data-act="schedule-new"]'), null);
       assert.equal($(card, '[data-navigate="/chauffage/presets"]'), null); // in the panel, no link to set the presets
     });
@@ -592,8 +592,7 @@ describe('the Chauffage panel', () => {
       for (const card of weeks(el)) {
         assert.equal($(card, '.foot'), null);
         assert.equal($(card, '.hint'), null);
-        assert.equal($(card, '.tabs'), null);
-        assert.equal($(card, '.chips'), null);
+        assert.equal($(card, '.week-head'), null);
       }
       assert.equal($$(el, '.sheet > .hint').length, 1);
     });
@@ -888,8 +887,8 @@ describe('the dashboard card and the panel', () => {
     card.setConfig({ thermostats: ['climate.salon', 'climate.bureau'], week_only: true, schedule_tabs: false, view: 'presets', panel: true }); await settle();
     document.body.appendChild(card);
     card.hass = setup(); await settle();
-    assert.ok(card.shadowRoot.querySelector('.chips'), 'its chips');
-    assert.ok(card.shadowRoot.querySelector('.tabs'), 'its schedule tabs');
+    assert.ok(card.shadowRoot.querySelector('.week-head'), 'its header');
+    assert.ok(card.shadowRoot.querySelector('[data-act="schedule-menu"]'), 'its schedule menu');
     assert.ok(card.shadowRoot.querySelector('.bar'), 'its weeks');
     assert.ok(card.shadowRoot.querySelector('[data-navigate^="/chauffage"]'), 'its link to the panel: it is not the panel');
   });
@@ -905,7 +904,7 @@ describe('the dashboard card and the panel', () => {
 
   test('admins open the panel from the card\'s top right, as the panels of other cards', async () => {
     const card = createCard(setup()); await settle();
-    const open = card.shadowRoot.querySelector('.chips .panel-open[data-navigate="/chauffage"]');
+    const open = card.shadowRoot.querySelector('.week-head .panel-open[data-navigate="/chauffage"]');
     assert.equal(open.getAttribute('aria-label'), 'Ouvrir dans Chauffage');
     open.click(); await settle();
     assert.equal(window.location.pathname, '/chauffage');
@@ -915,7 +914,7 @@ describe('the dashboard card and the panel', () => {
     const hass = setup();
     hass.panels.chauffage = { url_path: 'chauffage', title: null, config: { title: 'Planning' } };
     const card = createCard(hass); await settle();
-    const open = card.shadowRoot.querySelector('.chips .panel-open');
+    const open = card.shadowRoot.querySelector('.week-head .panel-open');
     assert.equal(open.getAttribute('aria-label'), 'Ouvrir dans Planning');
   });
 

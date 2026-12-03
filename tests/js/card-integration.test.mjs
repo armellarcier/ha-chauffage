@@ -6,7 +6,7 @@ import { test, describe, afterEach, beforeEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { compareVersions, VERSION } from '../../frontend/src/index.ts';
 import { $, act, day, openOverride, save, selected, settle, tapAt, unsaved } from './driver.mjs';
-import { scheduleShown, watchReloads } from './driver.mjs';
+import { activeSchedule, schedules, scheduleShown, showSchedule, thermostats, watchReloads } from './driver.mjs';
 import { typeTime } from './helpers.mjs';
 
 const lastCall = (hass) => hass.events.at(-1);
@@ -19,8 +19,7 @@ describe('loading from the integration', () => {
     const card = createCard(hass); await settle();
     assert.deepEqual(hass.subscriptions, [{ type: 'chauffage/subscribe' }]);
     assert.deepEqual(day(card, 'climate.salon', 0), WEEKDAY);
-    const tabs = [...card.shadowRoot.querySelectorAll('.tab')].map((t) => t.textContent.trim());
-    assert.deepEqual(tabs, ['Normal', 'Absent', 'Vacances']);
+    assert.deepEqual((await schedules(card)).map((s) => s.name), ['Normal', 'Absent', 'Vacances']);
     assert.equal(scheduleShown(card), 'normal');
   });
 
@@ -32,14 +31,12 @@ describe('loading from the integration', () => {
     };
     const card = createCard(hass); await settle();
     hass.push({ ...INTEGRATION_DATA(), schedule_entities: { normal: 'switch.chauffage_schedule_normal', away: 'switch.chauffage_schedule_away' } }); await settle();
-    const icon = (id) => card.shadowRoot.querySelector(`.tab[data-schedule="${id}"] ha-icon`);
-    assert.equal(icon('away').getAttribute('icon'), 'mdi:beach');
-    assert.equal(icon('normal'), null);
-    assert.equal(icon('holiday'), null, 'no switch known yet');
-    assert.equal(card.shadowRoot.querySelector('.tab[data-schedule="away"]').textContent.trim(), 'Absent');
+    const icons = async () => Object.fromEntries((await schedules(card)).map((s) => [s.id, s.icon]));
+    assert.deepEqual(await icons(), { normal: null, away: 'mdi:beach', holiday: null }, 'holiday: no switch known yet');
+    assert.equal((await schedules(card)).find((s) => s.id === 'away').name, 'Absent');
     // An icon chosen later, in Home Assistant
     card.hass = { ...hass, entities: { ...hass.entities, 'switch.chauffage_schedule_normal': { icon: 'mdi:home' } } }; await settle();
-    assert.equal(icon('normal').getAttribute('icon'), 'mdi:home');
+    assert.equal((await icons()).normal, 'mdi:home');
   });
 
   test('a placeholder is shown until the first data arrives', async () => {
@@ -84,8 +81,7 @@ describe('loading from the integration', () => {
     const hass = fakeIntegrationHass();
     const card = createCard(hass); await settle();
     hass.push({ ...INTEGRATION_DATA(), active_schedule: 'away' }); await settle();
-    const active = card.shadowRoot.querySelector('.tab[data-schedule="away"] .dot');
-    assert.ok(active, 'active-schedule marker on "Absent"');
+    assert.equal(await activeSchedule(card), 'away', 'active-schedule marker on "Absent"');
   });
 });
 
@@ -180,7 +176,7 @@ describe('writing to the integration', () => {
   test('activating a schedule sends its id', async () => {
     const hass = fakeIntegrationHass();
     const card = createCard(hass); await settle();
-    card.shadowRoot.querySelector('.tab[data-schedule="holiday"]').click(); await settle();
+    await showSchedule(card, 'holiday');
     act(card, 'activate-schedule'); await settle();
     await settle();
     assert.deepEqual(lastCall(hass), { type: 'chauffage/schedule/activate', schedule: 'holiday' });
@@ -304,7 +300,7 @@ describe('the "Presets" view', () => {
     assert.equal(cellText(card, 'comfort', 'climate.bureau'), '20° par défaut'); // no presets of its own
     assert.match(squash(card.shadowRoot.querySelector('.pv-intro')), /Un préréglage est une intention/);
     assert.match(squash(card.shadowRoot.querySelector('.pv-note')), /\? : la température d’un préréglage du thermostat est connue une fois qu’il a servi/);
-    assert.equal(card.shadowRoot.querySelector('.chips'), null); // no thermostat selection here
+    assert.equal(card.shadowRoot.querySelector('.week-head'), null); // no thermostat selection here
     assert.equal(card.shadowRoot.querySelector('[data-kind="default"]'), null); // in the headers now
   });
 
@@ -471,7 +467,7 @@ describe('the "Presets" view', () => {
   test('the page shows the presets alone: no views to switch, the panel tabs do it (#57)', async () => {
     const card = await open(fakeIntegrationHass({ data: data() }));
     assert.equal(card.shadowRoot.querySelector('[data-act="view"]'), null);
-    assert.equal(card.shadowRoot.querySelector('.chips'), null);
+    assert.equal(card.shadowRoot.querySelector('.week-head'), null);
   });
 
   test('read only for non-admins', async () => {
@@ -496,11 +492,11 @@ describe('a thermostat renamed in Home Assistant', () => {
     return hass;
   };
 
-  const chips = (card) => [...card.shadowRoot.querySelectorAll('.chip[data-climate]')].map((c) => c.dataset.climate);
+  const chips = (card) => (card.shadowRoot.querySelector('[data-act="thermostats-menu"]') ? thermostats(card) : []);
 
   test('is set aside, with a notice giving its new id and asking to edit the card', async () => {
     const card = createCard(hassOf()); await settle();
-    assert.deepEqual(chips(card), ['climate.bureau']);
+    assert.deepEqual(await chips(card), ['climate.bureau']);
     const note = card.shadowRoot.querySelector('.renamed-note').textContent;
     assert.match(note, /climate\.salon/);
     assert.match(note, /climate\.sejour/);
@@ -510,7 +506,7 @@ describe('a thermostat renamed in Home Assistant', () => {
   test('a card holding only renamed thermostats shows the notice alone', async () => {
     const card = createCard(hassOf(), { thermostats: ['climate.salon'] }); await settle();
     assert.ok(card.shadowRoot.querySelector('.renamed-note'));
-    assert.deepEqual(chips(card), []);
+    assert.deepEqual(await chips(card), []);
   });
 
   test('nothing is saved under the former id', async () => {
@@ -525,7 +521,7 @@ describe('a thermostat renamed in Home Assistant', () => {
     const hass = hassOf();
     hass.states['climate.salon'] = { state: 'heat', attributes: { friendly_name: 'Chambre' }, last_updated: '1' };
     const card = createCard(hass); await settle();
-    assert.deepEqual(chips(card), ['climate.salon', 'climate.bureau']);
+    assert.deepEqual(await chips(card), ['climate.salon', 'climate.bureau']);
     assert.equal(card.shadowRoot.querySelector('.renamed-note'), null);
   });
 
@@ -535,7 +531,7 @@ describe('a thermostat renamed in Home Assistant', () => {
     const bars = () => [...new Set([...card.shadowRoot.querySelectorAll('.bar[data-climate]')].map((b) => b.dataset.climate))];
     assert.deepEqual(bars(), ['climate.bureau']);
     card.hass = { ...hass, states: { ...hass.states, 'climate.salon': { state: 'heat', attributes: { friendly_name: 'Chambre' }, last_updated: '2' } } }; await settle();
-    assert.deepEqual(chips(card), ['climate.salon', 'climate.bureau']);
+    assert.deepEqual(await chips(card), ['climate.salon', 'climate.bureau']);
     assert.deepEqual(bars(), ['climate.salon', 'climate.bureau']);
   });
 
@@ -544,7 +540,7 @@ describe('a thermostat renamed in Home Assistant', () => {
     const card = createCard(hass); await settle();
     card.setConfig({ thermostats: ['climate.sejour', 'climate.bureau'], show: 'all' }); await settle();
     card.hass = hass; await settle();
-    assert.deepEqual(chips(card), ['climate.sejour', 'climate.bureau']);
+    assert.deepEqual(await chips(card), ['climate.sejour', 'climate.bureau']);
     assert.deepEqual(day(card, 'climate.sejour', 0), WEEKDAY);
     assert.equal(card.shadowRoot.querySelector('.renamed-note'), null);
   });
@@ -578,7 +574,7 @@ describe('a card left open across an update', () => {
     const hass = fakeIntegrationHass({ data: { ...INTEGRATION_DATA(), version: '99.0.0' } });
     const card = createCard(hass); await settle();
     assert.match(card.shadowRoot.querySelector('.missing').textContent, /rechargez la page/);
-    assert.equal(card.shadowRoot.querySelector('.chips'), null);
+    assert.equal(card.shadowRoot.querySelector('.week-head'), null);
   });
 
   test('the update is noticed while the card is shown', async () => {
@@ -615,7 +611,7 @@ describe('without the integration', () => {
     const card = createCard(hassWithoutIntegration()); await settle();
     const text = card.shadowRoot.querySelector('.missing').textContent;
     assert.match(text, /intégration Chauffage/);
-    assert.equal(card.shadowRoot.querySelector('.chips'), null);
+    assert.equal(card.shadowRoot.querySelector('.week-head'), null);
   });
 
   test('in English too', async () => {
