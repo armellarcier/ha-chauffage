@@ -1032,9 +1032,8 @@ export class ChauffageProgrammeCard extends LitElement {
       ${thermostats}
       <span class="views" role="group">${viewButton('week', tr('week'))}${viewButton('day', tr('day'))}</span>
       ${dayView ? nothing : html`<button class=${`chip tool${this._grouped() ? ' on' : ''}`} data-act="group-days" aria-pressed=${String(this._grouped())} @click=${() => this._toggleGroupDays()} title=${tr('groupDaysTitle')}>${tr('groupDays')}</button>`}
-      <button class=${`head-icon push${history.shown ? ' on' : ''}${history.loading ? ' loading' : ''}`} data-act="history" aria-pressed=${String(!!history.shown)}
-        @click=${() => this._toggleHistory()} title=${tr('historyTitle')} aria-label=${tr('history')}><ha-icon icon="mdi:chart-line"></ha-icon></button>
-      ${this._panelOpen()}
+      <span class="head-icons push"><button class=${`head-icon${history.shown ? ' on' : ''}${history.loading ? ' loading' : ''}`} data-act="history" aria-pressed=${String(!!history.shown)}
+        @click=${() => this._toggleHistory()} title=${tr('historyTitle')} aria-label=${tr('history')}><ha-icon icon="mdi:chart-line"></ha-icon></button>${this._panelOpen()}</span>
       ${dayView ? this._dayStrip() : nothing}
     </div>`;
   }

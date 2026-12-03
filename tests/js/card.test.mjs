@@ -217,7 +217,9 @@ describe('the header', () => {
     const card = createCard(fakeHass()); await settle();
     const head = $(card, '.week-head');
     assert.deepEqual([...head.children].map((el) => el.dataset.act || el.className),
-      ['schedule-menu', 'thermostats-menu', 'views', 'group-days', 'history', 'panel-open']);
+      ['schedule-menu', 'thermostats-menu', 'views', 'group-days', 'head-icons push']);
+    // The icons wrap together, on the right
+    assert.deepEqual([...$(card, '.head-icons').children].map((el) => el.dataset.act || el.className), ['history', 'panel-open']);
   });
 });
 

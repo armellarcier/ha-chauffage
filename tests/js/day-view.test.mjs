@@ -26,6 +26,8 @@ describe('the Week and Day views', () => {
     assert.equal(view(card), 'day');
     assert.deepEqual(daysShown(card), [FRI]);
     assert.equal(dayLabel(card), 'Ven aujourd\'hui');
+    // The column of the days fits "aujourd'hui", not only "Ven"
+    assert.equal($(card, '.days').style.getPropertyValue('--day-w'), '70px');
     assert.deepEqual($$(card, '.bar').map((bar) => [bar.dataset.climate, bar.dataset.day]), [['climate.salon', '4'], ['climate.bureau', '4']]);
     await showView(card, 'week');
     assert.deepEqual(daysShown(card), [MON, SAT]); // Mon–Fri, Sat–Sun

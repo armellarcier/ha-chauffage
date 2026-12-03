@@ -147,7 +147,8 @@ export const STYLE = `
     border-radius:50%; background:var(--primary-color); }
   .dchip.on.today::after { background:var(--text-primary-color,#fff); }
   @container (max-width:419px) { .dchip .dn { display:none; } .dchip::before { content:attr(data-letter); } }
-  .day .today-tag { display:block; font-size:.85em; font-weight:400; }
+  .day .today-tag { display:block; font-size:.8em; font-weight:400; }
+  .head-icons { flex:none; display:inline-flex; align-items:center; gap:8px; }
   /* The menus of the header: under their button, inside the card, scrolled when they are long */
   .sched-menu[role="menu"], .thermo-menu { max-height:min(70vh, 480px); overflow-y:auto; }
   .thermo-menu { box-sizing:border-box; width:min(280px, calc(100% - 16px)); min-width:0; }
@@ -547,6 +548,8 @@ export const STYLE = `
     .sub { grid-template-columns:1fr 28px; }
     .scale { grid-template-columns:min(var(--day-w), 56px) 1fr 28px; }
     .ticks .minor { display:none; }
+    /* The header of a narrow card: Week or Day beside the icons, Group days on the line of the days */
+    .week-head [data-act="group-days"] { order:1; }
   }
   /* On a touch screen, the hint speaks of a finger */
   .hint .touch { display:none; }
