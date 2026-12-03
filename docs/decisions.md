@@ -1380,24 +1380,13 @@ dashboards, automations, scripts and by voice without the card
   wraps: the schedule in a menu, the thermostats in a menu with checkboxes, *Week* or *Day*,
   *Group days* in the *Week* view, then the history and a link on the right. The *Day* view
   shows one day for every thermostat shown, with the days of the week on a line of their own.
-  *Claude's proposals, made while implementing, to be confirmed by the owner:*
+  *Claude's proposals, confirmed by the owner on 2026-12-03:*
   - **The thermostats menu replaces the chips, *Several* and *All***. A checkbox adds or
     removes a thermostat, and *All* shows them all. The last thermostat shown cannot be
     unchecked: the card never shows an empty week. The marks of a chip (paused, override,
     missing) move to the thermostat's row in the menu, next to the link that opens it.
-  - **The schedule menu lists the schedules, then what the ⋮ of a tab offered**, for the
-    schedule shown: rename, move, delete, a new schedule. *Activate* stays in the bar under the
-    header, shown on a schedule that is not active.
   - **The icon on the right opens the Chauffage panel**, as the logo of the old header did. The
     settings are one tap further, in the panel. A second icon would do the same as the panel.
-  - **A schedule's page in the panel has no schedule menu.** The page names the schedule, and its
-    ⋮ holds the actions, as before. The header keeps the thermostats menu, *Group days* and the
-    history.
-  - **A tap on the button of the other menu of the header opens that menu at once.** Elsewhere in
-    the card, a tap with a menu open only closes the menu. The two menus sit side by side, and a
-    user who opened the wrong one would otherwise tap twice.
-  - **A schedule moves up or down in the card too**, as in the panel's list. The schedules are a
-    list in a menu now, not tabs side by side.
   - **The choice of *Week* or *Day* is kept on the device**, as *Group days*, with no card
     option. A wall panel keeps its *Day* view. The day is not kept: the *Day* view opens on
     today.
@@ -1407,10 +1396,42 @@ dashboards, automations, scripts and by voice without the card
     grouped. A slot changed on Saturday changes every Saturday, not Sunday, even when Saturday
     and Sunday share a row in the *Week* view. Today's ⋮ still starts an override.
   - **The *Day* view shows the day chosen in every schedule.** As in the *Week* view, today
-    stands out, with the current time, in the active schedule only. The dot under today's chip
-    shows in every schedule, as a date does.
+    stands out, and the current time shows in the active schedule only. The dot under today's
+    chip shows in every schedule, as a date does.
   - **The row of the *Day* view is named after its day, with "today" under it on today**, as in
     the mockup.
+
+  *The owner's decisions, on 2026-12-03:*
+  - ***Group days* stays active while the history shows.** A tap groups the days and hides the
+    history, as before. The mockup greyed the button out.
+  - **A card with a single thermostat has no thermostats menu.** The menu would offer nothing.
+  - **The thermostats menu has *All* at its top, and *Only* on each row.** *Only* shows that
+    thermostat alone, in one tap: before, the user unticked every other thermostat. *All* sits
+    above the thermostats, so a long list hides neither shortcut.
+
+  *Claude's proposals, made while implementing, to be confirmed by the owner:*
+  - **The schedule menu lists the schedules, then what the ⋮ of a tab offered**, for the
+    schedule shown: rename, move, delete, a new schedule. *Activate* stays in the bar under the
+    header, shown on a schedule that is not active.
+  - **A schedule's page in the panel has no schedule menu.** The page names the schedule, and its
+    ⋮ holds the actions, as before. The header keeps the thermostats menu, *Week* or *Day*,
+    *Group days* and the history. A thermostat's page has no header: its weeks stay weeks.
+  - **A tap on the button of the other menu of the header opens that menu at once.** Elsewhere in
+    the card, a tap with a menu open only closes the menu. The two menus sit side by side, and a
+    user who opened the wrong one would otherwise tap twice.
+  - **A schedule moves up or down in the card too**, as in the panel's list. The schedules are a
+    list in a menu now, not tabs side by side.
+  - ***Only* closes the thermostats menu.** A tick leaves it open, because the user may tick
+    several thermostats. *Only* is a choice made in one tap.
+  - ***Day* opens on today every time**, not only when the card loads. A tap on today's chip
+    makes the *Day* view follow today again past midnight.
+  - **The chips of the days show one letter below 420 px of card width.** At 360 px, a short
+    name such as "Lun" no longer fits in a seventh of the card.
+  - **Picking another day closes the popover and the menu of the day left.** They point at a row
+    that is no longer drawn. A new day at midnight closes them too.
+  - ***New override…* comes first in the ⋮ of today's row**, in the *Week* and *Day* views. Beta
+    testers on a phone and on a wall panel did not find it as the seventh entry, after the copy
+    and paste entries. The order changes, not the entries.
 - **The HVAC mode first, then the presets** (#91). The slot popover had one row, *Off*, *Fan
   only* and the presets, and a *Heat · Cool* row under it. The owner tested it on an air
   conditioner: the question "what does the device do?" came after "how warm?", and the presets

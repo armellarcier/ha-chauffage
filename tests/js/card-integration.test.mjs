@@ -6,7 +6,7 @@ import { test, describe, afterEach, beforeEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { compareVersions, VERSION } from '../../frontend/src/index.ts';
 import { $, act, day, openOverride, save, selected, settle, tapAt, unsaved } from './driver.mjs';
-import { activeSchedule, schedules, scheduleShown, showSchedule, thermostats, watchReloads } from './driver.mjs';
+import { activeSchedule, schedules, scheduleShown, showSchedule, shown, watchReloads } from './driver.mjs';
 import { typeTime } from './helpers.mjs';
 
 const lastCall = (hass) => hass.events.at(-1);
@@ -492,7 +492,8 @@ describe('a thermostat renamed in Home Assistant', () => {
     return hass;
   };
 
-  const chips = (card) => (card.shadowRoot.querySelector('[data-act="thermostats-menu"]') ? thermostats(card) : []);
+  // The thermostats the card shows: the renamed one is not among them
+  const chips = (card) => shown(card);
 
   test('is set aside, with a notice giving its new id and asking to edit the card', async () => {
     const card = createCard(hassOf()); await settle();

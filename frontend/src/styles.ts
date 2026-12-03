@@ -130,6 +130,25 @@ export const STYLE = `
   .panel-open { border-color:transparent; --mdc-icon-size:22px; }
   .head-icon:hover, .head-icon:focus-visible, .panel-open:hover, .panel-open:focus-visible { color:var(--primary-color); }
   .head-icon.loading { animation:chauffage-pulse 1s ease-in-out infinite; }
+  /* Week or Day: two buttons joined */
+  .views { flex:none; display:inline-flex; border:1px solid var(--divider-color); border-radius:18px; overflow:hidden; }
+  .views button { min-height:40px; box-sizing:border-box; padding:4px 14px; border:0; background:transparent; cursor:pointer;
+    color:var(--secondary-text-color); font-size:.88em; }
+  .views button[aria-pressed="true"] { color:var(--primary-color); font-weight:500;
+    background:rgba(3,169,244,.12); background:color-mix(in srgb, var(--primary-color) 12%, transparent); }
+  /* The days of the Day view: a line of their own, a chip per day, a letter on a narrow card,
+     a dot under today */
+  .week-head { container-type:inline-size; }
+  .day-strip { flex:1 1 100%; display:flex; gap:4px; }
+  .dchip { flex:1 1 0; min-width:0; position:relative; min-height:40px; padding:4px 0; box-sizing:border-box;
+    border:1px solid var(--divider-color); border-radius:18px; background:transparent; cursor:pointer; font-size:.88em; }
+  .dchip.on { background:var(--primary-color); border-color:var(--primary-color); color:var(--text-primary-color,#fff); font-weight:500; }
+  .dchip.today::after { content:''; position:absolute; left:50%; bottom:3px; width:4px; height:4px; margin-left:-2px;
+    border-radius:50%; background:var(--primary-color); }
+  .dchip.on.today::after { background:var(--text-primary-color,#fff); }
+  @container (max-width:419px) { .dchip .dn { display:none; } .dchip::before { content:attr(data-letter); } }
+  .day .today-tag { display:block; font-size:.8em; font-weight:400; }
+  .head-icons { flex:none; display:inline-flex; align-items:center; gap:8px; }
   /* The menus of the header: under their button, inside the card, scrolled when they are long */
   .sched-menu[role="menu"], .thermo-menu { max-height:min(70vh, 480px); overflow-y:auto; }
   .thermo-menu { box-sizing:border-box; width:min(280px, calc(100% - 16px)); min-width:0; }
@@ -137,7 +156,11 @@ export const STYLE = `
   .tm-row .mi { flex:1; min-width:0; }
   .mi.pick span, .mi.tm span { padding-left:0; }
   .mi .tm-name { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .mi.tm .live { color:var(--secondary-text-color); font-size:.9em; }
+  .mi.tm .live { flex:0 100 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+    color:var(--secondary-text-color); font-size:.9em; }
+  /* The name keeps its room, and the mark shrinks first. A name that shrinks by a fraction of a
+     pixel draws its ellipsis: the name does not shrink, up to the row less the box */
+  .mi.tm .tm-name { flex:1 0 auto; max-width:calc(100% - 38px); }
   .thermo-menu .mi:disabled { opacity:1; cursor:default; }
   .box { flex:none; box-sizing:border-box; width:18px; height:18px; display:inline-flex; align-items:center; justify-content:center;
     border:2px solid var(--secondary-text-color); border-radius:4px; color:var(--text-primary-color,#fff); font-size:12px; line-height:1; }
@@ -148,6 +171,9 @@ export const STYLE = `
     padding:0; border:0; border-radius:50%; background:transparent; color:var(--secondary-text-color); cursor:pointer; }
   .tm-open:hover, .tm-open:focus-visible { background:var(--secondary-background-color); color:var(--primary-color); }
   .tm-open svg { width:16px; height:16px; fill:currentColor; }
+  .tm-only { flex:none; min-height:36px; padding:4px 8px; border:0; border-radius:18px; background:transparent;
+    color:var(--primary-color); cursor:pointer; font-size:.85em; }
+  .tm-only:hover, .tm-only:focus-visible { background:var(--secondary-background-color); }
   .mi.pick .dot { flex:none; margin-right:0; }
   .mi.pick .tag { font-size:.8em; color:var(--secondary-text-color); }
   .mi.pick .tick { flex:none; width:1em; color:var(--primary-color); }
@@ -526,6 +552,8 @@ export const STYLE = `
     .sub { grid-template-columns:1fr 28px; }
     .scale { grid-template-columns:min(var(--day-w), 56px) 1fr 28px; }
     .ticks .minor { display:none; }
+    /* The header of a narrow card: Week or Day beside the icons, Group days on the line of the days */
+    .week-head [data-act="group-days"] { order:1; }
   }
   /* On a touch screen, the hint speaks of a finger */
   .hint .touch { display:none; }

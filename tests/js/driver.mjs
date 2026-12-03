@@ -388,3 +388,47 @@ export function watchReloads() {
  */
 export const redrawDialog = (dialog) => dialog.requestUpdate();
 
+// ----- the Week and Day views -----
+
+/** The view the card shows: 'week' or 'day', as the Week / Day switch of the header says. */
+export const view = (card) => {
+  const on = $(card, '[data-act="view"][aria-pressed="true"]');
+  return on ? on.dataset.view : 'week';
+};
+
+/** Shows the *Week* or the *Day* view (`which`), with the switch of the header. */
+export async function showView(card, which) {
+  act(card, 'view', { view: which });
+  await settle();
+}
+
+/**
+ * The days of the week of the *Day* view, as their chips show them, in order:
+ * `{ day, text, letter, title, today, picked }`. `letter`: what the chip shows on a narrow card,
+ * `today`: the chip has the dot of today.
+ */
+export const dayChips = (card) => $$(card, '[data-act="pick-day"]').map((chip) => ({
+  day: Number(chip.dataset.day),
+  text: chip.textContent.trim(),
+  letter: chip.dataset.letter,
+  title: chip.getAttribute('title'),
+  today: chip.classList.contains('today'),
+  picked: chip.getAttribute('aria-pressed') === 'true',
+}));
+
+/** Picks a day in the *Day* view: taps its chip. `d` is 0 for Monday … 6 for Sunday. */
+export async function pickDay(card, d) {
+  act(card, 'pick-day', { day: d });
+  await settle();
+}
+
+/** The days the week shows, by their rows: in the *Day* view, the one day shown. */
+export const daysShown = (card) => $$(card, '.dgroup .day').map((el) => Number(el.dataset.day));
+
+/** Taps *Only* on a thermostat's row of the thermostats menu: shows that thermostat alone. */
+export async function showOnly(card, climate) {
+  await openThermostatsMenu(card);
+  act(card, 'show-only', { climate });
+  await settle();
+}
+

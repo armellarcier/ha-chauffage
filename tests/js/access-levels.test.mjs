@@ -117,7 +117,7 @@ describe('the access level in the schedule card', () => {
     assert.ok($(c, '.sched-menu [data-act="schedule-rename-open"]'));
     assert.ok($(c, '.sched-menu [data-act="schedule-new"]'));
     escape(); await settle();
-    assert.deepEqual((await dayMenu(c, 0)).slice(0, 2), ['copy-day', 'paste-day']);
+    assert.deepEqual((await dayMenu(c, 0)).slice(0, 3), ['override-new', 'copy-day', 'paste-day']); // today's row: a new override first
     escape(); await settle(); // the menu closed
     bar(c).querySelector('.seg[data-idx="2"]').click(); await settle();
     assert.ok($(c, '.editor'));
