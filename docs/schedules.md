@@ -11,6 +11,28 @@ On an air conditioner, each slot also chooses an HVAC mode, for example *Cool* (
 
 ![A Télétravail schedule created as a copy of Normal, its Tuesday edited, Vacances activated, then the living room's history and yesterday shown larger](media/week.gif)
 
+## Choose what the card shows
+
+The header of the card holds the controls below, on one line that wraps on a phone.
+
+**A schedule.** Open the schedule menu, at the top left, and tap a schedule to show its weeks. A
+green dot marks the active schedule.
+
+**The thermostats.** Open the thermostats menu, next to the schedule menu. Tick or untick a
+thermostat to show it or hide it. Tap *Only* on a thermostat's row to show that thermostat
+alone. Tap *All*, at the top of the menu, to show every thermostat again.
+
+**One day for every thermostat.** Tap *Day*. The card shows today, with one row for each
+thermostat. To see another day, tap that day in the line of days, for example *Sat*. Tap *Week*
+to see the whole week again.
+
+![The Week view, then the Day view on today, on Saturday and on today again. Then the thermostats menu, with Only and All](media/day.gif)
+
+The card remembers *Week* or *Day* on each device. The *Day* view always opens on today.
+
+In the *Day* view, you edit the day shown, as in the *Week* view. For example, a slot changed on
+Saturday changes every Saturday, not Sunday.
+
 ## Create a schedule
 
 A new installation starts with one schedule, *Normal*. In the card, open the schedule menu, at
@@ -24,8 +46,8 @@ rename the schedule. Use the stable id in your automations.
 
 ## Edit a week
 
-In the card, pick the schedule in the schedule menu, then edit the thermostat's week. Your changes apply once
-you save them.
+In the card, pick the schedule in the schedule menu, then edit the thermostat's week. Your
+changes apply once you save them.
 
 - **Change a slot's preset.** Tap the slot, then tap a preset.
 - **Add a slot.** Double-tap a slot where the new slot should start. You can also tap the slot,
@@ -38,7 +60,7 @@ you save them.
   day, then tap *Paste*. The same menu copies a day to *Mon–Fri*, to *Sat–Sun* or to every day.
 - **Edit identical days at once.** With *Group days* on, identical days share a row, and editing
   the row edits each of its days.
-- **Copy a day to other thermostats.** Tick several thermostats in the *Thermostats* menu, then
+- **Copy a day to other thermostats.** Tick several thermostats in the thermostats menu, then
   tap *Copy to the other thermostats* in the day's ⋮ menu.
 - **Save.** Tap *Save* in the *Unsaved changes* bar, or *Cancel* to drop your changes.
 
@@ -48,8 +70,8 @@ The history is off until you tap the history icon, at the top right of the card.
 shows the last day of its name. For example, the Monday row shows last Monday. The card draws the
 temperature measured, and the setpoint applied as a dashed line.
 
-To show a day larger, open the day's ⋮ menu, then tap *Show the day larger*. When the card shows
-one thermostat, you can also tap the name of the day. In the larger day, slide a finger or move
+To show a day larger, tap the history icon, open the day's ⋮ menu, then tap *Show the day
+larger*. When the card shows one thermostat, you can also tap the name of the day. In the larger day, slide a finger or move
 the mouse to read the time, the temperature measured and the setpoint.
 
 ## Turn a thermostat off from a slot

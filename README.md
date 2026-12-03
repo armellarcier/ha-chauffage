@@ -29,6 +29,11 @@ A **schedule** holds the weeks of every room. Create as many schedules as your l
 example *Normal*, *Remote work* or *Holidays*, and activate one with a tap. Chauffage can also
 switch the schedule for you, for example from the EDF Tempo color of the day or from a calendar.
 
+![The Week view, then the Day view on today, on Saturday and on today again. Then the thermostats menu, with Only and All](docs/media/day.gif)
+
+Tap *Day* to see one day for every room, today by default. Pick the rooms to show in the
+thermostats menu, or tap *Only* to see one room alone.
+
 Tap the history icon, and under each week the card shows the temperature of the room over the
 last 7 days. So you check at a glance that the room followed its schedule.
 

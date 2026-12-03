@@ -314,11 +314,12 @@ Before a script changes slots or overrides, take a `backup` of the thermostats i
 
 ## Demos
 
-The README shows three demos, in `docs/media/`:
+The README shows four demos, in `docs/media/`:
 
 | GIF | What it shows |
 |---|---|
 | `week.gif` | a schedule copied and edited, another one activated, then the history |
+| `day.gif` | the *Day* view on today, then on Saturday, then the thermostats menu with *Only* and *All* |
 | `override.gif` | a change by hand on a phone, then its end dragged later and 30 more minutes, on the room's card |
 | `panel.gif` | the *Presets* tab of the panel, then the settings of Chauffage |
 
