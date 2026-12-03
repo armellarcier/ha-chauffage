@@ -338,11 +338,12 @@ anglais, décrit chaque fonction de la bibliothèque.
 
 ## Démos
 
-Le README montre trois démos, dans `docs/media/` :
+Le README montre quatre démos, dans `docs/media/` :
 
 | GIF | Ce qu'il montre |
 |---|---|
 | `week.gif` | un planning copié et modifié, un autre activé, puis l'historique |
+| `day.gif` | la vue *Jour* sur aujourd'hui, puis sur samedi, puis le menu des thermostats avec *Seul* et *Tous* |
 | `override.gif` | un changement à la main sur téléphone, puis sa fin glissée plus tard et 30 minutes de plus, sur la carte de la pièce |
 | `panel.gif` | l'onglet *Préréglages* du panneau, puis les réglages de Chauffage |
 
