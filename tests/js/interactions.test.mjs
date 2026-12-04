@@ -568,6 +568,23 @@ describe('row menu', () => {
       Object.defineProperty(HTMLElement.prototype, 'offsetHeight', height);
     }
   });
+
+  test('opened by a right click under the thermostats menu, it opens upwards and leaves the thermostats menu in place', async () => {
+    const card = createCard(fakeHass(), { group_days: false }); await settle();
+    await openThermostatsMenu(card);
+    const thermoTop = $(card, '.thermo-menu').style.top;
+    $(card, 'ha-card').getBoundingClientRect = () => ({ top: 0, bottom: 2000, left: 0, right: 800, width: 800, height: 2000 });
+    const height = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight');
+    Object.defineProperty(HTMLElement.prototype, 'offsetHeight', { configurable: true, get() { return this.classList.contains('menu') ? 300 : 0; } });
+    try {
+      window.innerHeight = 768;
+      $(card, '.bar[data-climate="climate.salon"][data-day="6"]').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 400, clientY: 700 })); await settle();
+      assert.equal($(card, '.thermo-menu').style.top, thermoTop);
+      assert.equal($(card, '.row-menu').style.top, `${700 - 4 - 300}px`);
+    } finally {
+      Object.defineProperty(HTMLElement.prototype, 'offsetHeight', height);
+    }
+  });
 });
 
 describe('editing a slot', () => {

@@ -285,7 +285,7 @@ export class ChauffageProgrammeCard extends LitElement {
     if (!src.plannable) {
       // The schedule menu of the header stays open on its list of schedules: everyone picks one
       const ed = this._schedEd;
-      if (ed && !(ed.pick && ed.kind === 'menu' && ed.step === 'list')) this._schedEd = null;
+      if (ed && !(ed.pick && ed.step === 'list')) this._schedEd = null;
       this._copyWeekMenu = null;
     }
     if (src.ready && this._wantSchedule && this._source().schedules().includes(this._wantSchedule)) {
@@ -831,7 +831,7 @@ export class ChauffageProgrammeCard extends LitElement {
     if (this._historyOf(m.climate, m.day)) groups.push(item('zoom', t(this._isZoomed(m.climate, m.day) ? 'showSmaller' : 'showLarger'), () => this._toggleZoom(m.climate, m.day), ICON_ZOOM));
     // A new override first: on today's row, it is what a tap on a phone or a wall panel looks for
     if (this._mayOverride(m.climate, m.day)) groups.unshift(item('override-new', t('newOverride'), () => this._newOverride(m.climate)));
-    return html`<div class="menu" style=${`top:${m.top}px;right:${m.right}px`}>
+    return html`<div class="menu row-menu" style=${`top:${m.top}px;right:${m.right}px`}>
       <div class="mh">${this._moreInfoLink(m.climate)} · ${this._rowLabel(m.day, 'long')}</div>
       ${groups.map((g, i) => html`${i ? html`<div class="sep"></div>` : nothing}${g}`)}
     </div>`;
@@ -863,7 +863,7 @@ export class ChauffageProgrammeCard extends LitElement {
     menu.above = null; // placed once
     // Measured once ha-card (a Lit component, rendered asynchronously) shows its content
     const place = () => {
-      const el: any = this._menu === menu && this.shadowRoot.querySelector('.menu');
+      const el: any = this._menu === menu && this.shadowRoot.querySelector('.row-menu');
       if (!el || !el.offsetHeight) return false;
       const card = this.shadowRoot.querySelector('ha-card').getBoundingClientRect();
       const h = el.offsetHeight;
@@ -1055,17 +1055,12 @@ export class ChauffageProgrammeCard extends LitElement {
     this._view = which;
     this._day = null;
     saveViewPreference(which);
-    this._draft.selection = null;
-    this._menu = null;
     this.requestUpdate();
   }
 
   // A day picked in the Day view. The chip of today follows today again, past midnight
   _pickDay(d) {
     this._day = d === todayIdx() ? null : d;
-    this._draft.selection = null;
-    this._overrideSel = null;
-    this._menu = null;
     this.requestUpdate();
   }
 

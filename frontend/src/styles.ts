@@ -111,7 +111,7 @@ export const STYLE = `
   .dot.off { box-sizing:border-box; background:transparent; border:1.5px solid var(--secondary-text-color); }
   /* The header of the week: one row of controls that wraps where space runs out, the icons
      pushed to the right */
-  .week-head { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-bottom:12px; }
+  .week-head { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-bottom:12px; container-type:inline-size; }
   .week-head .push { margin-left:auto; }
   .head-btn { display:inline-flex; align-items:center; gap:6px; min-width:0; max-width:100%; min-height:36px;
     box-sizing:border-box; padding:4px 12px; border:1px solid var(--divider-color); border-radius:18px;
@@ -138,7 +138,6 @@ export const STYLE = `
     background:rgba(3,169,244,.12); background:color-mix(in srgb, var(--primary-color) 12%, transparent); }
   /* The days of the Day view: a line of their own, a chip per day, a letter on a narrow card,
      a dot under today */
-  .week-head { container-type:inline-size; }
   .day-strip { flex:1 1 100%; display:flex; gap:4px; }
   .dchip { flex:1 1 0; min-width:0; position:relative; min-height:40px; padding:4px 0; box-sizing:border-box;
     border:1px solid var(--divider-color); border-radius:18px; background:transparent; cursor:pointer; font-size:.88em; }
