@@ -27,7 +27,7 @@ tous les thermostats.
 
 **Une journée pour tous les thermostats.** Touchez *Jour*. La carte montre aujourd'hui, avec une
 ligne par thermostat. Pour voir un autre jour, touchez ce jour dans la ligne des jours, par
-exemple *sam.*. Touchez *Semaine* pour revoir toute la semaine.
+exemple *Sam*. Touchez *Semaine* pour revoir toute la semaine.
 
 ![La vue Semaine, puis la vue Jour sur aujourd'hui, sur samedi, puis de nouveau sur aujourd'hui. Ensuite le menu des thermostats, avec Seul et Tous](media/day.gif)
 
@@ -81,9 +81,8 @@ pointillés.
 
 Pour agrandir un jour, touchez l'icône de l'historique, ouvrez le menu ⋮ du jour, puis touchez
 *Voir la journée en grand*. Quand la carte montre un seul thermostat, vous pouvez aussi toucher
-le nom du jour. Dans le jour
-agrandi, faites glisser le doigt ou passez la souris pour lire l'heure, la température mesurée
-et la consigne.
+le nom du jour. Dans le jour agrandi, faites glisser le doigt ou passez la souris pour lire
+l'heure, la température mesurée et la consigne.
 
 ## Éteindre un thermostat depuis un créneau
 

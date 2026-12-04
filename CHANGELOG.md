@@ -19,10 +19,10 @@ Each entry says whether the release **migrates stored data** and what to do when
 
 ### Changed
 
-- **The header of the schedule card fits on one line** (#181). On a phone, the header took half
-  the screen. Some controls moved:
+- **The header of the schedule card is shorter** (#181). On a phone, the header took half the
+  screen. Some controls moved:
   - The chips of the thermostats, *Multiple* and *All* became the thermostats menu. Tick the
-    thermostats to show, or tap *Only* or *All*.
+    thermostats to show, or tap *Only* or *All*. Ctrl-click and Shift-click on a chip are gone.
   - The tabs of the schedules became the schedule menu, at the top left. The actions of a
     schedule's ⋮, for example *Rename…*, and *New schedule* are in the schedule menu too.
   - The links to the thermostats moved to the thermostats menu, on each thermostat's row.

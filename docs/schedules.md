@@ -71,8 +71,9 @@ shows the last day of its name. For example, the Monday row shows last Monday. T
 temperature measured, and the setpoint applied as a dashed line.
 
 To show a day larger, tap the history icon, open the day's ⋮ menu, then tap *Show the day
-larger*. When the card shows one thermostat, you can also tap the name of the day. In the larger day, slide a finger or move
-the mouse to read the time, the temperature measured and the setpoint.
+larger*. When the card shows one thermostat, you can also tap the name of the day. In the larger
+day, slide a finger or move the mouse to read the time, the temperature measured and the
+setpoint.
 
 ## Turn a thermostat off from a slot
 
