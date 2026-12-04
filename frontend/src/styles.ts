@@ -111,38 +111,41 @@ export const STYLE = `
   .dot.off { box-sizing:border-box; background:transparent; border:1.5px solid var(--secondary-text-color); }
   /* The header of the week: one row of controls that wraps where space runs out, the icons
      pushed to the right */
-  .week-head { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-bottom:12px; container-type:inline-size; }
+  /* The controls with a text are as tall as Home Assistant's chips (32 px); the icons have no
+     border, as Home Assistant's icon buttons */
+  .week-head { --chauffage-head-h:32px; display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-bottom:12px;
+    container-type:inline-size; }
   .week-head .push { margin-left:auto; }
-  .head-btn { display:inline-flex; align-items:center; gap:6px; min-width:0; max-width:100%; min-height:36px;
-    box-sizing:border-box; padding:4px 12px; border:1px solid var(--divider-color); border-radius:18px;
+  .head-btn { display:inline-flex; align-items:center; gap:6px; min-width:0; max-width:100%; height:var(--chauffage-head-h);
+    box-sizing:border-box; padding:0 12px; border:1px solid var(--divider-color); border-radius:16px;
     background:transparent; cursor:pointer; font-size:.88em; white-space:nowrap; }
   .head-btn .head-name { overflow:hidden; text-overflow:ellipsis; }
   .head-btn .dot { flex:none; margin-right:0; }
   .head-btn .caret { color:var(--secondary-text-color); font-size:.8em; }
   .head-btn[aria-expanded="true"] { border-color:var(--primary-color); }
-  .sched-btn { font-size:1em; font-weight:500; }
-  .chip.tool { min-height:36px; box-sizing:border-box; color:var(--secondary-text-color); background:transparent; }
+  .sched-btn { font-weight:500; }
+  .week-head .chip.tool { height:var(--chauffage-head-h); padding:0 12px; box-sizing:border-box; color:var(--secondary-text-color);
+    background:transparent; }
   .chip.tool.on, .head-icon.on { border-color:var(--primary-color); color:var(--primary-color);
     background:rgba(3,169,244,.12); background:color-mix(in srgb, var(--primary-color) 12%, transparent); }
   .head-icon, .panel-open { flex:none; display:inline-flex; align-items:center; justify-content:center; width:36px; height:36px;
-    box-sizing:border-box; padding:0; border:1px solid var(--divider-color); border-radius:50%; background:transparent;
-    color:var(--secondary-text-color); cursor:pointer; --mdc-icon-size:20px; }
-  .panel-open { border-color:transparent; --mdc-icon-size:22px; }
+    box-sizing:border-box; padding:0; border:0; border-radius:50%; background:transparent;
+    color:var(--secondary-text-color); cursor:pointer; --mdc-icon-size:22px; }
   .head-icon:hover, .head-icon:focus-visible, .panel-open:hover, .panel-open:focus-visible { color:var(--primary-color); }
   .head-icon.loading { animation:chauffage-pulse 1s ease-in-out infinite; }
   /* Week or Day: two buttons joined */
-  .views { flex:none; display:inline-flex; border:1px solid var(--divider-color); border-radius:18px; overflow:hidden; }
-  .views button { min-height:40px; box-sizing:border-box; padding:4px 14px; border:0; background:transparent; cursor:pointer;
+  .views { flex:none; display:inline-flex; border:1px solid var(--divider-color); border-radius:16px; overflow:hidden; }
+  .views button { height:calc(var(--chauffage-head-h) - 2px); box-sizing:border-box; padding:0 12px; border:0; background:transparent; cursor:pointer;
     color:var(--secondary-text-color); font-size:.88em; }
   .views button[aria-pressed="true"] { color:var(--primary-color); font-weight:500;
     background:rgba(3,169,244,.12); background:color-mix(in srgb, var(--primary-color) 12%, transparent); }
   /* The days of the Day view: a line of their own, a chip per day, a letter on a narrow card,
      a dot under today */
   .day-strip { flex:1 1 100%; display:flex; gap:4px; }
-  .dchip { flex:1 1 0; min-width:0; position:relative; min-height:40px; padding:4px 0; box-sizing:border-box;
-    border:1px solid var(--divider-color); border-radius:18px; background:transparent; cursor:pointer; font-size:.88em; }
+  .dchip { flex:1 1 0; min-width:0; position:relative; height:var(--chauffage-head-h); padding:0; box-sizing:border-box;
+    border:1px solid var(--divider-color); border-radius:16px; background:transparent; cursor:pointer; font-size:.88em; }
   .dchip.on { background:var(--primary-color); border-color:var(--primary-color); color:var(--text-primary-color,#fff); font-weight:500; }
-  .dchip.today::after { content:''; position:absolute; left:50%; bottom:3px; width:4px; height:4px; margin-left:-2px;
+  .dchip.today::after { content:''; position:absolute; left:50%; bottom:2px; width:4px; height:4px; margin-left:-2px;
     border-radius:50%; background:var(--primary-color); }
   .dchip.on.today::after { background:var(--text-primary-color,#fff); }
   @container (max-width:419px) { .dchip .dn { display:none; } .dchip::before { content:attr(data-letter); } }
