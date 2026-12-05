@@ -75,7 +75,8 @@ passes these rules:
 - **A bug in what the pull request adds needs a proof**: a test that fails on this branch,
   because the pull request does not do what its description says.
 - **A new case or a new rule needs a real case**: an issue, a user report, or a case the owner
-  met. A case found only by reading the code is dropped.
+  met. A case found only by reading the code is not fixed. List it under *Not fixed*, as a
+  known limit.
 - **A fix that would add a rule, a flag or a stored state goes to the owner.** Don't apply it.
   Follow the `simplify-behavior-rules` skill.
 
