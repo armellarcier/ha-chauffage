@@ -1018,9 +1018,10 @@ export class ChauffageProgrammeCard extends LitElement {
     const count = this._thermostats.length;
     const who = n === count ? tr('thermostatsAll', { count }) : n === 1 ? this._name(this._shown[0]) : tr('thermostatsSome', { shown: n, count });
     const history = this._history;
+    const icon = id ? src.scheduleIcon(id) : null;
     const schedule = this.sheet === 'schedule' || !id ? nothing
       : html`<button class="head-btn sched-btn" data-act="schedule-menu" data-schedule=${id} aria-haspopup="menu" aria-expanded=${String(!!(this._schedEd && this._schedEd.pick))}
-        @click=${(e) => this._toggleScheduleMenu(e.currentTarget)}><span class=${`dot${id === src.activeSchedule() ? '' : ' off'}`}></span><span class="head-name">${src.scheduleName(id)}</span> <span class="caret">▾</span></button>`;
+        @click=${(e) => this._toggleScheduleMenu(e.currentTarget)}><span class=${`dot${id === src.activeSchedule() ? '' : ' off'}`}></span>${icon ? html`<ha-icon class="sched-icon" icon=${icon}></ha-icon>` : nothing}<span class="head-name">${src.scheduleName(id)}</span> <span class="caret">▾</span></button>`;
     // A card of one thermostat has nothing to choose
     const thermostats = count < 2 ? nothing
       : html`<button class="head-btn" data-act="thermostats-menu" aria-haspopup="menu" aria-expanded=${String(!!this._thermoMenu)}

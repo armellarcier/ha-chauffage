@@ -149,7 +149,6 @@ export const STYLE = `
     border-radius:50%; background:var(--primary-color); }
   .dchip.on.today::after { background:var(--text-primary-color,#fff); }
   @container (max-width:419px) { .dchip .dn { display:none; } .dchip::before { content:attr(data-letter); } }
-  .day .today-tag { display:block; font-size:.8em; font-weight:400; }
   .head-icons { flex:none; display:inline-flex; align-items:center; gap:8px; }
   /* The menus of the header: under their button, inside the card, scrolled when they are long */
   .sched-menu[role="menu"], .thermo-menu { max-height:min(70vh, 480px); overflow-y:auto; }
@@ -179,7 +178,7 @@ export const STYLE = `
   .mi.pick .dot { flex:none; margin-right:0; }
   .mi.pick .tag { font-size:.8em; color:var(--secondary-text-color); }
   .mi.pick .tick { flex:none; width:1em; color:var(--primary-color); }
-  .pick-icon { flex:none; --mdc-icon-size:18px; }
+  .pick-icon, .sched-icon { flex:none; --mdc-icon-size:18px; }
 
   /* Grid: day | (name) | bar | tools. Its layout follows the width of the card (a card in a
      column of a dashboard is narrow on a wide screen too) */

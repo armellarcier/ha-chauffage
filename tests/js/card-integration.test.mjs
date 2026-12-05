@@ -6,7 +6,7 @@ import { test, describe, afterEach, beforeEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { compareVersions, VERSION } from '../../frontend/src/index.ts';
 import { $, act, day, openOverride, save, selected, settle, tapAt, unsaved } from './driver.mjs';
-import { activeSchedule, schedules, scheduleShown, showSchedule, shown, watchReloads } from './driver.mjs';
+import { activeSchedule, schedules, scheduleShown, scheduleShownIcon, showSchedule, shown, watchReloads } from './driver.mjs';
 import { typeTime } from './helpers.mjs';
 
 const lastCall = (hass) => hass.events.at(-1);
@@ -21,6 +21,20 @@ describe('loading from the integration', () => {
     assert.deepEqual(day(card, 'climate.salon', 0), WEEKDAY);
     assert.deepEqual((await schedules(card)).map((s) => s.name), ['Normal', 'Absent', 'Vacances']);
     assert.equal(scheduleShown(card), 'normal');
+  });
+
+  test('the button of the schedule shown in the header shows its icon, none otherwise', async () => {
+    const hass = fakeIntegrationHass();
+    hass.entities = {
+      'switch.chauffage_schedule_normal': { entity_id: 'switch.chauffage_schedule_normal' },
+      'switch.chauffage_schedule_away': { entity_id: 'switch.chauffage_schedule_away', icon: 'mdi:beach' },
+    };
+    const card = createCard(hass); await settle();
+    hass.push({ ...INTEGRATION_DATA(), schedule_entities: { normal: 'switch.chauffage_schedule_normal', away: 'switch.chauffage_schedule_away' } }); await settle();
+    assert.equal(scheduleShown(card), 'normal');
+    assert.equal(scheduleShownIcon(card), null);
+    await showSchedule(card, 'away');
+    assert.equal(scheduleShownIcon(card), 'mdi:beach');
   });
 
   test('a schedule shows the icon chosen for its switch in Home Assistant, none otherwise', async () => {

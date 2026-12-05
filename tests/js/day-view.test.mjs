@@ -18,16 +18,16 @@ beforeEach(() => mock.timers.enable({ apis: ['Date'], now: FRIDAY }));
 afterEach(() => { mock.timers.reset(); cleanup(); });
 
 describe('the Week and Day views', () => {
-  test('the card opens on the Week view; Day shows today for every thermostat shown, in one row named after its day', async () => {
+  test('the card opens on the Week view; Day shows today for every thermostat shown, in one row named after its day, without "today"', async () => {
     const card = createCard(fakeHass()); await settle();
     assert.equal(view(card), 'week');
     assert.deepEqual(dayChips(card), [], 'the days of the week show in the Day view only');
     await showView(card, 'day');
     assert.equal(view(card), 'day');
     assert.deepEqual(daysShown(card), [FRI]);
-    assert.equal(dayLabel(card), 'Ven aujourd\'hui');
-    // The column of the days fits "aujourd'hui", not only "Ven"
-    assert.equal($(card, '.days').style.getPropertyValue('--day-w'), '70px');
+    assert.equal(dayLabel(card), 'Ven');
+    // No "today" under the name: the dot of today's chip says it, and the column stays narrow
+    assert.equal($(card, '.days').style.getPropertyValue('--day-w'), '36px');
     assert.deepEqual($$(card, '.bar').map((bar) => [bar.dataset.climate, bar.dataset.day]), [['climate.salon', '4'], ['climate.bureau', '4']]);
     await showView(card, 'week');
     assert.deepEqual(daysShown(card), [MON, SAT]); // Mon–Fri, Sat–Sun
@@ -84,7 +84,7 @@ describe('the days of the week in the Day view', () => {
     assert.deepEqual(chips.map((c) => c.text), ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']);
     assert.deepEqual(chips.map((c) => c.letter), ['S', 'M', 'T', 'W', 'T', 'F', 'S']);
     assert.equal(chips[0].title, 'Sunday');
-    assert.equal(dayLabel(card), 'Fri today');
+    assert.equal(dayLabel(card), 'Fri');
   });
 
   test('a day picked shows that day; today keeps its dot, and only today stands out', async () => {
@@ -106,7 +106,7 @@ describe('the days of the week in the Day view', () => {
     await showView(card, 'day');
     await showSchedule(card, 'away');
     assert.deepEqual(dayChips(card).filter((c) => c.today).map((c) => c.day), [FRI]);
-    assert.equal(dayLabel(card), 'Ven aujourd\'hui');
+    assert.equal(dayLabel(card), 'Ven');
     assert.equal($$(card, '.now').length, 0);
   });
 

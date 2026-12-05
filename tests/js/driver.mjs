@@ -306,6 +306,12 @@ export function scheduleShown(card) {
   return button ? button.dataset.schedule : card.schedule;
 }
 
+/** The icon on the header's button of the schedule shown, or null. */
+export function scheduleShownIcon(card) {
+  const icon = $(card, '[data-act="schedule-menu"] ha-icon');
+  return icon ? icon.getAttribute('icon') : null;
+}
+
 /** Opens the menu of the schedule shown, as the panel's ⋮ above the card does, under `button`. */
 export const openScheduleMenuFrom = (card, button = null) => card.openScheduleMenu(button);
 

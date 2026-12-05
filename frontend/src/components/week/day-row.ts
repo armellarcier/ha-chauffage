@@ -29,10 +29,8 @@ export function dayRow(card: ChauffageProgrammeCard, days: number[], showNow: bo
   // Today stands out, except in a week of an inactive schedule stacked under the active one's
   // (a thermostat's page, sheet 'thermostat'): the active week marks it already
   const today = days.includes(todayIdx()) && (card.sheet !== 'thermostat' || card._schedule === card._source().activeSchedule());
-  // The Day view says "today" under the name of today, in every schedule, as a date would
-  const todayTag = card._dayView() && d === todayIdx() ? html` <small class="today-tag">${loc.t('today')}</small>` : nothing;
   return html`<div class=${`dgroup${today ? ' today' : ''}`}>
-    <div class="day" data-day=${d} @click=${() => card._tapDayName(d)}>${loc.daysLabel(days)}${todayTag}</div>
+    <div class="day" data-day=${d} @click=${() => card._tapDayName(d)}>${loc.daysLabel(days)}</div>
     <div class="subs">${subs}</div>
   </div>`;
 }

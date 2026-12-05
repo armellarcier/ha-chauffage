@@ -1398,8 +1398,9 @@ dashboards, automations, scripts and by voice without the card
   - **The *Day* view shows the day chosen in every schedule.** As in the *Week* view, today
     stands out, and the current time shows in the active schedule only. The dot under today's
     chip shows in every schedule, as a date does.
-  - **The row of the *Day* view is named after its day, with "today" under it on today**, as in
-    the mockup.
+  - **The row of the *Day* view is named after its day**, without "today" under it (the owner,
+    2026-12-05, against the mockup). "today" under the name widened the column of the days, and
+    so shortened the bars. The dot under today's chip and the tint of today's row already say it.
 
   *The owner's decisions, on 2026-12-03:*
   - ***Group days* stays active while the history shows.** A tap groups the days and hides the
