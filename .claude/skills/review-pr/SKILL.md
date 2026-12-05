@@ -72,6 +72,8 @@ Merge the findings of the two agents, and drop the duplicates. Then keep a findi
 passes these rules:
 
 - **A regression needs a proof**: a test that passes on the base branch and fails on this one.
+- **A bug in what the pull request adds needs a proof**: a test that fails on this branch,
+  because the pull request does not do what its description says.
 - **A new case or a new rule needs a real case**: an issue, a user report, or a case the owner
   met. A case found only by reading the code is dropped.
 - **A fix that would add a rule, a flag or a stored state goes to the owner.** Don't apply it.
@@ -93,13 +95,16 @@ wrong.
 
 ## 6. Handle the findings
 
-1. **A regression**: reproduce it in the development HA first, with the review library or the
-   Home Assistant API. Say how a real user would meet it. A regression that cannot happen in
-   real use is not fixed. Report it as *no change needed*. Otherwise restore the behavior of
-   the base branch, and keep the test.
-2. **A breach of a design decision**: follow the decision.
-3. **Needless complexity**: remove it.
-4. **Anything else**: write it under *Not fixed*, or drop it.
+1. **A regression or a bug**: reproduce it in the development HA first, with the review library
+   or the Home Assistant API. Say how a real user would meet it. A finding that cannot happen in
+   real use is not fixed. Report it as *no change needed*.
+2. **A regression that a real user meets**: restore the behavior of the base branch, and keep
+   the test.
+3. **A bug that a real user meets**: make the pull request do what its description says, and
+   keep the test.
+4. **A breach of a design decision**: follow the decision.
+5. **Needless complexity**: remove it.
+6. **Anything else**: write it under *Not fixed*, or drop it.
 
 Don't ask for a second review, unless your fixes changed more than the findings asked.
 
