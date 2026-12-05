@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Records the demos of the README (docs/media/<name>.gif).
-#   scripts/demo.sh                 every demo: week, override, panel
+#   scripts/demo.sh                 every demo: week, day, override, panel
 #   scripts/demo.sh override        one demo (dev/demo/scenarios/override.mjs)
 # The script starts a new demo HA (http://localhost:8127) whose clock runs on a Tuesday at
 # 17:30, records the demos against it, then removes it. DEMO_TIME picks another time, for
@@ -14,7 +14,7 @@ export MSYS_NO_PATHCONV=1
 PLAYWRIGHT=1.55.0
 PROJECT=ha-chauffage-demo
 names=("$@")
-[ ${#names[@]} -eq 0 ] && names=(week override panel)
+[ ${#names[@]} -eq 0 ] && names=(week day override panel)
 for name in "${names[@]}"; do
   [ -f "dev/demo/scenarios/$name.mjs" ] || { echo "No scenario dev/demo/scenarios/$name.mjs" >&2; exit 1; }
 done

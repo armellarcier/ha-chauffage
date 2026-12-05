@@ -6,7 +6,7 @@ import { cutSlot } from './driver.mjs';
 import { test, describe, afterEach, beforeEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { act, day, openMenu, openOverride, openSlot, redraw, save, selected, settle, unsaved } from './driver.mjs';
-import { historyShown, shown } from './driver.mjs';
+import { historyShown, newSchedule, openThermostatsMenu, showAll, showSchedule, shown, tickThermostat } from './driver.mjs';
 import { client } from '../../frontend/src/client/chauffage-client.ts';
 
 const $ = (card, selector) => card.shadowRoot.querySelector(selector);
@@ -14,11 +14,8 @@ const $ = (card, selector) => card.shadowRoot.querySelector(selector);
 const geometry = (el) => { el.getBoundingClientRect = () => ({ left: 0, width: 1440, top: 0, right: 1440, bottom: 40, height: 40 }); return el; };
 const pointer = (el, type, clientX = 0) => el.dispatchEvent(new MouseEvent(type, { bubbles: true, composed: true, cancelable: true, clientX }));
 const override = { target: { temperature: 21.5 }, start: '2026-10-12T09:30:00+02:00', end: '2026-10-12T11:30:00+02:00' };
-// The schedule tab that carries the active-schedule dot
-const activeTab = (card) => {
-  const dot = $(card, '.tab .dot');
-  return dot ? dot.closest('.tab').dataset.schedule : null;
-};
+// The schedule shown is the active one: the dot of the schedule menu's button is green, not hollow
+const shownIsActive = (card) => !!$(card, '[data-act="schedule-menu"] .dot:not(.off)');
 // The integration answers what a preset is worth on a thermostat: the card draws again
 const answerAboutAPreset = async (hass) => { client.preview(hass, 'climate.salon', { id: 'other', name: 'Other', color: '#000', temperature: 18 }); await settle(); };
 
@@ -131,13 +128,13 @@ describe('scrolling the week with a finger (#67)', () => {
   test('a schedule activated while a finger scrolls the week is shown when the finger lifts', async () => {
     const hass = fakeHass();
     const card = createCard(hass, { show: ['climate.salon'] }); await settle();
-    assert.equal(activeTab(card), 'normal');
+    assert.equal(shownIsActive(card), true);
     const handle = salonMonday(card).querySelector('.handle[data-idx="1"]');
     await finger(handle, 'pointerdown', 390, 100);
     hass.push(integrationData({ schedule: 'Absent' })); await settle();
     await finger(handle, 'pointermove', 392, 160); // a vertical swipe: a scroll, the drag is dropped
     await finger(handle, 'pointerup', 392, 160);
-    assert.equal(activeTab(card), 'away');
+    assert.equal(shownIsActive(card), false, 'the schedule shown is no longer active');
   });
 
   test('an override set while a finger scrolls the week is shown when the finger lifts', async (t) => {
@@ -246,12 +243,12 @@ describe('dragging the end of an override', () => {
   test('in the card, a schedule activated while the end is held without moving is shown when it is released', async () => {
     const hass = fakeHass({ overrides: { 'climate.salon': override } });
     const card = createCard(hass, { show: ['climate.salon'] }); await settle();
-    assert.equal(activeTab(card), 'normal');
+    assert.equal(shownIsActive(card), true);
     const handle = geometry($(card, '.bar[data-climate="climate.salon"][data-day="0"]')).querySelector('.override-handle');
     pointer(handle, 'pointerdown', 690);
     hass.push(integrationData({ schedule: 'Absent', overrides: { 'climate.salon': override } })); await settle();
     pointer(handle, 'pointerup'); await settle();
-    assert.equal(activeTab(card), 'away');
+    assert.equal(shownIsActive(card), false, 'the schedule shown is no longer active');
   });
 
   test('in the more-info block: sets the new end', async () => {
@@ -571,6 +568,23 @@ describe('row menu', () => {
       Object.defineProperty(HTMLElement.prototype, 'offsetHeight', height);
     }
   });
+
+  test('opened by a right click under the thermostats menu, it opens upwards and leaves the thermostats menu in place', async () => {
+    const card = createCard(fakeHass(), { group_days: false }); await settle();
+    await openThermostatsMenu(card);
+    const thermoTop = $(card, '.thermo-menu').style.top;
+    $(card, 'ha-card').getBoundingClientRect = () => ({ top: 0, bottom: 2000, left: 0, right: 800, width: 800, height: 2000 });
+    const height = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight');
+    Object.defineProperty(HTMLElement.prototype, 'offsetHeight', { configurable: true, get() { return this.classList.contains('menu') ? 300 : 0; } });
+    try {
+      window.innerHeight = 768;
+      $(card, '.bar[data-climate="climate.salon"][data-day="6"]').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 400, clientY: 700 })); await settle();
+      assert.equal($(card, '.thermo-menu').style.top, thermoTop);
+      assert.equal($(card, '.row-menu').style.top, `${700 - 4 - 300}px`);
+    } finally {
+      Object.defineProperty(HTMLElement.prototype, 'offsetHeight', height);
+    }
+  });
 });
 
 describe('editing a slot', () => {
@@ -818,15 +832,6 @@ describe('the override popover in the card', () => {
   });
 });
 
-describe('thermostat selection', () => {
-  test('"Multiple" makes a click add a thermostat', async () => {
-    const card = createCard(fakeHass(), { show: ['climate.salon'] }); await settle();
-    $(card, '[data-act="multi-sel"]').click(); await settle();
-    $(card, '.chip[data-climate="climate.bureau"]').click(); await settle();
-    assert.deepEqual(shown(card), ['climate.salon', 'climate.bureau']);
-  });
-});
-
 describe('the more-info dialog', () => {
   afterEach(() => { clearInterval(window.__chauffageMoreInfoTimer); document.querySelector('home-assistant')?.remove(); });
 
@@ -892,7 +897,7 @@ describe('error messages', () => {
     assert.match($(card, '.msg').textContent, /boom/);
     assert.ok($(card, '.override[data-climate="climate.salon"]'), 'the override is shown again');
 
-    $(card, '.tab[data-schedule="away"]').click(); await settle();
+    await showSchedule(card, 'away');
     act(card, 'activate-schedule'); await settle();
     await settle();
     assert.match($(card, '.msg').textContent, /boom/);
@@ -1020,7 +1025,8 @@ describe('the hint under the weeks', () => {
 describe('thermostats shown', () => {
   test('the selection is kept for the next visit', async () => {
     const card = createCard(fakeHass(), { show: ['climate.salon'] }); await settle();
-    $(card, '.chip[data-climate="climate.bureau"]').click(); await settle();
+    await tickThermostat(card, 'climate.bureau');
+    await tickThermostat(card, 'climate.salon');
     document.body.innerHTML = ''; // page reloaded: localStorage is kept
     const again = createCard(fakeHass(), { show: ['climate.salon'] }); await settle();
     assert.deepEqual(shown(again), ['climate.bureau']);
@@ -1028,7 +1034,7 @@ describe('thermostats shown', () => {
 
   test('"All" shows every thermostat', async () => {
     const card = createCard(fakeHass(), { show: ['climate.salon'] }); await settle();
-    $(card, '[data-act="show-all"]').click(); await settle();
+    await showAll(card);
     assert.deepEqual(shown(card), ['climate.salon', 'climate.bureau']);
   });
 });
@@ -1068,17 +1074,29 @@ describe('a tap while a menu or a popover is open', () => {
 
   test('with a schedule\'s menu open, a tap on another control only closes the menu', async () => {
     const card = createCard(fakeHass(), { show: ['climate.salon'] }); await settle();
-    act(card, 'schedule-new'); await settle();
+    await newSchedule(card);
     act(card, 'history'); await settle();
     assert.equal($(card, '.sched-menu'), null);
     assert.equal(historyShown(card), false);
   });
 
-  test('with a schedule\'s menu open, the arrows of the tabs scroll and leave the menu open', async () => {
+  test('with the thermostats menu open, a tap on another control only closes the menu', async () => {
     const card = createCard(fakeHass(), { show: ['climate.salon'] }); await settle();
-    act(card, 'schedule-new'); await settle();
-    $(card, '[data-tabs-scroll="right"]').click(); await settle();
+    await openThermostatsMenu(card);
+    act(card, 'history'); await settle();
+    assert.equal($(card, '.thermo-menu'), null);
+    assert.equal(historyShown(card), false);
+  });
+
+  test('with one menu of the header open, a tap on the button of the other one opens it at once', async () => {
+    const card = createCard(fakeHass(), { show: ['climate.salon'] }); await settle();
+    await openThermostatsMenu(card);
+    act(card, 'schedule-menu'); await settle();
+    assert.equal($(card, '.thermo-menu'), null);
     assert.ok($(card, '.sched-menu'));
+    act(card, 'thermostats-menu'); await settle();
+    assert.equal($(card, '.sched-menu'), null);
+    assert.ok($(card, '.thermo-menu'));
   });
 
   test('with a slot\'s popover open, a tap on another control closes the popover and does what the control does', async () => {

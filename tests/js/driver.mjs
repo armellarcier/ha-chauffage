@@ -216,35 +216,104 @@ export const placePopover = (card) => card._placeEditor();
  */
 export const trySave = (card) => card._save();
 
-// ----- the thermostats and the schedules shown -----
+// ----- the header: the schedule menu and the thermostats menu -----
 
-/** The thermostats of the card, in the order of their chips. */
-export const thermostats = (card) => $$(card, '.chip[data-climate]').map((chip) => chip.dataset.climate);
+/** Opens the thermostats menu, from its button in the header, unless it is open. */
+export async function openThermostatsMenu(card) {
+  if ($(card, '.thermo-menu')) return;
+  act(card, 'thermostats-menu');
+  await settle();
+}
 
-/** The thermostats shown: their chips are on. */
-export const shown = (card) => $$(card, '.chip.on[data-climate]').map((chip) => chip.dataset.climate);
+/** The thermostats of the card, in the order of the thermostats menu. Opens the menu, then closes it. */
+export async function thermostats(card) {
+  await openThermostatsMenu(card);
+  const list = $$(card, '[data-act="show-thermostat"]').map((item) => item.dataset.climate);
+  escape();
+  await settle();
+  return list;
+}
+
+/** The thermostats shown: the thermostats of the rows of the week, in their order. */
+export const shown = (card) => [...new Set($$(card, '.bar[data-climate]').map((bar) => bar.dataset.climate))];
+
+/** Ticks or unticks a thermostat in the thermostats menu. The menu stays open. */
+export async function tickThermostat(card, climate) {
+  await openThermostatsMenu(card);
+  act(card, 'show-thermostat', { climate });
+  await settle();
+}
+
+/** Ticks *All* in the thermostats menu. */
+export async function showAll(card) {
+  await openThermostatsMenu(card);
+  act(card, 'show-all');
+  await settle();
+}
+
+/** Opens the schedule menu, from its button in the header, unless it is open. */
+export async function openSchedules(card) {
+  if ($(card, '.sched-menu')) return;
+  act(card, 'schedule-menu');
+  await settle();
+}
+
+/** Shows a schedule's week: picks the schedule in the schedule menu. */
+export async function showSchedule(card, schedule) {
+  await openSchedules(card);
+  act(card, 'show-schedule', { schedule });
+  await settle();
+}
 
 /**
- * The schedule a card shows: the id of its tab selected. A week alone (a page of the panel) shows
- * no tab, and names its schedule only in the panel's heading: the card says it.
+ * The schedules of the schedule menu, in its order: `{ id, name, active, shown, icon }`. `active`:
+ * the schedule has the green dot, `shown`: its week is shown, `icon`: the icon chosen for it, or
+ * null. Opens the menu, then closes it.
+ */
+export async function schedules(card) {
+  await openSchedules(card);
+  const list = $$(card, '[data-act="show-schedule"]').map((item) => ({
+    id: item.dataset.schedule,
+    name: item.querySelector('.tm-name').textContent.trim(),
+    active: !!item.querySelector('.dot:not(.off)'),
+    shown: item.getAttribute('aria-checked') === 'true',
+    icon: item.querySelector('ha-icon') ? item.querySelector('ha-icon').getAttribute('icon') : null,
+  }));
+  escape();
+  await settle();
+  return list;
+}
+
+/** The active schedule: the one with the green dot in the schedule menu, or null. */
+export async function activeSchedule(card) {
+  const active = (await schedules(card)).find((s) => s.active);
+  return active ? active.id : null;
+}
+
+/** Starts a new schedule: *New schedule* in the schedule menu. */
+export async function newSchedule(card) {
+  await openSchedules(card);
+  act(card, 'schedule-new');
+  await settle();
+}
+
+/**
+ * The schedule a card shows: the schedule of the header's button. A week alone (a page of the
+ * panel) has no header, and names its schedule only in the panel's heading: the card says it.
  */
 export function scheduleShown(card) {
-  const tab = $(card, '.tab.on[data-schedule]');
-  return tab ? tab.dataset.schedule : card.schedule;
+  const button = $(card, '[data-act="schedule-menu"][data-schedule]');
+  return button ? button.dataset.schedule : card.schedule;
+}
+
+/** The icon on the header's button of the schedule shown, or null. */
+export function scheduleShownIcon(card) {
+  const icon = $(card, '[data-act="schedule-menu"] ha-icon');
+  return icon ? icon.getAttribute('icon') : null;
 }
 
 /** Opens the menu of the schedule shown, as the panel's ⋮ above the card does, under `button`. */
 export const openScheduleMenuFrom = (card, button = null) => card.openScheduleMenu(button);
-
-/**
- * Scrolls the tabs to the schedule shown, as the card does once on load.
- * Internal: jsdom has no layout, so a test lays the tabs out by hand after the card is drawn,
- * then asks for what the card does on load.
- */
-export function placeTabsAsOnLoad(card) {
-  card._tabsShown = undefined;
-  card._placeTabs(0);
-}
 
 /**
  * The names of the schedules whose week has changes not saved yet, as the save bar of a
@@ -324,4 +393,48 @@ export function watchReloads() {
  * Internal: the timer runs on the real clock.
  */
 export const redrawDialog = (dialog) => dialog.requestUpdate();
+
+// ----- the Week and Day views -----
+
+/** The view the card shows: 'week' or 'day', as the Week / Day switch of the header says. */
+export const view = (card) => {
+  const on = $(card, '[data-act="view"][aria-pressed="true"]');
+  return on ? on.dataset.view : 'week';
+};
+
+/** Shows the *Week* or the *Day* view (`which`), with the switch of the header. */
+export async function showView(card, which) {
+  act(card, 'view', { view: which });
+  await settle();
+}
+
+/**
+ * The days of the week of the *Day* view, as their chips show them, in order:
+ * `{ day, text, letter, title, today, picked }`. `letter`: what the chip shows on a narrow card,
+ * `today`: the chip has the dot of today.
+ */
+export const dayChips = (card) => $$(card, '[data-act="pick-day"]').map((chip) => ({
+  day: Number(chip.dataset.day),
+  text: chip.textContent.trim(),
+  letter: chip.dataset.letter,
+  title: chip.getAttribute('title'),
+  today: chip.classList.contains('today'),
+  picked: chip.getAttribute('aria-pressed') === 'true',
+}));
+
+/** Picks a day in the *Day* view: taps its chip. `d` is 0 for Monday … 6 for Sunday. */
+export async function pickDay(card, d) {
+  act(card, 'pick-day', { day: d });
+  await settle();
+}
+
+/** The days the week shows, by their rows: in the *Day* view, the one day shown. */
+export const daysShown = (card) => $$(card, '.dgroup .day').map((el) => Number(el.dataset.day));
+
+/** Taps *Only* on a thermostat's row of the thermostats menu: shows that thermostat alone. */
+export async function showOnly(card, climate) {
+  await openThermostatsMenu(card);
+  act(card, 'show-only', { climate });
+  await settle();
+}
 

@@ -6,7 +6,7 @@ import { commands } from '../client/commands.ts';
 import { client } from '../client/chauffage-client.ts';
 import { DismissController } from '../controllers/dismiss-controller.ts';
 import { SnapshotController } from '../controllers/snapshot-controller.ts';
-import { groupPreference, historyPreference, saveGroupPreference, saveHistoryPreference, saveShownPreference, shownPreference } from '../state/preferences.ts';
+import { groupPreference, historyPreference, saveGroupPreference, saveHistoryPreference, saveShownPreference, saveViewPreference, shownPreference, viewPreference } from '../state/preferences.ts';
 import { WeekDraft } from '../state/week-draft.ts';
 import { HistoryStore } from '../state/history-store.ts';
 import { OverrideDraft } from '../state/override-draft.ts';
@@ -39,7 +39,6 @@ export class ChauffageProgrammeCard extends LitElement {
 
   // The fields of the element, untyped until the rewrite of the card gives them a type
   declare _asideKey: any;
-  declare _tabsLeft: number;
   declare _config: any;
   declare _configured: any;
   declare _copyWeekMenu: any;
@@ -52,9 +51,10 @@ export class ChauffageProgrammeCard extends LitElement {
   _snapshot = new SnapshotController(this, () => this._sync(true));
   // A press outside the card, or Escape, closes its menus and popovers
   _dismiss = new DismissController(this, () => {
-    if (!this._menu && !this._draft.selection && !this._overrideSel && !this._schedEd && !this._copyWeekMenu) return false;
+    if (!this._menu && !this._draft.selection && !this._overrideSel && !this._schedEd && !this._copyWeekMenu && !this._thermoMenu) return false;
     this._menu = null;
     this._copyWeekMenu = null;
+    this._thermoMenu = null;
     this._schedEd = null;
     this._draft.selection = null;
     this._overrideSel = null;
@@ -73,10 +73,11 @@ export class ChauffageProgrammeCard extends LitElement {
   declare _moreOpen: any;
   declare _moreTapped: any;
   declare _msg: any;
-  declare _multiFresh: any;
-  declare _multiSel: any;
   declare _overrideDraft: OverrideDraft;
   declare _overrideSel: any;
+  // The Day view shows one day: the day picked in the header, or null for today, which moves on at
+  // midnight
+  declare _day: number | null;
   // The integration's overrides that the overrides sent were last checked against (_sync)
   declare _overridesSeen: any;
   declare _previewed: any;
@@ -90,11 +91,13 @@ export class ChauffageProgrammeCard extends LitElement {
   declare _shownForPreview: any;
   // The revision of the weeks loaded (_sync)
   declare _revision: number | null;
-  declare _tabsShown: any;
-  declare _tabsWait: any;
+  // The thermostats menu of the header, open: where it is placed, { top, left }
+  declare _thermoMenu: { top: number; left: number } | null;
   declare _thermostats: any;
   declare _timer: any;
   declare _trial: any;
+  // The view chosen on this device: the whole week, or one day
+  declare _view: 'week' | 'day';
   declare _wantSchedule: any;
   declare _zoom: any;
 
@@ -107,8 +110,8 @@ export class ChauffageProgrammeCard extends LitElement {
   // The panel sets these members; a dashboard's card has none of them.
 
   // The sheet the card is on, set before hass. 'schedule': every thermostat's week in one
-  // schedule, without tabs or new schedule (the page's ⋮ opens the schedule's menu). 'thermostat':
-  // one week alone, stacked with the other schedules' weeks: no chips, tabs, hint, paused note,
+  // schedule, without the schedule menu (the page's ⋮ opens the schedule's menu). 'thermostat':
+  // one week alone, stacked with the other schedules' weeks: no header, hint, paused note,
   // legend or save bar (the page has its own), today marked in the active schedule only.
   sheet: 'schedule' | 'thermostat' | null = null;
 
@@ -159,7 +162,7 @@ export class ChauffageProgrammeCard extends LitElement {
     this._msg = '';
     this._lastClick = null;
     this._menu = null; // { climate, day, top, right } open row menu
-    this._multiSel = false; // "Plusieurs" mode: clicking a thermostat adds / removes it
+    this._thermoMenu = null;
     // Overrides (temporary setpoints): sent to HA right away, without "Enregistrer"
     this._overrideSel = null; // { climate, day } override whose popover is open
     this._overrideDraft = new OverrideDraft(); // changes sent, waiting for the integration's update
@@ -172,6 +175,8 @@ export class ChauffageProgrammeCard extends LitElement {
     this._rows = null; // rows of days drawn last, each edited as a whole
     this._history.shown = historyPreference();
     this._groupPref = groupPreference();
+    this._view = viewPreference();
+    this._day = null;
   }
 
   createRenderRoot() {
@@ -278,7 +283,9 @@ export class ChauffageProgrammeCard extends LitElement {
     if (this._slotDrag.active && !this._mayEdit(this._slotDrag.drag.climate)) this._slotDrag.cancel();
     if (this._draft.selection && !this._mayEdit(this._draft.selection.climate)) this._draft.selection = null;
     if (!src.plannable) {
-      this._schedEd = null;
+      // The schedule menu of the header stays open on its list of schedules: everyone picks one
+      const ed = this._schedEd;
+      if (ed && !(ed.pick && ed.step === 'list')) this._schedEd = null;
       this._copyWeekMenu = null;
     }
     if (src.ready && this._wantSchedule && this._source().schedules().includes(this._wantSchedule)) {
@@ -411,10 +418,28 @@ export class ChauffageProgrammeCard extends LitElement {
     return this._groupPref ?? this._config.group_days !== false;
   }
 
+  // The Day view: one day for every thermostat shown. A week of a thermostat's page is a week
+  _dayView() {
+    return this._view === 'day' && this.sheet !== 'thermostat';
+  }
+
+  // The day of the Day view: the day picked, else today
+  _shownDay() {
+    return this._day ?? todayIdx();
+  }
+
   // Rows of days, in display order: one per day, or the days identical for every thermostat
   // shown on one row. What points at a day (selected slot, open menu, copied day) follows the
-  // first day of its row, which draws it.
+  // first day of its row, which draws it. The Day view has one row: its day alone, so that an
+  // edit changes that day only. What pointed at another day closes (a new day at midnight)
   _layoutRows() {
+    if (this._dayView()) {
+      const d = this._shownDay();
+      this._rows = [[d]];
+      if (this._draft.selection && this._draft.selection.day !== d) this._draft.selection = null;
+      if (this._menu && this._menu.day !== d) this._menu = null;
+      return;
+    }
     const order = this._loc.dayOrder;
     this._rows = this._grouped()
       ? rowsOfDays(order, (d) => this._shown.map((c) => serializeDay(dayOn(this._hass, c, this.week(c)[d])).join(',')).join('|'))
@@ -572,8 +597,8 @@ export class ChauffageProgrammeCard extends LitElement {
 
   // ---------- rendering ----------
 
-  // A chip only names its thermostat, with a mark when it is missing, off, paused or on a
-  // temporary setpoint: short, so that the chips do not move
+  // The mark of a thermostat in the thermostats menu, next to its name, when it is missing, off,
+  // paused or on a temporary setpoint: short, so that the names stay aligned
   _chipMark(climate) {
     const st = this._hass.states[climate];
     if (!st) return '?';
@@ -804,8 +829,9 @@ export class ChauffageProgrammeCard extends LitElement {
       groups.push(html`${all('heat', 'weekAllHeat')}${all('cool', 'weekAllCool')}`);
     }
     if (this._historyOf(m.climate, m.day)) groups.push(item('zoom', t(this._isZoomed(m.climate, m.day) ? 'showSmaller' : 'showLarger'), () => this._toggleZoom(m.climate, m.day), ICON_ZOOM));
-    if (this._mayOverride(m.climate, m.day)) groups.push(item('override-new', t('newOverride'), () => this._newOverride(m.climate)));
-    return html`<div class="menu" style=${`top:${m.top}px;right:${m.right}px`}>
+    // A new override first: on today's row, it is what a tap on a phone or a wall panel looks for
+    if (this._mayOverride(m.climate, m.day)) groups.unshift(item('override-new', t('newOverride'), () => this._newOverride(m.climate)));
+    return html`<div class="menu row-menu" style=${`top:${m.top}px;right:${m.right}px`}>
       <div class="mh">${this._moreInfoLink(m.climate)} · ${this._rowLabel(m.day, 'long')}</div>
       ${groups.map((g, i) => html`${i ? html`<div class="sep"></div>` : nothing}${g}`)}
     </div>`;
@@ -837,7 +863,7 @@ export class ChauffageProgrammeCard extends LitElement {
     menu.above = null; // placed once
     // Measured once ha-card (a Lit component, rendered asynchronously) shows its content
     const place = () => {
-      const el: any = this._menu === menu && this.shadowRoot.querySelector('.menu');
+      const el: any = this._menu === menu && this.shadowRoot.querySelector('.row-menu');
       if (!el || !el.offsetHeight) return false;
       const card = this.shadowRoot.querySelector('ha-card').getBoundingClientRect();
       const h = el.offsetHeight;
@@ -913,15 +939,7 @@ export class ChauffageProgrammeCard extends LitElement {
     return true;
   }
 
-  willUpdate() {
-    const root = this.renderRoot;
-    const tabs = root.querySelector('.tabs-scroll');
-    this._tabsLeft = tabs ? tabs.scrollLeft : 0;
-  }
-
   updated() {
-    this._tabsWait = false;
-    this._placeTabs(this._tabsLeft);
     this._placeMenu();
     this._schedulePlaceTags();
     // A week of a thermostat's page (sheet 'thermostat'): the page's own bar saves it, so the
@@ -930,43 +948,6 @@ export class ChauffageProgrammeCard extends LitElement {
       this._dirtyTold = this._draft.dirty;
       this.dispatchEvent(new CustomEvent('chauffage-dirty', { bubbles: true, composed: true }));
     }
-  }
-
-  // Many schedules: the tabs scroll sideways. A redraw keeps where they were scrolled; another
-  // schedule shown is scrolled into view
-  _placeTabs(left) {
-    const tabs: any = this.shadowRoot.querySelector('.tabs-scroll');
-    if (!tabs) return;
-    // ha-card (a Lit component) shows its content asynchronously: measured once more after it is
-    // drawn, once per render (a hidden card has no width: no measuring on every frame)
-    const card: any = this.shadowRoot.querySelector('ha-card');
-    if (!tabs.clientWidth && card && card.updateComplete instanceof Promise && !this._tabsWait) {
-      this._tabsWait = true;
-      card.updateComplete.then(() => requestAnimationFrame(() => { if (this.isConnected) this._placeTabs(left); }));
-      return;
-    }
-    tabs.scrollLeft = left;
-    this._tabArrows();
-    const on: any = tabs.querySelector('.tab.on');
-    if (!on || this._tabsShown === this._schedule) return;
-    this._tabsShown = this._schedule;
-    const tool: any = on.nextElementSibling && on.nextElementSibling.matches('.tab-tool') ? on.nextElementSibling : on;
-    const start = on.offsetLeft - tabs.offsetLeft;
-    const end = tool.offsetLeft - tabs.offsetLeft + tool.offsetWidth;
-    // Clear of the fades (32 px, and the arrow's room with a mouse), so its ⋮ is not dimmed
-    const margin = 32 + (parseFloat(getComputedStyle(tabs.parentElement).getPropertyValue('--clear')) || 0);
-    if (start - margin < tabs.scrollLeft) tabs.scrollLeft = Math.max(0, start - margin);
-    else if (end + margin > tabs.scrollLeft + tabs.clientWidth) tabs.scrollLeft = end + margin - tabs.clientWidth;
-    this._tabArrows();
-  }
-
-  // A fade and an arrow on each side where schedules are hidden
-  _tabArrows() {
-    const tabs = this.shadowRoot.querySelector('.tabs-scroll');
-    if (!tabs) return;
-    // Classes only: the arrows lie over the tabs, so showing them moves nothing
-    tabs.parentElement.classList.toggle('more-left', tabs.scrollLeft > 1);
-    tabs.parentElement.classList.toggle('more-right', tabs.scrollLeft + tabs.clientWidth < tabs.scrollWidth - 1);
   }
 
   render() {
@@ -978,39 +959,18 @@ export class ChauffageProgrammeCard extends LitElement {
     if (notice) return fill(noticeTemplate(notice, tr));
     if (!this._thermostats.length) return fill(this._renamedNotes());
     const src = this._source();
-    const schedules = this._source().schedules();
     const active = this._source().activeSchedule();
     const multi = this._shown.length > 1;
-    const allShown = this._shown.length === this._thermostats.length;
-
-    const chips = this._thermostats.map((t) => {
-      const on = this._shown.includes(t.entity);
-      const paused = src.paused(t.entity) ? ' paused' : '';
-      return html`<button class=${`chip${on ? ' on' : ''}${paused}`} data-climate=${t.entity} @click=${(e) => this._tapChip(e, t.entity)}><span class="chip-name">${this._name(t.entity)}</span> <span class="live">${this._chipMark(t.entity)}</span><span class="chip-open" data-more-info=${t.entity} title=${tr('openThermostat')}>${unsafeHTML(ICON_OPEN)}</span></button>`;
-    });
-    // The schedules' ⋮ and + edit the schedules: canPlan
+    // The weeks and the schedules are edited by whoever may plan (canPlan)
     const plannable = src.plannable;
-    // On a schedule's sheet (sheet 'schedule'): its tab alone, with its menu, and no new schedule
-    const one = this.sheet === 'schedule';
     // A week of a thermostat's page: the week alone (sheet 'thermostat')
     const weekOnly = this.sheet === 'thermostat';
-    const tabs = (one ? schedules.filter((m) => m === this._schedule) : schedules).map((m) => {
-      const icon = src.scheduleIcon(m);
-      return html`<button class=${`tab${m === this._schedule ? ' on' : ''}`} data-schedule=${m} @click=${() => this._showSchedule(m)}>${m === active ? html`<span class="dot" title=${tr('activeSchedule')}></span>` : nothing}${icon ? html`<ha-icon class="tab-icon" icon=${icon}></ha-icon>` : nothing}<span class="tab-name">${this._source().scheduleName(m)}</span></button>${
-        plannable && m === this._schedule ? html`<button class="tab-tool" data-act="schedule-menu" @click=${(e) => toggleScheduleMenu(this._scheduleMenuHost(), 'menu', this._schedule, e.currentTarget)} title=${tr('scheduleMenu')}>⋮</button>` : nothing}`;
-    });
-    // Arrows on the sides of the tabs, shown when schedules are hidden on that side (_tabArrows)
-    const tabsArrow = (side) => html`<button class="tab-arrow" data-tabs-scroll=${side} @click=${(e) => this._scrollTabs(e, side)}
-      title=${tr(side === 'left' ? 'tabsLeft' : 'tabsRight')} aria-label=${tr(side === 'left' ? 'tabsLeft' : 'tabsRight')}><ha-icon icon=${`mdi:chevron-${side}`}></ha-icon></button>`;
-    // Out of the tabs' scrolling area: the "+" stays in place however many schedules there are
-    const newTab = plannable && !one ? html`<button class="tab-tool" data-act="schedule-new" @click=${(e) => toggleScheduleMenu(this._scheduleMenuHost(), 'new', this._schedule, e.currentTarget)} title=${tr('newSchedule')}>+</button>` : nothing;
     // Days in the order of the user's first weekday (data stays Monday-based)
     this._layoutRows();
     this._checkPopovers();
     const focus = this._focusClimate();
     // The weeks edited, then the access level dropped (U31): kept until Cancel, but not saved
     const maySave = !this._draft.dirty || (plannable && this._maySave());
-    const panelOpen = this._panelOpen();
     const cw = this._copyWeekMenu;
     // A week of a thermostat's page: the HVAC modes without a preset alone
     const modes = weekOnly ? noPresetModes(this) : [];
@@ -1025,20 +985,12 @@ export class ChauffageProgrammeCard extends LitElement {
         </div>`;
 
     return fill(html`
-        ${weekOnly ? nothing : html`<div class=${`chips${panelOpen !== nothing ? ' with-open' : ''}`}>
-          ${panelOpen}
-          ${chips}
-          <span class="chip-sep"></span>
-          <button class=${`chip tool${this._multiSel ? ' on' : ''}`} data-act="multi-sel" @click=${() => this._toggleSeveral()} title=${tr('multipleTitle')}>${tr('multiple')}</button>
-          <button class=${`chip tool${allShown ? ' on' : ''}`} data-act="show-all" @click=${() => this._showAll()} title=${tr('allTitle')}>${tr('all')}</button>
-          <button class=${`chip tool${this._grouped() ? ' on' : ''}`} data-act="group-days" @click=${() => this._toggleGroupDays()} title=${tr('groupDaysTitle')}>${tr('groupDays')}</button>
-          <button class=${`chip tool${this._history.shown ? ' on' : ''}${this._history.loading ? ' loading' : ''}`} data-act="history" @click=${() => this._toggleHistory()} title=${tr('historyTitle')}>${tr('history')}</button>
-        </div>`}
+        ${weekOnly ? nothing : this._header()}
         ${this._renamedNotes()}
         ${weekOnly ? nothing : this._pausedNotes()}
         ${this._unscheduledNotes()}
-        ${weekOnly ? nothing : html`${one ? html`<div class="no-tabs"></div>` : html`<div class="tabs"><div class="tabs-wrap"><div class="tabs-scroll" @scroll=${() => this._tabArrows()}>${tabs}</div>${tabsArrow('left')}${tabsArrow('right')}</div>${newTab}</div>`}
-        ${scheduleMenu(this._scheduleMenuHost())}
+        ${weekOnly ? nothing : html`${scheduleMenu(this._scheduleMenuHost())}
+        ${this._thermostatsMenu()}
         ${this._scheduleBar(active)}`}
         ${weekGrid(this)}
         ${this._menuTemplate()}
@@ -1052,6 +1004,111 @@ export class ChauffageProgrammeCard extends LitElement {
           ${maySave ? html`<button class="btn primary" data-act="save" @click=${() => this._save()}>${tr('save')}</button>` : nothing}
         </div>` : nothing}`,
     `${multi ? 'multi' : 'single'} h${Math.min(this._shown.length, 3)}${this._loc.hour12 ? ' h12' : ''}`);
+  }
+
+  // The header: one row of controls, which wraps where space runs out. The schedule shown and the
+  // thermostats shown, each in a menu, then Week or Day, Group days in the Week view, then the
+  // icons on the right: the history, and the Chauffage panel. The days of the week of the Day view
+  // on a line of their own. A schedule's sheet names its schedule in the page: no schedule menu
+  _header() {
+    const tr = this._loc.t;
+    const src = this._source();
+    const id = this._schedule;
+    const n = this._shown.length;
+    const count = this._thermostats.length;
+    const who = n === count ? tr('thermostatsAll', { count }) : n === 1 ? this._name(this._shown[0]) : tr('thermostatsSome', { shown: n, count });
+    const history = this._history;
+    const icon = id ? src.scheduleIcon(id) : null;
+    const schedule = this.sheet === 'schedule' || !id ? nothing
+      : html`<button class="head-btn sched-btn" data-act="schedule-menu" data-schedule=${id} aria-haspopup="menu" aria-expanded=${String(!!(this._schedEd && this._schedEd.pick))}
+        @click=${(e) => this._toggleScheduleMenu(e.currentTarget)}><span class=${`dot${id === src.activeSchedule() ? '' : ' off'}`}></span>${icon ? html`<ha-icon class="sched-icon" icon=${icon}></ha-icon>` : nothing}<span class="head-name">${src.scheduleName(id)}</span> <span class="caret">▾</span></button>`;
+    // A card of one thermostat has nothing to choose
+    const thermostats = count < 2 ? nothing
+      : html`<button class="head-btn" data-act="thermostats-menu" aria-haspopup="menu" aria-expanded=${String(!!this._thermoMenu)}
+        @click=${(e) => this._toggleThermostatsMenu(e.currentTarget)}><span class="head-name">${tr('thermostatsShown', { shown: who })}</span> <span class="caret">▾</span></button>`;
+    const dayView = this._dayView();
+    const viewButton = (which, label) => html`<button data-act="view" data-view=${which} aria-pressed=${String(dayView === (which === 'day'))}
+      @click=${() => this._showView(which)}>${label}</button>`;
+    return html`<div class="week-head">
+      ${schedule}
+      ${thermostats}
+      <span class="views" role="group">${viewButton('week', tr('week'))}${viewButton('day', tr('day'))}</span>
+      ${dayView ? nothing : html`<button class=${`chip tool${this._grouped() ? ' on' : ''}`} data-act="group-days" aria-pressed=${String(this._grouped())} @click=${() => this._toggleGroupDays()} title=${tr('groupDaysTitle')}>${tr('groupDays')}</button>`}
+      <span class="head-icons push"><button class=${`head-icon${history.shown ? ' on' : ''}${history.loading ? ' loading' : ''}`} data-act="history" aria-pressed=${String(!!history.shown)}
+        @click=${() => this._toggleHistory()} title=${tr('historyTitle')} aria-label=${tr('history')}><ha-icon icon="mdi:chart-line"></ha-icon></button>${this._panelOpen()}</span>
+      ${dayView ? this._dayStrip() : nothing}
+    </div>`;
+  }
+
+  // The days of the week of the Day view, from the user's first weekday: a chip per day, its
+  // first letter on a narrow card. A dot marks today, in every schedule
+  _dayStrip() {
+    const loc = this._loc;
+    const today = todayIdx();
+    const picked = this._shownDay();
+    return html`<div class="day-strip" role="group">${loc.dayOrder.map((d) => html`<button class=${`dchip${d === today ? ' today' : ''}${d === picked ? ' on' : ''}`}
+      data-act="pick-day" data-day=${d} data-letter=${loc.days[d].charAt(0)} aria-pressed=${String(d === picked)} title=${loc.days[d]} aria-label=${loc.days[d]}
+      @click=${() => this._pickDay(d)}><span class="dn">${loc.daysShort[d]}</span></button>`)}</div>`;
+  }
+
+  // Week or Day, kept on this device. The Day view opens on today
+  _showView(which) {
+    this._view = which;
+    this._day = null;
+    saveViewPreference(which);
+    this.requestUpdate();
+  }
+
+  // A day picked in the Day view. The chip of today follows today again, past midnight
+  _pickDay(d) {
+    this._day = d === todayIdx() ? null : d;
+    this.requestUpdate();
+  }
+
+  // The schedule menu of the header: the schedules, then what the ⋮ of a schedule offers (see
+  // schedule-menu.ts). It closes the thermostats menu
+  _toggleScheduleMenu(button) {
+    this._thermoMenu = null;
+    toggleScheduleMenu(this._scheduleMenuHost(), 'menu', this._schedule, button, true);
+  }
+
+  // The thermostats menu of the header, under its button, inside the card. It closes the
+  // schedule menu. Its button again closes it
+  _toggleThermostatsMenu(button) {
+    this._schedEd = null;
+    if (this._thermoMenu) {
+      this._thermoMenu = null;
+    } else {
+      const card = this.shadowRoot.querySelector('ha-card').getBoundingClientRect();
+      const b = button.getBoundingClientRect();
+      const width = Math.min(280, card.width - 16); // the width of .thermo-menu
+      this._thermoMenu = { top: b.bottom - card.top + 4, left: Math.max(8, Math.min(b.left - card.left, card.width - width - 8)) };
+    }
+    this.requestUpdate();
+  }
+
+  // All, then one row per thermostat: a tick shows it or hides it, Only shows it alone, the ↗
+  // opens it. The last thermostat shown cannot be unticked. The menu stays open while the user
+  // ticks
+  _thermostatsMenu() {
+    const m = this._thermoMenu;
+    if (!m) return nothing;
+    const tr = this._loc.t;
+    const last = this._shown.length === 1;
+    const all = this._shown.length === this._thermostats.length;
+    const box = (on) => html`<span class=${`box${on ? ' on' : ''}`}></span>`;
+    const rows = this._thermostats.map((t) => {
+      const on = this._shown.includes(t.entity);
+      return html`<div class="tm-row">
+        <button class="mi tm" role="menuitemcheckbox" aria-checked=${String(on)} data-act="show-thermostat" data-climate=${t.entity} ?disabled=${on && last}
+          @click=${() => this._toggleShown(t.entity)}>${box(on)}<span class="tm-name">${this._name(t.entity)}</span> <span class="live">${this._chipMark(t.entity)}</span></button>
+        <button class="tm-only" data-act="show-only" data-climate=${t.entity} aria-label=${tr('onlyTitle', { name: this._name(t.entity) })}
+          @click=${() => this._showOnly(t.entity)}>${tr('only')}</button>
+        <button class="tm-open" data-more-info=${t.entity} title=${tr('openThermostat')} aria-label=${tr('openThermostat')}>${unsafeHTML(ICON_OPEN)}</button>
+      </div>`;
+    });
+    return html`<div class="menu thermo-menu" role="menu" style=${`top:${m.top}px;left:${m.left}px`}>
+      <button class="mi tm" role="menuitemcheckbox" aria-checked=${String(all)} data-act="show-all" @click=${() => this._showAll()}>${box(all)}<span class="tm-name">${tr('all')}</span></button><div class="sep"></div>${rows}</div>`;
   }
 
   // Copying the week of the thermostat shown to another thermostat or schedule: a menu, as the
@@ -1177,16 +1234,20 @@ export class ChauffageProgrammeCard extends LitElement {
   // What a tap does before the control tapped. A menu open: a tap elsewhere only closes it. Then
   // a link: the settings, an entity's more-info dialog, a device's page, a page of the panel or a
   // dashboard's view. Then a popover open: a tap outside it closes it, and a tap on a button does
-  // what the button does too. The arrows of the tabs only scroll them.
+  // what the button does too.
   _tapFirst(e) {
     const t = e.target;
-    if (t.closest('.tab-arrow')) return;
     const onlyClose = () => {
       e.stopPropagation();
       this.requestUpdate();
     };
-    if (this._schedEd && !t.closest('.sched-menu, [data-act="schedule-new"], [data-act="schedule-menu"]')) {
+    // The two menus of the header: a tap on the other one's button opens it at once
+    if (this._schedEd && !t.closest('.sched-menu, [data-act="schedule-menu"], [data-act="thermostats-menu"]')) {
       this._schedEd = null;
+      return onlyClose();
+    }
+    if (this._thermoMenu && !t.closest('.thermo-menu, [data-act="thermostats-menu"], [data-act="schedule-menu"]')) {
+      this._thermoMenu = null;
       return onlyClose();
     }
     if (this._copyWeekMenu && !t.closest('.copyweek-menu, [data-act="copyweek-menu"]')) {
@@ -1207,6 +1268,7 @@ export class ChauffageProgrammeCard extends LitElement {
       this._overrideSel = null;
       this._menu = null;
       this._schedEd = null;
+      this._thermoMenu = null;
       this.requestUpdate();
       return openMoreInfo(this, mi.dataset.moreInfo);
     }
@@ -1282,36 +1344,16 @@ export class ChauffageProgrammeCard extends LitElement {
     }
   }
 
-  // The schedule tabs scroll natively (a finger, a trackpad, Shift + wheel): their fades and arrows
-  // follow. An arrow scrolls by most of a width (the tab cut at the edge then shows whole), with
-  // the browser's smooth scrolling, which stops when the user scrolls
-  _scrollTabs(e, side) {
-    e.stopPropagation();
-    const tabs: any = this.shadowRoot.querySelector('.tabs-scroll');
-    const left = (side === 'left' ? -1 : 1) * Math.round(tabs.clientWidth * 0.8);
-    if (typeof tabs.scrollBy === 'function') tabs.scrollBy({ left, behavior: 'smooth' });
-    else tabs.scrollLeft += left; // no smooth scrolling (tests)
-    this._tabArrows();
-  }
-
-  // A chip: shows only its thermostat, or adds or removes it with "Several" or Ctrl/Shift
-  _tapChip(e, climate) {
-    const fresh = this._multiSel && this._multiFresh;
-    this._multiFresh = false;
-    this._toggleShown(climate, !fresh && (this._multiSel || e.ctrlKey || e.metaKey || e.shiftKey));
-  }
-
-  // "Several": a tap on a chip adds or removes its thermostat. Turned on while every room is
-  // shown: the first room tapped starts the choice, the next ones add to it. Removing rooms one
-  // by one from all of them is not what "several" asks
-  _toggleSeveral() {
-    this._multiSel = !this._multiSel;
-    this._multiFresh = this._multiSel && this._shown.length === this._thermostats.length && this._thermostats.length > 1;
+  _showAll() {
+    this._shown = this._thermostats.map((t) => t.entity);
+    this._saveShown();
     this.requestUpdate();
   }
 
-  _showAll() {
-    this._shown = this._thermostats.map((t) => t.entity);
+  // Only, in the thermostats menu: that thermostat alone. The choice is made: the menu closes
+  _showOnly(climate) {
+    this._shown = [climate];
+    this._thermoMenu = null;
     this._saveShown();
     this.requestUpdate();
   }
@@ -1325,7 +1367,8 @@ export class ChauffageProgrammeCard extends LitElement {
     else this.requestUpdate();
   }
 
-  // A schedule's tab, or the active schedule's name in the bar: shows that schedule's weeks
+  // A schedule picked in the schedule menu, or the active schedule's name in the bar: shows that
+  // schedule's weeks
   _showSchedule(id) {
     this._schedule = id;
     this._schedEd = null;
@@ -1355,7 +1398,7 @@ export class ChauffageProgrammeCard extends LitElement {
     </div>`;
   }
 
-  // The menus of the schedules' tabs: "+" and "⋮" (see schedule-menu.ts)
+  // The schedule menu of the header, and the ⋮ of a schedule's page (see schedule-menu.ts)
   _scheduleMenuHost(): ScheduleMenuHost {
     const card = this;
     return {
@@ -1376,6 +1419,7 @@ export class ChauffageProgrammeCard extends LitElement {
       save: async () => !this._draft.dirty || this._save(),
       created: (id) => { this._wantSchedule = id; },
       message: (text) => { this._msg = text; },
+      show: (id) => this._showSchedule(id),
     };
   }
 
@@ -1399,7 +1443,7 @@ export class ChauffageProgrammeCard extends LitElement {
   // On a dashboard, the card shows the weeks; the presets, the rules and the thermostats are set
   // in the Chauffage panel (canSetUp, as the panel). The legend of the presets ends with the
   // link to set them; the panel's tabs lead to the rest. In the panel, no link to the panel.
-  // The card's top right: the Chauffage panel, for users who may set up (canSetUp), as the
+  // The header's last icon: the Chauffage panel, for users who may set up (canSetUp), as the
   // dashboards' own panels
   _panelOpen() {
     if (this.sheet) return nothing;
@@ -1413,13 +1457,11 @@ export class ChauffageProgrammeCard extends LitElement {
     return entityLink(climate, this._name(climate), this._loc.t('openThermostat'));
   }
 
-  // Plain click: shows only this thermostat. "Plusieurs" mode or Ctrl/Shift+click: adds / removes it.
-  _toggleShown(climate, additive) {
+  // A tick in the thermostats menu: adds or removes the thermostat. The last one shown stays. The
+  // thermostat added becomes the one "Copy the week of" copies
+  _toggleShown(climate) {
     const order = this._thermostats.map((t) => t.entity);
-    if (!additive) {
-      this._shown = [climate];
-      this._focus = climate;
-    } else if (this._shown.includes(climate)) {
+    if (this._shown.includes(climate)) {
       if (this._shown.length === 1) return;
       this._shown = this._shown.filter((c) => c !== climate);
     } else {

@@ -68,8 +68,8 @@ The *Active schedule* select has two attributes. `schedule_id` is the active sch
 `rules_choice` is the schedule that the activation rules give, and is empty without rules.
 
 You cannot turn off the active schedule's switch. Turn on another schedule's switch instead. To
-change the icon of a schedule's switch, open the schedule's ⋮ menu in the card, then *Change
-the icon…*. The card shows this icon on the schedule's tab.
+change the icon of a schedule's switch, show the schedule in the card, open the schedule menu,
+then tap *Change the icon…*. The card shows this icon next to the schedule, in the schedule menu.
 
 [Choose how long an override lasts](overrides.md#choose-how-long-an-override-lasts) and [Turn a
 thermostat off by hand](overrides.md#turn-a-thermostat-off-by-hand) explain the *End of

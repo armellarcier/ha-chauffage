@@ -12,15 +12,18 @@ await record('week', {
     await page.mouse.move(440, 600);
     await pause(700); // Normal is active
 
-    // A new schedule: a copy of Normal, named "Télétravail"; the card opens it
-    await click(page.locator(`${CARD} [data-act="schedule-new"]`));
+    // A new schedule, from the schedule menu: a copy of Normal, named "Télétravail"; the card
+    // opens it
+    await click(page.locator(`${CARD} [data-act="schedule-menu"]`));
+    await pause(600);
+    await click(page.locator(`${CARD} .sched-menu [data-act="schedule-new"]`));
     await pause(600);
     await click(page.locator(`${CARD} .sched-menu [data-act="schedule-pick"][data-copy="normal"]`));
     await pause(500);
     await page.keyboard.type(CREATED, { delay: 60 });
     await pause(400);
     await click(page.locator(`${CARD} .sched-menu [data-act="schedule-create"]`));
-    await page.locator(`${CARD} .tab.on`, { hasText: CREATED }).waitFor();
+    await page.locator(`${CARD} [data-act="schedule-menu"] .head-name`, { hasText: CREATED }).waitFor();
     await pause(800);
 
     // Each day on its own row, to edit Tuesday alone
@@ -42,16 +45,24 @@ await record('week', {
     await pause(800);
 
     // Holidays: the whole house switches schedule
-    await click(page.locator(`${CARD} .tab`, { hasText: 'Vacances' }));
+    const showSchedule = async (name) => {
+      await click(page.locator(`${CARD} [data-act="schedule-menu"]`));
+      await pause(500);
+      await click(page.locator(`${CARD} .sched-menu [data-act="show-schedule"]`, { hasText: name }));
+    };
+    await showSchedule('Vacances');
     await pause(600);
     await click(page.locator(`${CARD} [data-act="activate-schedule"]`));
     await pause(1000);
 
-    // The history of Normal, for the living room alone: the last days as they were measured
-    await click(page.locator(`${CARD} .tab`, { hasText: 'Normal' }));
+    // The history of Normal, for the living room alone: the last days as they were measured. The
+    // living room is shown alone with Only, in the thermostats menu, which then closes
+    await showSchedule('Normal');
     await pause(800);
-    await click(page.locator(`${CARD} .chip[data-climate="climate.salon"]`), { dx: 0.25 });
-    await pause(600);
+    await click(page.locator(`${CARD} [data-act="thermostats-menu"]`));
+    await pause(700);
+    await click(page.locator(`${CARD} .thermo-menu [data-act="show-only"][data-climate="climate.salon"]`));
+    await pause(800);
     await click(page.locator(`${CARD} [data-act="history"]`));
     await page.locator(`${CARD} svg.history`).first().waitFor();
     await pause(1500);

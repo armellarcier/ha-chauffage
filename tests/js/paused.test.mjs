@@ -4,7 +4,7 @@ import { fakeHass, createCard, createView, cleanup, integrationData, WEEKDAY, WE
 import { cutSlot , settle, openOverride, placePopover } from './driver.mjs';
 import { test, describe, beforeEach, afterEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
-import { save } from './driver.mjs';
+import { escape, openThermostatsMenu, save } from './driver.mjs';
 
 const WEEK = [WEEKDAY, WEEKDAY, WEEKDAY, WEEKDAY, WEEKDAY, WEEKEND, WEEKEND];
 const WEEKS = { 'climate.salon': { Normal: WEEK }, 'climate.bureau': { Normal: WEEK } };
@@ -22,12 +22,11 @@ describe('a paused thermostat in the card', () => {
   beforeEach(() => mock.timers.enable({ apis: ['Date'], now: new Date('2026-10-12T10:00:00+02:00') })); // Monday
   afterEach(() => { mock.timers.reset(); cleanup(); });
 
-  test('its chip says it is paused, instead of what it does now', async () => {
+  test('its row in the thermostats menu says it is paused, instead of what it does now', async () => {
     const card = createCard(pausedSalon()); await settle();
-    const chip = q(card, '.chip[data-climate="climate.salon"]');
-    assert.ok(chip.classList.contains('paused'));
-    assert.match(chip.querySelector('.live').textContent, /Pilotage suspendu/);
-    assert.doesNotMatch(q(card, '.chip[data-climate="climate.bureau"] .live').textContent, /pause/);
+    await openThermostatsMenu(card);
+    assert.match(q(card, '[data-act="show-thermostat"][data-climate="climate.salon"] .live').textContent, /Pilotage suspendu/);
+    assert.doesNotMatch(q(card, '[data-act="show-thermostat"][data-climate="climate.bureau"] .live').textContent, /pause/);
   });
 
   test('a notice says Chauffage does not control it, with a button to resume it', async () => {
@@ -109,7 +108,9 @@ describe('a paused thermostat in the card', () => {
 
   test('in English', async () => {
     const card = createCard(pausedSalon({ locale: { language: 'en' } })); await settle();
-    assert.match(q(card, '.chip[data-climate="climate.salon"] .live').textContent, /Control paused/);
+    await openThermostatsMenu(card);
+    assert.match(q(card, '[data-act="show-thermostat"][data-climate="climate.salon"] .live').textContent, /Control paused/);
+    escape(); await settle();
     assert.match(text(q(card, '.paused-note')), /Salon: control paused\. Chauffage leaves it alone\. Resume/);
   });
 });

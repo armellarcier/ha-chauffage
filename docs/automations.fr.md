@@ -72,9 +72,9 @@ actif. `rules_choice` est le planning que donnent les règles d'activation. Sans
 `rules_choice` est vide.
 
 Vous ne pouvez pas éteindre l'interrupteur du planning actif. Allumez plutôt l'interrupteur d'un
-autre planning. Pour changer l'icône de l'interrupteur d'un planning, ouvrez le menu ⋮ du
-planning dans la carte, puis *Changer l'icône…*. La carte affiche cette icône sur l'onglet du
-planning.
+autre planning. Pour changer l'icône de l'interrupteur d'un planning, affichez le planning dans
+la carte, ouvrez le menu des plannings, puis touchez *Changer l'icône…*. La carte affiche cette
+icône à côté du planning, dans le menu des plannings.
 
 [Choisir combien de temps dure une
 dérogation](overrides.fr.md#choisir-combien-de-temps-dure-une-dérogation) et [Éteindre un

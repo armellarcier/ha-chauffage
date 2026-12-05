@@ -1,4 +1,4 @@
-import { LS_CLIP, LS_GROUP, LS_HISTORY, LS_KEY } from '../common.ts';
+import { LS_CLIP, LS_GROUP, LS_HISTORY, LS_KEY, LS_VIEW } from '../common.ts';
 
 // What the user chose on this device, kept in the browser's storage and shared by every card of
 // the page. Without the browser's storage, nothing is kept: each read gives the default.
@@ -29,6 +29,10 @@ export function groupPreference(): boolean | null {
   return g === '1' || g === '0' ? g === '1' : null;
 }
 export const saveGroupPreference = (grouped: boolean) => write(LS_GROUP, grouped ? '1' : '0');
+
+// The view of the schedule card: the whole week, or one day
+export const viewPreference = (): 'week' | 'day' => (read(LS_VIEW) === 'day' ? 'day' : 'week');
+export const saveViewPreference = (view: 'week' | 'day') => write(LS_VIEW, view);
 
 // The day copied last: { segs, label, src }, or null
 export function storedClip(): any {

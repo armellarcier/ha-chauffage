@@ -57,13 +57,8 @@ export const STYLE = `
   /* The views of the panel's pages, each its own element in the card */
   chauffage-presets-view, chauffage-schedules-view, chauffage-thermostats-view, chauffage-rules-view { display:block; }
   select, input, button { font:inherit; color:var(--primary-text-color); }
-  .chips { display:flex; flex-wrap:wrap; gap:6px; }
   .chip { border:1px solid var(--divider-color); background:var(--card-background-color); border-radius:16px;
     padding:6px 12px; cursor:pointer; font-size:.88em; }
-  .chip .live { color:var(--secondary-text-color); font-size:.9em; margin-left:2px; }
-  .chip.on { background:var(--primary-color); border-color:var(--primary-color); color:var(--text-primary-color,#fff); }
-  .chip.on .live { color:inherit; opacity:.85; }
-  .chip.paused .live { font-style:italic; }
   .off-note { margin:6px 0; padding:6px 10px; border-radius:8px; font-size:.9em;
     background:rgba(255,152,0,.15); color:var(--primary-text-color); }
   .paused-note { display:flex; align-items:center; flex-wrap:wrap; gap:6px 10px; margin-top:8px; padding:6px 10px;
@@ -96,46 +91,6 @@ export const STYLE = `
   .th-cards .mi-link { color:inherit; }
   .btn.icon { min-width:36px; padding:6px 8px; }
   .btn.icon.on { border-color:var(--primary-color); color:var(--primary-color); }
-  .chip-sep { width:1px; align-self:stretch; margin:2px 2px; background:var(--divider-color); }
-  .chip.tool { border-style:dashed; color:var(--secondary-text-color); background:transparent; }
-  .chip.tool.on { border-style:solid; border-color:var(--primary-color); color:var(--primary-color); }
-  /* A schedule's sheet shows no tab: the same space under the chips */
-  .no-tabs { height:12px; }
-  .tabs { display:flex; gap:4px; margin:12px 0 10px; padding:3px; border-radius:10px;
-    background:var(--secondary-background-color); }
-  /* Many schedules: the tabs keep a minimum width and scroll sideways, the "+" stays in place */
-  /* --clear: the edge left plain grey under an arrow (with a mouse), then the fade */
-  .tabs-wrap { position:relative; display:flex; flex:1; min-width:0; --clear:0px; }
-  /* A native scrolling area, without a scrollbar (the fades and the arrows show it) */
-  .tabs-scroll { display:flex; gap:4px; flex:1; min-width:0; overflow-x:auto; scrollbar-width:none; }
-  .tabs-scroll::-webkit-scrollbar { display:none; }
-  /* A fade on each side where schedules are hidden; with a mouse, an arrow over it. Not on a touch
-     screen, where a finger scrolls */
-  .tabs-wrap.more-right .tabs-scroll { mask-image:linear-gradient(to left, transparent var(--clear), #000 calc(var(--clear) + 32px)); }
-  .tabs-wrap.more-left .tabs-scroll { mask-image:linear-gradient(to right, transparent var(--clear), #000 calc(var(--clear) + 32px)); }
-  .tabs-wrap.more-left.more-right .tabs-scroll { mask-image:linear-gradient(to right, transparent var(--clear),
-    #000 calc(var(--clear) + 32px), #000 calc(100% - var(--clear) - 32px), transparent calc(100% - var(--clear))); }
-  @media (hover:hover) { .tabs-wrap { --clear:28px; } }
-  /* A plain chevron: the fade to the grey of the tabs behind it gives it its contrast */
-  .tab-arrow { position:absolute; top:0; bottom:0; display:flex; align-items:center; justify-content:center;
-    width:32px; padding:0; border:0; border-radius:8px; background:transparent; color:var(--secondary-text-color);
-    cursor:pointer; --mdc-icon-size:20px; opacity:0; pointer-events:none; transition:opacity .15s; }
-  .tab-arrow[data-tabs-scroll="left"] { left:0; }
-  .tab-arrow[data-tabs-scroll="right"] { right:0; }
-  .tabs-wrap.more-left .tab-arrow[data-tabs-scroll="left"], .tabs-wrap.more-right .tab-arrow[data-tabs-scroll="right"] { opacity:1; pointer-events:auto; }
-  .tab-arrow:hover, .tab-arrow:focus-visible { background:var(--card-background-color); color:var(--primary-text-color); }
-  @media (hover:none) { .tab-arrow { display:none; } }
-  /* A tab is as wide as its name (a long one shrinks with an ellipsis), and grows when there is
-     room: a short name leaves no large empty space */
-  .tab { flex:1 0 auto; min-width:44px; max-width:180px; border:0; background:transparent; padding:7px 8px;
-    border-radius:8px; cursor:pointer; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  .tab.on { background:var(--card-background-color); box-shadow:0 1px 3px rgba(0,0,0,.25); font-weight:600; }
-  /* An icon chosen in HA, in the line of the name: the browser aligns it with the text */
-  .tab-icon { --mdc-icon-size:18px; display:inline-flex; vertical-align:middle; margin-inline-end:4px; }
-  .tab-name { vertical-align:middle; }
-  .tab-tool { flex:0 0 auto; border:0; background:transparent; padding:7px 9px; border-radius:8px; cursor:pointer;
-    color:var(--secondary-text-color); font-weight:600; }
-  .tab-tool:hover { background:var(--card-background-color); }
   .sched-menu { min-width:200px; max-width:260px; }
   .sched-menu .mi small { display:block; font-size:.85em; color:var(--secondary-text-color); }
   .sched-menu .mi.danger:not(:disabled) { color:var(--error-color,#db4437); }
@@ -152,6 +107,78 @@ export const STYLE = `
   .btn.small { padding:4px 10px; font-size:.95em; }
   .dot { display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:6px;
     background:var(--success-color,#43a047); vertical-align:middle; }
+  /* A schedule that is not active: a hollow dot */
+  .dot.off { box-sizing:border-box; background:transparent; border:1.5px solid var(--secondary-text-color); }
+  /* The header of the week: one row of controls that wraps where space runs out, the icons
+     pushed to the right */
+  /* The controls with a text are as tall as Home Assistant's chips (32 px); the icons have no
+     border, as Home Assistant's icon buttons */
+  .week-head { --chauffage-head-h:32px; display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-bottom:12px;
+    container-type:inline-size; }
+  .week-head .push { margin-left:auto; }
+  .head-btn { display:inline-flex; align-items:center; gap:6px; min-width:0; max-width:100%; height:var(--chauffage-head-h);
+    box-sizing:border-box; padding:0 12px; border:1px solid var(--divider-color); border-radius:16px;
+    background:transparent; cursor:pointer; font-size:.88em; white-space:nowrap; }
+  .head-btn .head-name { overflow:hidden; text-overflow:ellipsis; }
+  .head-btn .dot { flex:none; margin-right:0; }
+  .head-btn .caret { color:var(--secondary-text-color); font-size:.8em; }
+  .head-btn[aria-expanded="true"] { border-color:var(--primary-color); }
+  .sched-btn { font-weight:500; }
+  .week-head .chip.tool { height:var(--chauffage-head-h); padding:0 12px; box-sizing:border-box; color:var(--secondary-text-color);
+    background:transparent; }
+  .chip.tool.on, .head-icon.on { border-color:var(--primary-color); color:var(--primary-color);
+    background:rgba(3,169,244,.12); background:color-mix(in srgb, var(--primary-color) 12%, transparent); }
+  .head-icon, .panel-open { flex:none; display:inline-flex; align-items:center; justify-content:center; width:36px; height:36px;
+    box-sizing:border-box; padding:0; border:0; border-radius:50%; background:transparent;
+    color:var(--secondary-text-color); cursor:pointer; --mdc-icon-size:22px; }
+  .head-icon:hover, .head-icon:focus-visible, .panel-open:hover, .panel-open:focus-visible { color:var(--primary-color); }
+  .head-icon.loading { animation:chauffage-pulse 1s ease-in-out infinite; }
+  /* Week or Day: two buttons joined */
+  .views { flex:none; display:inline-flex; border:1px solid var(--divider-color); border-radius:16px; overflow:hidden; }
+  .views button { height:calc(var(--chauffage-head-h) - 2px); box-sizing:border-box; padding:0 12px; border:0; background:transparent; cursor:pointer;
+    color:var(--secondary-text-color); font-size:.88em; }
+  .views button[aria-pressed="true"] { color:var(--primary-color); font-weight:500;
+    background:rgba(3,169,244,.12); background:color-mix(in srgb, var(--primary-color) 12%, transparent); }
+  /* The days of the Day view: a line of their own, a chip per day, a letter on a narrow card,
+     a dot under today */
+  .day-strip { flex:1 1 100%; display:flex; gap:4px; }
+  .dchip { flex:1 1 0; min-width:0; position:relative; height:var(--chauffage-head-h); padding:0; box-sizing:border-box;
+    border:1px solid var(--divider-color); border-radius:16px; background:transparent; cursor:pointer; font-size:.88em; }
+  .dchip.on { background:var(--primary-color); border-color:var(--primary-color); color:var(--text-primary-color,#fff); font-weight:500; }
+  .dchip.today::after { content:''; position:absolute; left:50%; bottom:2px; width:4px; height:4px; margin-left:-2px;
+    border-radius:50%; background:var(--primary-color); }
+  .dchip.on.today::after { background:var(--text-primary-color,#fff); }
+  @container (max-width:419px) { .dchip .dn { display:none; } .dchip::before { content:attr(data-letter); } }
+  .head-icons { flex:none; display:inline-flex; align-items:center; gap:8px; }
+  /* The menus of the header: under their button, inside the card, scrolled when they are long */
+  .sched-menu[role="menu"], .thermo-menu { max-height:min(70vh, 480px); overflow-y:auto; }
+  .thermo-menu { box-sizing:border-box; width:min(280px, calc(100% - 16px)); min-width:0; }
+  .tm-row { display:flex; align-items:center; }
+  .tm-row .mi { flex:1; min-width:0; }
+  .mi.pick span, .mi.tm span { padding-left:0; }
+  .mi .tm-name { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .mi.tm .live { flex:0 100 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+    color:var(--secondary-text-color); font-size:.9em; }
+  /* The name keeps its room, and the mark shrinks first. A name that shrinks by a fraction of a
+     pixel draws its ellipsis: the name does not shrink, up to the row less the box */
+  .mi.tm .tm-name { flex:1 0 auto; max-width:calc(100% - 38px); }
+  .thermo-menu .mi:disabled { opacity:1; cursor:default; }
+  .box { flex:none; box-sizing:border-box; width:18px; height:18px; display:inline-flex; align-items:center; justify-content:center;
+    border:2px solid var(--secondary-text-color); border-radius:4px; color:var(--text-primary-color,#fff); font-size:12px; line-height:1; }
+  .box.on { background:var(--primary-color); border-color:var(--primary-color); }
+  .box.on::after { content:'✓'; }
+  .mi:disabled .box { opacity:.5; }
+  .tm-open { flex:none; width:40px; height:40px; display:inline-flex; align-items:center; justify-content:center; margin-right:4px;
+    padding:0; border:0; border-radius:50%; background:transparent; color:var(--secondary-text-color); cursor:pointer; }
+  .tm-open:hover, .tm-open:focus-visible { background:var(--secondary-background-color); color:var(--primary-color); }
+  .tm-open svg { width:16px; height:16px; fill:currentColor; }
+  .tm-only { flex:none; min-height:36px; padding:4px 8px; border:0; border-radius:18px; background:transparent;
+    color:var(--primary-color); cursor:pointer; font-size:.85em; }
+  .tm-only:hover, .tm-only:focus-visible { background:var(--secondary-background-color); }
+  .mi.pick .dot { flex:none; margin-right:0; }
+  .mi.pick .tag { font-size:.8em; color:var(--secondary-text-color); }
+  .mi.pick .tick { flex:none; width:1em; color:var(--primary-color); }
+  .pick-icon, .sched-icon { flex:none; --mdc-icon-size:18px; }
 
   /* Grid: day | (name) | bar | tools. Its layout follows the width of the card (a card in a
      column of a dashboard is narrow on a wide screen too) */
@@ -175,10 +202,6 @@ export const STYLE = `
   .name .mi-link { display:block; overflow:hidden; text-overflow:ellipsis; }
   .sizer, .sizer span { display:block; height:0; visibility:hidden; }
   ${LINK_STYLE}
-  .chip-open { display:inline-flex; align-items:center; justify-content:center; vertical-align:middle;
-    width:24px; height:24px; margin:-4px -8px -4px 2px; border-radius:50%; opacity:.7; cursor:pointer; }
-  .chip-open:hover { opacity:1; background:rgba(127,127,127,.25); }
-  .chip-open svg { width:15px; height:15px; fill:currentColor; }
   .th-foot { margin:12px 8px 0; font-size:.9em; }
   .th-add { margin:16px 8px 0; }
   .th-add-title { font-weight:500; margin-bottom:8px; }
@@ -270,7 +293,6 @@ export const STYLE = `
   /* Between two slots alike: faded and dashed, the mark of a cut the user made */
   .handle.same::after { opacity:.55; background:repeating-linear-gradient(to bottom, #fff 0 4px, transparent 4px 7px); box-shadow:none; }
   .handle:hover .tip, .handle.drag .tip { display:block; }
-  .chip.tool.loading { animation:chauffage-pulse 1s ease-in-out infinite; }
   @keyframes chauffage-pulse { 50% { opacity:.4; } }
   /* Measured temperature (white) and setpoint applied (yellow, with a shadow, over it and the
      handles) of the last 7 days */
@@ -428,11 +450,6 @@ export const STYLE = `
   .savebar .dirty { margin-right:auto; font-size:.9em; }
   .loading { color:var(--secondary-text-color); }
   .legend .settings-link { white-space:nowrap; }
-  .chips.with-open { position:relative; padding-right:44px; }
-  .panel-open { position:absolute; top:0; right:0; display:flex; align-items:center; justify-content:center;
-    width:36px; height:36px; border:0; border-radius:50%; background:transparent; color:var(--secondary-text-color);
-    cursor:pointer; --mdc-icon-size:22px; }
-  .panel-open:hover, .panel-open:focus-visible { background:var(--secondary-background-color); color:var(--primary-color); }
   /* Many presets stay on one line: the table scrolls sideways, the names of the thermostats stay */
   .table-wrap { overflow-x:auto; }
   /* A table wider than the screen says so: a fade and a chevron on the side with more to see, a
@@ -536,15 +553,13 @@ export const STYLE = `
     .sub { grid-template-columns:1fr 28px; }
     .scale { grid-template-columns:min(var(--day-w), 56px) 1fr 28px; }
     .ticks .minor { display:none; }
+    /* The header of a narrow card: Week or Day beside the icons, Group days on the line of the days */
+    .week-head [data-act="group-days"] { order:1; }
   }
   /* On a touch screen, the hint speaks of a finger */
   .hint .touch { display:none; }
   @media (hover:none), (pointer:coarse) {
     .hint .mouse { display:none; }
     .hint .touch { display:inline; }
-  }
-  @media (hover:none) {
-    /* A finger: the chip's ↗ gets a larger target, so a tap beside it does not pick the chip */
-    .chip-open { width:32px; height:32px; margin:-8px -10px -8px 0; }
   }
 `;
