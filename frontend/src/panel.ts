@@ -349,10 +349,12 @@ export class ChauffagePanel extends LitElement {
     setTimeout(stop, 3000);
   }
 
-  // Every scheduled thermostat, or every climate before the first one is scheduled
+  // Every scheduled thermostat, or every climate before the first one is scheduled, sorted by
+  // name as the Thermostats tab (#187)
   _thermostats(src) {
     const scheduled = Object.keys(src.weeks());
-    return scheduled.length ? scheduled : Object.keys(this.hass.states).filter((e) => e.startsWith('climate.'));
+    return (scheduled.length ? scheduled : Object.keys(this.hass.states).filter((e) => e.startsWith('climate.')))
+      .sort((a, b) => this._name(a).localeCompare(this._name(b)));
   }
 
   // The cards the page is made of, created once for the page: they keep their drafts while it

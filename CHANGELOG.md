@@ -9,6 +9,13 @@ Each entry says whether the release **migrates stored data** and what to do when
 
 ## [Unreleased]
 
+### Changed
+
+- **The panel lists the thermostats by name on every page** (#187). A schedule's page and the
+  *Presets* tab now sort the thermostats by name, as the *Thermostats* tab does. Before, they
+  showed the thermostats in the order you added them. A card on a dashboard keeps the order of
+  its configuration.
+
 ## [0.12.0-beta.1] - 2026-12-05
 
 **A beta: a shorter header for the schedule card, and a view of one day** (#181). Install it to
