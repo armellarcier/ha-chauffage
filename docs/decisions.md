@@ -1852,6 +1852,10 @@ The last row belongs to Home Assistant, which keeps these pages for admins.
   actions wait behind ⋮: open the thermostat, open its devices, forget it.
   **Amended by the UX review**: only a paused thermostat has a badge, *Paused*, the
   exception. The whole row opens the page, and *Pause* or *Control* moves to the row's ⋮ menu.
+  **Extended by #187**: a schedule's page and the *Presets* tab list the thermostats by name
+  too, by the name they show. They followed the order in which the thermostats were added, and
+  a user with nine thermostats searched for them. A dashboard card keeps the order of its
+  configuration: its user chose that order.
 - **Devices are named by their name and model everywhere**, for example "Bureau (Thermostat
   programmé)", in the ⋮ menu of the *Thermostats* tab too. The labels "Its Chauffage device" and
   "The thermostat's device" are gone: the model says which device is which.

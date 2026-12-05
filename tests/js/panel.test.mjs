@@ -443,7 +443,6 @@ describe('the Chauffage panel', () => {
       const el = await panel(setup(), '/schedules/holiday');
       const [card] = cards(el);
       assert.equal(scheduleShown(card), 'holiday');
-      assert.deepEqual($$(card, '.chip[data-climate]').map((c) => c.dataset.climate), ['climate.salon', 'climate.bureau']);
       assert.equal($(card, '.tabs'), null);
       assert.equal($(card, '[data-act="schedule-new"]'), null);
       assert.equal($(card, '[data-navigate="/chauffage/presets"]'), null); // in the panel, no link to set the presets
@@ -469,6 +468,26 @@ describe('the Chauffage panel', () => {
       assert.ok($(cards(el)[0], '.sched-menu'));
       await press();
       assert.equal($(cards(el)[0], '.sched-menu'), null);
+    });
+
+    test('lists the thermostats by name, as the Thermostats tab, not in the order they were added (#187)', async () => {
+      const [card] = cards(await panel(setup(), '/schedules/holiday'));
+      assert.deepEqual($$(card, '.chip[data-climate]').map((c) => c.dataset.climate), ['climate.bureau', 'climate.salon']);
+    });
+
+    test('the Presets tab lists the thermostats by name too (#187)', async () => {
+      const [frame] = cards(await panel(setup(), '/presets'));
+      await settle();
+      assert.deepEqual($$(frame, 'tr[data-climate]').map((tr) => tr.dataset.climate), ['climate.bureau', 'climate.salon']);
+    });
+
+    test('the panel sorts the thermostats by the name it shows, made by Home Assistant from 2025.10 (#187)', async () => {
+      const hass = setup();
+      const shownAs = { Bureau: 'Zone bureau', Salon: 'Atelier salon' };
+      hass.formatEntityName = (state) => shownAs[state.attributes.friendly_name];
+      const [frame] = cards(await panel(hass, '/presets'));
+      await settle();
+      assert.deepEqual($$(frame, 'tr[data-climate]').map((tr) => tr.dataset.climate), ['climate.salon', 'climate.bureau']);
     });
 
     test('keeps the card\'s list to copy a week, and marks today even when the schedule is not active', async () => {
