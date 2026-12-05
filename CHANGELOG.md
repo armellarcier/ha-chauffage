@@ -9,6 +9,27 @@ Each entry says whether the release **migrates stored data** and what to do when
 
 ## [Unreleased]
 
+## [0.11.3] - 2026-12-05
+
+**The panel lists the thermostats by name on every page** (#187). The card changes, the
+integration does not. No stored data is migrated.
+
+### Upgrading
+
+**From 0.11.0, 0.11.1 or 0.11.2:** update from HACS, then restart Home Assistant and reload the
+page.
+
+**From 0.10.x:** follow the upgrade steps of 0.11.0, below.
+
+To go back to 0.11.2, reinstall it from HACS. You need no backup.
+
+### Changed
+
+- **The panel lists the thermostats by name on every page** (#187). A schedule's page and the
+  *Presets* tab now sort the thermostats by name, as the *Thermostats* tab does. Before, they
+  showed the thermostats in the order you added them. A card on a dashboard keeps the order of
+  its configuration.
+
 ## [0.11.2] - 2026-12-01
 
 **The repair about the *Planned preset* sensor no longer warns everyone** (#125). No stored data
