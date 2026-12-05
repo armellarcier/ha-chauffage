@@ -443,7 +443,6 @@ describe('the Chauffage panel', () => {
       const el = await panel(setup(), '/schedules/holiday');
       const [card] = cards(el);
       assert.equal(scheduleShown(card), 'holiday');
-      assert.deepEqual(await thermostats(card), ['climate.bureau', 'climate.salon']);
       assert.equal($(card, '[data-act="schedule-menu"]'), null, 'no schedule menu: the page names the schedule');
       assert.equal($(card, '[data-act="schedule-new"]'), null);
       assert.equal($(card, '[data-navigate="/chauffage/presets"]'), null); // in the panel, no link to set the presets
@@ -480,6 +479,15 @@ describe('the Chauffage panel', () => {
       const [frame] = cards(await panel(setup(), '/presets'));
       await settle();
       assert.deepEqual($$(frame, 'tr[data-climate]').map((tr) => tr.dataset.climate), ['climate.bureau', 'climate.salon']);
+    });
+
+    test('the panel sorts the thermostats by the name it shows, made by Home Assistant from 2025.10 (#187)', async () => {
+      const hass = setup();
+      const shownAs = { Bureau: 'Zone bureau', Salon: 'Atelier salon' };
+      hass.formatEntityName = (state) => shownAs[state.attributes.friendly_name];
+      const [frame] = cards(await panel(hass, '/presets'));
+      await settle();
+      assert.deepEqual($$(frame, 'tr[data-climate]').map((tr) => tr.dataset.climate), ['climate.salon', 'climate.bureau']);
     });
 
     test('keeps the card\'s list to copy a week, and marks today even when the schedule is not active', async () => {

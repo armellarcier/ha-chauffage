@@ -5,7 +5,7 @@ import { NOTICE_RELOAD, noticeTemplate, sourceNotice } from './notices.ts';
 import { dataSource, renamedTo } from './client/snapshot.ts';
 import { commands } from './client/commands.ts';
 import { SnapshotController } from './controllers/snapshot-controller.ts';
-import { errorText } from './common.ts';
+import { errorText, thermostatName } from './common.ts';
 import { groupPreference, historyPreference, saveGroupPreference, saveHistoryPreference } from './state/preferences.ts';
 import { linksByKeyboard, roundDurationText } from './fields.ts';
 import { hvacIconTemplate, slotModesOf } from './hvac.ts';
@@ -637,8 +637,7 @@ export class ChauffagePanel extends LitElement {
   // every climate of Home Assistant to tick (none at first: Chauffage controls it at once)
   _welcome(src) {
     const t = this._t;
-    const climates = Object.keys(this.hass.states).filter((e) => e.startsWith('climate.'))
-      .sort((a, b) => this._name(a).localeCompare(this._name(b)));
+    const climates = this._thermostats(src);
     // What Chauffage does, in a sentence: the next steps come once, after the first thermostat
     const head = html`<h2>${t('welcomeTitle')}</h2><p>${t('welcomeIntro')}</p>`;
     if (!climates.length) {
@@ -657,9 +656,9 @@ export class ChauffagePanel extends LitElement {
       ${this._error ? html`<div class="error">${this._error}</div>` : nothing}`;
   }
 
+  // The name the views show, so that the panel sorts by the name on screen (#187)
   _name(climate) {
-    const state = this.hass.states[climate];
-    return (state && state.attributes.friendly_name) || climate;
+    return thermostatName(this.hass, climate);
   }
 
   async _onClick(e) {
