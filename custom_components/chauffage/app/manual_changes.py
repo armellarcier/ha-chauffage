@@ -15,6 +15,7 @@ from homeassistant.core import Event, EventStateChangedData, State, callback
 from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.util import dt as dt_util
 
+from ..const import TIMED_PRESET
 from ..domain.target import SETPOINT_TARGET_KEYS
 from ..domain.manual_change import NoChange, Resume, classify
 from ..domain.plan import Realign
@@ -71,6 +72,8 @@ class ManualChanges:
         if ignored(before) and not ignored(after):
             self._back_online(old, new, before)
             return
+        if self._timed_preset_ended(old, new):
+            return
         context = new.context
         # Changes made by the schedule, or by any automation / script, are not overrides
         if runtime.gateway.is_own(context) or context.parent_id is not None:
@@ -98,6 +101,27 @@ class ManualChanges:
         why = f"back from {old.state}" if back else "thermostat ready"
         runtime = self._runtime
         runtime.entry.async_create_task(runtime.hass, runtime.scheduler.realign(new.entity_id, why), "chauffage catch up")
+
+    @callback
+    def _timed_preset_ended(self, old: State, new: State) -> bool:
+        """A VTherm's timed preset ended (expired, or cancelled): VTherm put back by itself the
+        preset it had when the timed preset started, which may no longer be the slot's, and it
+        swallowed what Chauffage sent meanwhile. The override it made ends with it, and the
+        thermostat gets its override or its slot again."""
+        runtime = self._runtime
+        if runtime.gateway.timed_preset(old) is None or runtime.gateway.timed_preset(new) is not None:
+            return False
+        entity_id = new.entity_id
+        override = runtime.installation.overrides.get(entity_id)
+        if override is not None and override.get("ends_at") == TIMED_PRESET:
+            task = runtime.overrides.set(entity_id, None, source="thermostat", context=new.context)
+            then = "its override ends, back to its slot"
+        else:
+            task = runtime.scheduler.realign(entity_id, "timed preset ended")
+            then = "set back to its " + ("override" if override is not None else "slot")
+        _LOGGER.info("%s: its timed preset ended: %s", entity_id, then)
+        runtime.entry.async_create_task(runtime.hass, task, "chauffage timed preset ended")
+        return True
 
     @callback
     def _applied_late(self, new: State, applied: dict[str, Any]) -> None:
@@ -142,6 +166,12 @@ class ManualChanges:
             return
         target = dict(change.target)
         recorded = runtime.overrides.manual(new.entity_id, target, after)
+        timed = runtime.gateway.timed_preset(new)
+        if timed and timed["end"] and timed != runtime.gateway.timed_preset(old) \
+                and target.get("preset_mode", timed["preset"]) == timed["preset"]:
+            # A VTherm timed preset: the override lasts as long as it, not the override duration
+            recorded["end"] = dt_util.as_local(timed["end"]).replace(microsecond=0).isoformat()
+            recorded["ends_at"] = TIMED_PRESET
         if current and current.get("preset") and all(
                 target.get(key) == current["target"].get(key) for key in SETPOINT_TARGET_KEYS):
             recorded["preset"] = current["preset"]  # its setpoint is still the preset's

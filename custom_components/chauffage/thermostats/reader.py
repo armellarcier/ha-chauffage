@@ -22,6 +22,10 @@ class ThermostatReader(Protocol):
     def cause(self, state: State) -> str | None:
         """Why the thermostat protects itself: "window", "auto_start_stop", or None."""
 
+    def timed_preset(self, state: State) -> dict | None:
+        """A preset the thermostat holds for a while by itself (VTherm's timed preset): its
+        preset and its end, or None."""
+
 
 GENERIC, VTHERM_READER = GenericReader(), VThermReader()
 
@@ -42,3 +46,9 @@ def read(hass: HomeAssistant, state: State | None, hvac_control: bool = True) ->
 def cause(hass: HomeAssistant, state: State | None) -> str | None:
     """Why a thermostat protects itself: "window", "auto_start_stop", or None."""
     return _reader(hass, state.entity_id).cause(state) if state is not None else None
+
+
+def timed_preset(hass: HomeAssistant, state: State | None) -> dict | None:
+    """A preset the thermostat holds for a while by itself, then leaves on its own (VTherm's
+    timed preset): {"preset", "end"}, or None."""
+    return _reader(hass, state.entity_id).timed_preset(state) if state is not None else None

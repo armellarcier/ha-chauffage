@@ -88,6 +88,9 @@ class OverrideService:
             if not self.drop(entity_id, source, context):
                 return
             runtime.installation.changed()
+            if source != "thermostat" and runtime.gateway.timed_preset(runtime.hass.states.get(entity_id)):
+                # A VTherm keeps its timed preset whatever it is sent: end it, so the slot applies
+                await runtime.gateway.cancel_timed_preset(entity_id)
             await runtime.scheduler.apply(Resumed(entity_id, f"override ended ({source})"))
             return
         override = schema.override(override)

@@ -5,7 +5,10 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
+from homeassistant.core import State
+
 from ..domain.thermostat import is_manual_preset, preset_value, temperature_value
+from ..domain.timeline import parse_datetime
 from .generic import GenericReader
 
 
@@ -42,3 +45,13 @@ class VThermReader(GenericReader):
     def ready(self, attributes: Mapping[str, Any]) -> bool:
         """VTherm 9 and later also say when they are not ready (is_ready)."""
         return attributes.get("is_ready") is not False and super().ready(attributes)
+
+    def timed_preset(self, state: State) -> dict[str, Any] | None:
+        """VTherm's timed preset (versatile_thermostat.set_timed_preset) or its manual override
+        with a duration, while it lasts: {"preset", "end"}. VTherm keeps it whatever preset it is
+        asked meanwhile, and at its end puts back by itself the preset it had before it started,
+        not the one asked meanwhile."""
+        manager = state.attributes.get("timed_preset_manager")
+        if not isinstance(manager, Mapping) or not manager.get("is_active"):
+            return None
+        return {"preset": preset_value(manager.get("preset")), "end": parse_datetime(manager.get("end_time"))}

@@ -24,7 +24,7 @@ from ..domain.timeline import parse_datetime
 from ..domain.target import EQUAL_KEYS, Target
 from ..domain.thermostat import Thermostat, ignored, preset_value
 from ..storage.installation import Installation
-from .reader import read
+from .reader import read, timed_preset
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -58,6 +58,24 @@ class ThermostatGateway:
         """What the scheduler needs to know about a thermostat, and whether Chauffage controls its
         HVAC mode (#159)."""
         return read(self.hass, state, self._controls_hvac_mode(state.entity_id)) if state is not None else None
+
+    def timed_preset(self, state: State | None) -> dict[str, Any] | None:
+        """The preset a thermostat holds for a while by itself (VTherm's timed preset), or None."""
+        return timed_preset(self.hass, state)
+
+    async def cancel_timed_preset(self, entity_id: str) -> None:
+        """Ends a VTherm's timed preset, with Chauffage's own context: while it lasts, the VTherm
+        keeps it whatever preset it is sent."""
+        if not self.hass.services.has_service("versatile_thermostat", "cancel_timed_preset"):
+            return
+        context = Context()
+        self._own_contexts.append(context.id)
+        _LOGGER.info("%s: timed preset cancelled (schedule resumed)", entity_id)
+        try:
+            await self.hass.services.async_call("versatile_thermostat", "cancel_timed_preset",
+                                                {"entity_id": entity_id}, blocking=True, context=context)
+        except Exception as err:  # noqa: BLE001 — the schedule is sent anyway
+            _LOGGER.warning("%s: ending its timed preset failed: %s", entity_id, err)
 
     def is_own(self, context: Context) -> bool:
         """A state change Chauffage caused: not a change by hand."""

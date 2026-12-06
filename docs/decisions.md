@@ -39,6 +39,12 @@ future contributor might question.
 - **A manual change is judged against what the schedule expects**: on a thermostat driven by
   temperature, any other setpoint is an override; the thermostat reaching the expected
   temperature is not.
+- **A Versatile Thermostat's timed preset is followed, not fought.** VTherm keeps a timed preset
+  until its own end, whatever it is sent, then puts back the preset it had when the timed preset
+  started. So the override of a timed preset ends at VTherm's end, and Chauffage realigns the
+  thermostat when the timed preset ends, expired or cancelled. *Resume the schedule* cancels
+  the timed preset, because the slot would not apply otherwise. Chauffage reads the timed preset
+  in the `timed_preset_manager` attribute of VTherm, and another thermostat has none.
 - **A change by hand** (the owner, #91). A slot controls an HVAC mode and, in an HVAC mode that
   heats or cools, a setpoint. Two rules, with no exception:
   1. A change by hand of what the slot controls changes the override on that point, and keeps

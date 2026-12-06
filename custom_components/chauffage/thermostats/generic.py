@@ -32,6 +32,11 @@ class GenericReader:
     # Whether the thermostat keeps the setpoint asked while off, and starts again on it
     keeps_setpoint_while_off = False
 
+    def timed_preset(self, state: State) -> dict[str, Any] | None:
+        """A preset the thermostat holds for a while by itself, then leaves on its own: none on a
+        plain climate entity."""
+        return None
+
     def asked(self, attributes: Mapping[str, Any]) -> tuple[str | None, str | None, float | None]:
         """The HVAC mode, the preset and the setpoint the thermostat was asked for. The HVAC mode
         is None: the state says it."""
