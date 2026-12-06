@@ -701,7 +701,9 @@ export class ChauffagePanel extends LitElement {
         await commands(this.hass).forget(route.id);
         return openPanel('thermostats');
       }
-      if ('sheetSave' in ds) return await this._saveSheet(route.id);
+      // Its weeks are saved for the thermostat of the page as built: a link may have changed the
+      // address since (the setpoint link of a slot), and the page stays while weeks are not saved
+      if ('sheetSave' in ds) return await this._saveSheet(this._page.route.id);
       if ('sheetCancel' in ds) return this._discardSheet();
       // Leaving the sheet with weeks not saved yet: the save bar asks first
       if ('leaveStay' in ds) {
@@ -711,7 +713,7 @@ export class ChauffagePanel extends LitElement {
       if ('leaveDiscard' in ds || 'leaveSave' in ds) {
         const leave = this._leave;
         this._leave = null;
-        if ('leaveSave' in ds) await this._saveSheet(route.id);
+        if ('leaveSave' in ds) await this._saveSheet(this._page.route.id);
         else this._discardSheet();
         if (!this._dirtyWeeks().length && leave) leave();
         return undefined;

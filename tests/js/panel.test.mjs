@@ -787,6 +787,21 @@ describe('the Chauffage panel', () => {
       assert.equal($(el, '.sheet-savebar'), null);
     });
 
+    test('its Save still saves the thermostat of the page once a link changed the address, as the setpoint link of a slot does', async () => {
+      const hass = setup();
+      const el = await panel(hass, '/thermostats/climate.salon');
+      $(el, '[data-copy-menu="normal"]').click(); await settle();
+      $(el, '.copy-menu [data-copy-to="away"]').click(); await settle();
+      // Internal: the address a link sets (/chauffage/presets?thermostat=…); the page keeps its weeks not saved
+      el.route = { prefix: '/chauffage', path: '/presets' }; await settle();
+      assert.equal(text($(el, '.sheet-savebar .dirty')), 'Non enregistré : Absent');
+      $(el, '.sheet-savebar [data-sheet-save]').click(); await settle();
+      await tick();
+      const saves = hass.events.filter((m) => m.type === 'chauffage/weeks/save');
+      assert.deepEqual(saves.map((m) => [Object.keys(m.weeks), Object.keys(m.revisions)]), [[['climate.salon'], ['climate.salon']]]);
+      assert.equal($(el, '.sheet-savebar .error'), null);
+    });
+
     test('its Save refused because the weeks changed elsewhere: the bar says so and keeps the edits', async () => {
       const reply = (msg) => {
         if (msg.type === 'chauffage/weeks/save') throw Object.assign(new Error('stale'), { code: 'stale' });

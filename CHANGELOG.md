@@ -9,6 +9,13 @@ Each entry says whether the release **migrates stored data** and what to do when
 
 ## [Unreleased]
 
+### Fixed
+
+- **A thermostat's page saves its weeks again after the setpoint link of a slot.** The link
+  opens the *Presets* tab. While weeks were not saved, the page stayed, but *Save* failed with
+  "not a climate entity: undefined", and leaving the page lost the edits. *Save* now saves the
+  weeks of the thermostat on the page.
+
 ## [0.12.0-beta.2] - 2026-12-05
 
 **A beta: the panel lists the thermostats by name on every page** (#187), as 0.11.3 does. The
