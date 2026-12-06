@@ -9,6 +9,14 @@ Each entry says whether the release **migrates stored data** and what to do when
 
 ## [Unreleased]
 
+### Fixed
+
+- **A Versatile Thermostat's timed preset is followed.** Its override now ends with the timed
+  preset, not after the override duration. When the timed preset ends, the thermostat gets its
+  slot again. Before, VTherm put back the preset it had when the timed preset started, and the
+  room could keep that preset until the next slot change. *Resume the schedule* now also
+  cancels the timed preset. No stored data is migrated.
+
 ## [0.12.0-beta.2] - 2026-12-05
 
 **A beta: the panel lists the thermostats by name on every page** (#187), as 0.11.3 does. The

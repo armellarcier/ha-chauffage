@@ -95,6 +95,7 @@ from ..const import (
     DURATION,
     NEXT_SLOT,
     NO_NEXT_SLOT,
+    TIMED_PRESET,
     NO_PRESET_MODES,
     OFF,
     PRESET_NAMES,
@@ -104,7 +105,7 @@ from ..domain.preset import Preset
 from ..domain.slot import Day, Slot, Week
 from ..domain.target import Target
 
-OVERRIDE_ENDS = (DURATION, NEXT_SLOT, NO_NEXT_SLOT)  # the rules that choose the end of an override
+OVERRIDE_ENDS = (DURATION, NEXT_SLOT, NO_NEXT_SLOT, TIMED_PRESET)  # the rules that choose the end of an override
 HHMM = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
 DEFAULT_DAY = [["00:00", "eco"]]
 COLOR = re.compile(r"^#[0-9a-fA-F]{6}$")
