@@ -9,6 +9,14 @@ Each entry says whether the release **migrates stored data** and what to do when
 
 ## [Unreleased]
 
+### Added
+
+- **The condition of a thermostat.** In the settings of a thermostat, write a template and choose
+  a preset. While the template is false, the thermostat follows this preset instead of its week.
+  For example, a towel radiator heats only while you are at home. An override still wins. See
+  [Activation rules](docs/activation-rules.md#the-condition-of-a-thermostat). No stored data is
+  migrated: a thermostat without a condition behaves as before.
+
 ## [0.12.0-beta.2] - 2026-12-05
 
 **A beta: the panel lists the thermostats by name on every page** (#187), as 0.11.3 does. The

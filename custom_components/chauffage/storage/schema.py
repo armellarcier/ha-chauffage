@@ -50,6 +50,9 @@ The stored data, as plain JSON-compatible dictionaries:
                              mode (#159), whatever the house's setting says (optional: absent,
                              the thermostat follows the house). Without control, its slots and
                              its override hold no HVAC mode
+        condition:           {"template": "{{ … }}", "preset": preset id}: while the template is
+                             false, the thermostat follows this preset instead of its week
+                             (optional: absent, it always follows its week)
         revision:            increases on every change of its weeks: a card saves against it, so
                              that two cards cannot overwrite each other's changes
     renamed:         {former climate entity id: current one}: a thermostat renamed in Home
@@ -210,6 +213,23 @@ def mapping(raw: Any, preset_ids: set[str]) -> dict[str, dict[str, Any]]:
         except InvalidData as err:
             raise InvalidData(f"{preset_id}: {err}") from err
     return out
+
+
+def condition(raw: Any, preset_ids: set[str]) -> dict[str, str] | None:
+    """The condition of one thermostat: a template and the preset it follows while the template
+    is false. None (or an empty template): no condition. The template's syntax is checked by the
+    caller, which has Home Assistant."""
+    if raw is None:
+        return None
+    if not isinstance(raw, dict):
+        raise InvalidData("a condition must be a dictionary")
+    template = str(raw.get("template") or "").strip()
+    if not template:
+        return None
+    preset_id = raw.get("preset")
+    if preset_id not in preset_ids:
+        raise InvalidData(f"unknown preset: {preset_id}")
+    return {"template": template, "preset": preset_id}
 
 
 def preset(raw: Any, taken_ids: set[str]) -> Preset:

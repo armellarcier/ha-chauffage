@@ -33,6 +33,9 @@ chauffage/presets/set        {presets, replacements}: the presets, each with its
 chauffage/mapping/set        {entity_id, mapping}: what the presets mean for one thermostat
                              ({preset id: {"preset_mode": climate preset} | {"temperature": …},
                              with an optional "cool_temperature", fan and vanes}; {} = defaults)
+chauffage/condition/set      {entity_id, condition | null}: a thermostat's condition
+                             ({"template", "preset"}): while the template is false, it follows
+                             the preset instead of its week (null or an empty template: none)
 chauffage/rules/set          {rules, default_schedule}: the activation rules ([{"template", "schedule"}],
                              the first that applies wins; schedule null: the template gives it) and
                              the schedule when none applies (or null)
@@ -82,7 +85,7 @@ from .app.schedules import StaleRevision
 @callback
 def async_register(hass: HomeAssistant) -> None:
     for command in (ws_subscribe, ws_save_weeks, ws_set_override, ws_activate_schedule, ws_set_schedules,
-                    ws_set_presets, ws_set_mapping, ws_set_thermostat, ws_forget_thermostat,
+                    ws_set_presets, ws_set_mapping, ws_set_condition, ws_set_thermostat, ws_forget_thermostat,
                     ws_set_rules, ws_preview_rules, ws_preview_preset, ws_history, ws_set_settings,
                     ws_set_hvac_mode_control):
         websocket_api.async_register_command(hass, command)
@@ -330,6 +333,17 @@ async def ws_set_presets(hass: HomeAssistant, connection: websocket_api.ActiveCo
 @websocket_api.async_response
 async def ws_set_mapping(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
     await _run(hass, connection, msg, lambda runtime: runtime.schedules.set_mapping(msg["entity_id"], msg["mapping"]))
+
+
+@websocket_api.websocket_command({
+    vol.Required("type"): "chauffage/condition/set",
+    vol.Required("entity_id"): str,
+    vol.Required("condition"): vol.Any(None, dict),
+})
+@require_access(_thermostat(SET_UP))
+@websocket_api.async_response
+async def ws_set_condition(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    await _run(hass, connection, msg, lambda runtime: runtime.conditions.set(msg["entity_id"], msg["condition"]))
 
 
 @websocket_api.websocket_command({

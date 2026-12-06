@@ -6,6 +6,8 @@
   thermostat applies late (battery valve) does not (manual_changes.py);
 - activation rules: their templates are tracked, and a change of their outcome activates a
   schedule (rule_engine.py);
+- the condition of each thermostat: its template is tracked, and while it is false the thermostat
+  follows its condition's preset instead of its week (conditions.py);
 - scheduled thermostats: kept whatever the cards show, paused or forgotten on purpose; a repair
   proposes to forget one whose entity is gone, a renamed one is followed (thermostat_registry.py).
 
@@ -32,6 +34,7 @@ from ..history import TemperatureHistory
 from ..store import ChauffageStore
 from ..storage.installation import Installation
 from ..thermostats.gateway import ThermostatGateway
+from .conditions import Conditions
 from .learner import Learner
 from .manual_changes import ManualChanges
 from .overrides import OverrideService
@@ -64,6 +67,7 @@ class ChauffageRuntime:
         self.scheduler = Scheduler(self)
         self.schedules = Schedules(self)
         self.rules = RuleEngine(self)
+        self.conditions = Conditions(self)
         self.registry = ThermostatRegistry(self)
         self.read_model = SnapshotBuilder(self)
         self._unsubs: list[Callable[[], None]] = []
@@ -102,6 +106,8 @@ class ChauffageRuntime:
         self.registry.check_planned_preset()  # once the automations and scripts are loaded
         self.rules.track()
         await self.rules.follow()
+        self.conditions.track()
+        await self.conditions.follow(apply=False)
         await self.scheduler.apply(Forced("Home Assistant started"))
 
     @callback
@@ -111,6 +117,7 @@ class ChauffageRuntime:
         self._unsubs.clear()
         self.manual_changes.stop()
         self.rules.stop()
+        self.conditions.stop()
 
     async def _tick(self, now: datetime) -> None:
         await self.scheduler.tick(now)

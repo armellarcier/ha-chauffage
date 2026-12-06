@@ -80,9 +80,14 @@ class Plan:
     use_presets: bool = True
     # {thermostat: the fan and the vanes it had before a slot or an override chose others}
     own_settings: dict[str, dict[str, str]] = field(default_factory=dict)
+    # {thermostat: preset} whose condition is false: it follows this preset all week instead
+    held: dict[str, str] = field(default_factory=dict)
 
     def week(self, entity_id: str) -> list[list[list[str]]] | None:
-        """The thermostat's week in the active schedule (None: none, or not 7 days)."""
+        """The thermostat's week in the active schedule (None: none, or not 7 days). A thermostat
+        whose condition is false: its condition's preset, all week."""
+        if entity_id in self.held and entity_id in self.weeks:
+            return [[["00:00", self.held[entity_id]]] for _ in range(7)]
         week = self.weeks.get(entity_id, {}).get(self.schedule)
         return week if week and len(week) == 7 else None
 

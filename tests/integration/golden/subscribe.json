@@ -279,6 +279,9 @@
   "thermostats": {
     "climate.atelier": {
       "cause": null,
+      "condition": null,
+      "condition_error": null,
+      "held": null,
       "hvac_mode_control": null,
       "own_settings": {
         "fan_mode": "auto"
@@ -288,6 +291,9 @@
     },
     "climate.bureau": {
       "cause": null,
+      "condition": null,
+      "condition_error": null,
+      "held": null,
       "hvac_mode_control": null,
       "own_settings": {},
       "paused": true,
@@ -295,6 +301,9 @@
     },
     "climate.chambre": {
       "cause": null,
+      "condition": null,
+      "condition_error": null,
+      "held": null,
       "hvac_mode_control": null,
       "own_settings": {},
       "paused": false,
@@ -302,6 +311,9 @@
     },
     "climate.cuisine": {
       "cause": null,
+      "condition": null,
+      "condition_error": null,
+      "held": null,
       "hvac_mode_control": null,
       "own_settings": {},
       "paused": false,
@@ -309,6 +321,9 @@
     },
     "climate.salon": {
       "cause": null,
+      "condition": null,
+      "condition_error": null,
+      "held": null,
       "hvac_mode_control": null,
       "own_settings": {},
       "paused": false,

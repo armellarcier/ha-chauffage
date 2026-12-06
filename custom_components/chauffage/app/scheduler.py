@@ -32,7 +32,8 @@ class Scheduler:
         self._last_tick = dt_util.now()  # the realignment at the start covers the time before
 
     def plan(self) -> Plan:
-        """What the active thermostats follow: paused ones are left out."""
+        """What the active thermostats follow: paused ones are left out. A thermostat whose condition
+        is false follows its condition's preset."""
         runtime = self._runtime
         installation = runtime.installation
         return Plan(
@@ -43,6 +44,7 @@ class Scheduler:
             installation.overrides,
             runtime.settings.use_presets,
             {entity_id: own for entity_id in installation.active if (own := runtime.gateway.own_settings(entity_id))},
+            {entity_id: preset for entity_id, preset in runtime.conditions.held.items() if entity_id in installation.active},
         )
 
     def needs(self, entity_id: str, target: Target, current: Thermostat | None,

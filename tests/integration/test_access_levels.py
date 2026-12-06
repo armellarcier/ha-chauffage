@@ -37,6 +37,8 @@ def commands(bench: Bench) -> dict[str, tuple[str, dict]]:
                                                    "weeks": {"climate.cuisine": {"normal": [WEEKDAY] * 7}}}),
         "set the presets": ("set_up", {"type": "chauffage/presets/set", "presets": bench.presets()}),
         "set a thermostat's presets": ("set_up", {"type": "chauffage/mapping/set", "entity_id": "climate.salon", "mapping": {}}),
+        "set a thermostat's condition": ("set_up", {"type": "chauffage/condition/set", "entity_id": "climate.salon",
+                                                    "condition": None}),
         "write the rules": ("set_up", {"type": "chauffage/rules/set", "rules": [], "default_schedule": None}),
         "try the rules": ("set_up", {"type": "chauffage/rules/preview", "rules": []}),
         "change the settings of overrides": ("set_up", {"type": "chauffage/settings/set", "manual_override_end": "next_slot"}),

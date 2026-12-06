@@ -91,9 +91,14 @@ class SnapshotBuilder:
             # card then does not read VTherm's attributes
             # own_settings: the fan and the vanes it gets back from a slot that sets none
             # hvac_mode_control: its own setting (None: it follows the house, #159)
+            # condition: its template and preset (None: none); held: the preset it follows now as
+            # its condition is false (None: its week); condition_error: why its template fails
             "thermostats": {e: {"paused": t["paused"], "revision": t["revision"], "cause": cause(hass, hass.states.get(e)),
                                 "own_settings": self._runtime.gateway.own_settings(e),
-                                "hvac_mode_control": self._runtime.installation.own_hvac_mode_control(e)}
+                                "hvac_mode_control": self._runtime.installation.own_hvac_mode_control(e),
+                                "condition": self._runtime.installation.condition(e),
+                                "held": self._runtime.conditions.held.get(e),
+                                "condition_error": self._runtime.conditions.errors.get(e)}
                             for e, t in self._runtime.installation.scheduled.items()},
             "hvac_mode_control": self._runtime.settings.hvac_mode_control,
             "mappings": self._runtime.installation.mappings,
@@ -171,6 +176,8 @@ class SnapshotBuilder:
         differ from one that says nothing. `thermostat`: the thermostat as read by the caller,
         else read here."""
         week = self._runtime.installation.thermostats.get(entity_id, {}).get("weeks", {}).get(self._runtime.installation.active_schedule)
+        if week and entity_id in self._runtime.conditions.held:  # its condition is false: its preset
+            week = [[["00:00", self._runtime.conditions.held[entity_id]]] for _ in range(7)]
         if not week:
             return None, None, None
         thermostat = thermostat or self._runtime.gateway.read(self._runtime.hass.states.get(entity_id))

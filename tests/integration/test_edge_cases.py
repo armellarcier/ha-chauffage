@@ -168,6 +168,7 @@ async def test_set_override_on_a_thermostat_that_does_not_answer(bench: Bench):
     {"type": "chauffage/schedule/activate", "schedule": "normal"},
     {"type": "chauffage/presets/set", "presets": []},
     {"type": "chauffage/mapping/set", "entity_id": "climate.salon", "mapping": {}},
+    {"type": "chauffage/condition/set", "entity_id": "climate.salon", "condition": None},
 ])
 async def test_the_api_without_the_integration(bench: Bench, ws_client, command):
     await start(bench)

@@ -892,6 +892,21 @@ future contributor might question.
   **Amended by the UX review**: saving the rules applies them only when what they give changes, as
   when their entities change. A schedule chosen by hand stays if the outcome is the same. Two
   testers lost a *Holiday* chosen by hand when they edited a rule.
+- **The condition of a thermostat: one template and one preset per thermostat**, not a condition
+  per slot or per schedule as some schedulers have. Users of Scheduler asked for its conditions
+  ("only when I am at home", "only when the alarm is off"). A condition per slot would make each
+  slot harder to read and to copy. One condition per thermostat covers these cases: while the
+  template is false, the thermostat follows the preset, all day. Activation rules stay for the
+  whole house.
+  - **An override still wins.** A change by hand is decided now, a condition is planned. The
+    thermostat follows its condition again when the override ends.
+  - **A template that fails counts as true**, unlike an activation rule. The thermostat then
+    follows its week: a typo never leaves a room on frost protection.
+  - **The thermostat's week is not changed.** The plan gives a thermostat whose condition is
+    false a week of its preset (`Plan.held`). So the planned preset, the next change and the
+    card's sensors say what the thermostat really does.
+  - **Tracked as the activation rules** (`async_track_template_result`): a change of the outcome
+    sets the thermostats at once (`Realign`, logged as "condition false" or "condition true").
 
 ## Scheduled thermostats
 

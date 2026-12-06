@@ -110,6 +110,11 @@ export function makeSnapshot(hass, raw, available: boolean) {
     hvacModeControl: () => !d || d.hvac_mode_control !== false,
     ownHvacModeControl,
     controlsHvacMode: (climate) => ownHvacModeControl(climate) ?? (!d || d.hvac_mode_control !== false),
+    // A thermostat's condition ({ template, preset }, or null), the preset it follows now as its
+    // condition is false (null: its week), and why its template fails (null: it does not)
+    condition: (climate) => (d && d.thermostats && d.thermostats[climate] && d.thermostats[climate].condition) || null,
+    held: (climate) => (d && d.thermostats && d.thermostats[climate] && d.thermostats[climate].held) || null,
+    conditionError: (climate) => (d && d.thermostats && d.thermostats[climate] && d.thermostats[climate].condition_error) || null,
     scheduled: () => Object.keys((d && d.thermostats) || {}),
     renamed: () => (d && d.renamed) || {},
     // Saves against the revision of each thermostat sent (null: not scheduled when loaded)

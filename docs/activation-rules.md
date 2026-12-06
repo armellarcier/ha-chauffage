@@ -79,3 +79,37 @@ writes the schedule of the event that started last into a text helper.
 
 The blueprint sees a new or edited event every five minutes by default. For an online calendar,
 choose fifteen minutes, because an online calendar only syncs at that pace.
+
+## The condition of a thermostat
+
+An activation rule switches the schedule of the whole house. To change what one thermostat does,
+give the thermostat a condition. **While the condition is false, the thermostat follows one
+preset instead of its week.** When the condition is true again, the thermostat goes back to its
+slot at once.
+
+For example, the towel radiator of the shower only heats when you are at home:
+
+| Template | Preset while false |
+|---|---|
+| `{{ is_state('person.alex', 'home') and not is_state('alarm_control_panel.home', 'armed_away') }}` | *Frost protection* |
+
+### 1. Write the condition
+
+1. In the Chauffage panel, open the *Thermostats* tab, then the thermostat's page.
+2. Tap ⚙, then fill in the *Condition* section: the template, and the preset to follow while the
+   template is false.
+3. Tap *Save*.
+
+The section says whether the condition is true now, and which preset the thermostat follows.
+Who may change a condition depends on the [access level](panel.md#who-may-change-what), as the
+thermostat's presets.
+
+### 2. What the condition changes
+
+- **An override still wins.** If you change the thermostat by hand while its condition is false,
+  the override lasts as usual. Then the thermostat follows the preset of its condition.
+- **A template that fails counts as true.** The thermostat follows its week, and the section
+  shows the error.
+- **A paused thermostat** stays as it is, whatever its condition.
+
+To remove the condition, tap *Remove the condition*, or save an empty template.

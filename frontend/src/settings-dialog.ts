@@ -120,6 +120,21 @@ const SETTINGS_CSS = `
   .off-end-title { margin:14px 0 4px; font-size:14px; font-weight:500; }
   .override-settings { margin-top:16px; }
   .hvac-settings h3 { margin:12px 0 4px; font-size:16px; font-weight:500; }
+  /* The condition of a thermostat: a template as code, a preset, and its buttons, a finger wide */
+  .condition-settings { margin-top:16px; }
+  .condition-settings h3 { margin:12px 0 4px; font-size:16px; font-weight:500; }
+  .condition-settings .note { margin:4px 0 8px; font-size:13px; line-height:1.4; color:var(--secondary-text-color); }
+  .condition-settings .saved { color:var(--success-color, #43a047); font-size:14px; }
+  .condition-settings .field-label { display:block; margin:8px 0 4px; font-weight:500; }
+  .condition-settings textarea.template { box-sizing:border-box; width:100%; min-height:72px; padding:8px; font-family:var(--code-font-family, monospace);
+    font-size:14px; border:1px solid var(--divider-color); border-radius:8px; background:var(--card-background-color, transparent); color:inherit; resize:vertical; }
+  .condition-settings select { ${FIELD_BOX} min-height:44px; }
+  .condition-settings .condition-state { color:var(--primary-text-color); }
+  .condition-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:8px; }
+  .condition-actions .button { min-height:44px; padding:0 16px; border:0; border-radius:22px; font:inherit; font-weight:500; cursor:pointer;
+    background:var(--primary-color); color:var(--text-primary-color, #fff); }
+  .condition-actions .button.text { background:transparent; color:var(--primary-color); }
+  .condition-actions .button:disabled { opacity:.5; cursor:default; }
   .hvac-settings .note { margin:4px 0 8px; font-size:13px; line-height:1.4; color:var(--secondary-text-color); }
   ${HVAC_ASK_STYLE}
   /* The duration: a stepped field, the same as the end of an override */
@@ -162,6 +177,11 @@ export class ChauffageSettingsDialog extends LitElement {
   _hvacError: string | null = null;
   // The settings of one thermostat (#159): its entity id, else the house's settings
   _thermostat: string | null = null;
+  // Its condition as edited ({ template, preset }), until saved; null: as the integration has it
+  _conditionDraft: { template: string; preset: string } | null = null;
+  _conditionBusy = false;
+  _conditionError: string | null = null;
+  _conditionSaved = false;
   _stopLeave: (() => void) | null = null;
   _unlisten: (() => void) | null = null;
   // Its own history entry (without Home Assistant's dialog manager): Back closes it
@@ -225,6 +245,10 @@ export class ChauffageSettingsDialog extends LitElement {
     this._hvacAsk = null;
     this._hvacError = null;
     this._hvacBusy = false;
+    this._conditionDraft = null;
+    this._conditionBusy = false;
+    this._conditionError = null;
+    this._conditionSaved = false;
     seenNewSetting(this.hass);
     this._unlisten = client.listen(() => this.requestUpdate());
     // Home Assistant's own dialog when the page has it, else the browser's. Home Assistant's
@@ -337,7 +361,7 @@ export class ChauffageSettingsDialog extends LitElement {
 
   _body() {
     const src = dataSource(this.hass);
-    if (this._thermostat) return html`<div class="body">${this._hvacSettings(src)}</div>`;
+    if (this._thermostat) return html`<div class="body">${this._hvacSettings(src)}${this._conditionSettings(src)}</div>`;
     // Control the HVAC mode first (the owner's decision, #159)
     return html`<div class="body">${this._hvacSettings(src)}${this._overrideSettings(src)}${this._accessSettings(src)}${this._foot()}</div>`;
   }
@@ -417,6 +441,60 @@ export class ChauffageSettingsDialog extends LitElement {
             @change=${() => chooseHvacControl(this, values[value], climate)}>
           <span class="choice-label">${label}</span></label>`)}</div>
         <p class="note">${t('hvacControlHelp')}</p>${hvacAskTemplate(this)}</section>`;
+  }
+
+  // The section *Condition* of one thermostat: a template, and the preset it follows while the
+  // template is false. Saved by its button; what the thermostat follows now, as the integration
+  // says it
+  _conditionSettings(src) {
+    const t = this._t;
+    const climate = this._thermostat;
+    const presets = src.presets();
+    const saved = src.condition(climate);
+    const draft = this._conditionDraft || { template: saved ? saved.template : '', preset: saved ? saved.preset : (presets.find((p) => p.id === 'frost') || presets[0] || { id: '' }).id };
+    const disabled = !src.editable || this._conditionBusy;
+    const name = (id) => (presets.find((p) => p.id === id) || { name: id }).name;
+    const error = src.conditionError(climate);
+    const held = src.held(climate);
+    const state = !saved ? null
+      : error ? t('conditionFails', { error })
+      : held ? t('conditionFalse', { preset: name(held) })
+      : t('conditionTrue');
+    const edit = (change) => { this._conditionDraft = { ...draft, ...change }; this._conditionSaved = false; this.requestUpdate(); };
+    return html`<section class="condition-settings"><div class="section-head"><h3>${t('conditionTitle')}</h3>${
+        this._conditionSaved ? html`<span class="saved" role="status">${t('saved')}</span>` : nothing}</div>
+        <p class="note">${t('conditionIntro')}</p>
+        <label class="field-label" for="condition-template">${t('conditionTemplate')}</label>
+        <textarea id="condition-template" class="template" rows="3" spellcheck="false" data-condition-template
+          .value=${live(draft.template)} .disabled=${disabled} placeholder="{{ is_state('person.me', 'home') }}"
+          @input=${(e) => edit({ template: e.target.value })}></textarea>
+        <label class="field-label" for="condition-preset">${t('conditionPreset')}</label>
+        <select id="condition-preset" data-condition-preset .disabled=${disabled} @change=${(e) => edit({ preset: e.target.value })}>
+          ${presets.map((p) => html`<option value=${p.id} ?selected=${p.id === draft.preset}>${p.name}</option>`)}</select>
+        ${state ? html`<p class="note condition-state" data-condition-state>${state}</p>` : nothing}
+        ${this._conditionError ? html`<div class="error" role="alert">${this._conditionError}</div>` : nothing}
+        <div class="condition-actions">
+          <button class="button" data-condition-save .disabled=${disabled}
+            @click=${() => this._saveCondition(draft.template.trim() ? { template: draft.template, preset: draft.preset } : null)}>${t('conditionSave')}</button>
+          ${saved ? html`<button class="button text" data-condition-remove .disabled=${disabled}
+            @click=${() => this._saveCondition(null)}>${t('conditionRemove')}</button>` : nothing}
+        </div></section>`;
+  }
+
+  async _saveCondition(condition) {
+    this._conditionBusy = true;
+    this._conditionError = null;
+    this._conditionSaved = false;
+    this.requestUpdate();
+    try {
+      await commands(this.hass).setCondition(this._thermostat, condition);
+      this._conditionDraft = null;
+      this._conditionSaved = true;
+    } catch (err) {
+      this._conditionError = errorText(this._t, err);
+    }
+    this._conditionBusy = false;
+    this.requestUpdate();
   }
 
   // The section *Access level* (#99): what users who are not admins may change. Admins only: a

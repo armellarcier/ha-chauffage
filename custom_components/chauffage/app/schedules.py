@@ -97,6 +97,9 @@ class Schedules:
         for preset_id in removed & used:
             if replacements.get(preset_id) not in taken:
                 raise InvalidData(f"{preset_id} is used in the weeks: choose a replacement")
+        for condition in installation.conditions.values():
+            if condition["preset"] in removed and replacements.get(condition["preset"]) not in taken:
+                raise InvalidData(f"{condition['preset']} is used in a condition: choose a replacement")
         if removed & used:
             # Only the thermostats that used a removed preset: the others' weeks do not change
             affected = {e: w for e, w in installation.weeks.items() if removed & set(schema.used_presets({e: w}))}
@@ -110,8 +113,12 @@ class Schedules:
         for t in installation.thermostats.values():
             for preset_id in removed:
                 t["mapping"].pop(preset_id, None)
+        for entity_id, condition in installation.conditions.items():
+            if condition["preset"] in removed:
+                installation.set_condition(entity_id, {**condition, "preset": replacements[condition["preset"]]})
         installation.presets = new_presets
         installation.changed()
+        await self._runtime.conditions.follow(apply=False)
         await self._runtime.scheduler.apply(Forced("presets changed"))
 
     def _refuse_lost_temperature(self, preset: dict[str, Any]) -> None:

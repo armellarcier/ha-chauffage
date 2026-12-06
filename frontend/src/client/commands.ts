@@ -29,6 +29,8 @@ export function commands(hass) {
     // Create, rename, move, delete schedules: [{ id, name? } | { name, copy_of? }]
     setSchedules: (list, revision) => call({ type: 'chauffage/schedules/set', schedules: list, ...(revision != null ? { revision } : {}) }),
     setMapping: (climate, mapping) => call({ type: 'chauffage/mapping/set', entity_id: climate, mapping }),
+    // A thermostat's condition: { template, preset }, or null for none
+    setCondition: (climate, condition) => call({ type: 'chauffage/condition/set', entity_id: climate, condition }),
     setPresets: (presets, replacements) => call({ type: 'chauffage/presets/set', presets, replacements }),
     setRules: (rules, defaultSchedule) => call({ type: 'chauffage/rules/set', rules, default_schedule: defaultSchedule }),
     // The setting Control the HVAC mode (#159), for the house (`climate` null) or one thermostat

@@ -93,6 +93,23 @@ class Installation:
         else:
             self.thermostats[entity_id]["hvac_mode_control"] = value
 
+    def condition(self, entity_id: str) -> dict[str, str] | None:
+        """A thermostat's condition: the template and the preset it follows while the template is
+        false. None: it always follows its week."""
+        return self.thermostats.get(entity_id, {}).get("condition")
+
+    @property
+    def conditions(self) -> dict[str, dict[str, str]]:
+        """{thermostat: condition} of the scheduled thermostats that have one."""
+        return {entity_id: c for entity_id in self.scheduled if (c := self.condition(entity_id))}
+
+    def set_condition(self, entity_id: str, condition: dict[str, str] | None) -> None:
+        """None: the thermostat always follows its week again."""
+        if condition is None:
+            self.thermostats[entity_id].pop("condition", None)
+        else:
+            self.thermostats[entity_id]["condition"] = condition
+
     @property
     def weeks(self) -> dict[str, dict[str, Any]]:
         """{thermostat: {schedule id: week}}, the thermostats' own dictionaries."""
