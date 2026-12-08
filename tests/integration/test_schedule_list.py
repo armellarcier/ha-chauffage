@@ -49,6 +49,13 @@ async def test_a_new_installation_in_french_too(bench: Bench):
     assert bench.schedule_list() == [("normal", "Normal")]
 
 
+async def test_a_new_installation_in_russian_keeps_the_id_normal(bench: Bench):
+    """A Cyrillic name would give the id "schedule" (and switch.chauffage_schedule_schedule)."""
+    bench.hass.config.language = "ru"
+    await bench.setup(schedules=None)
+    assert bench.schedule_list() == [("normal", "Normal")]
+
+
 async def test_an_existing_installation_keeps_its_schedules(bench: Bench):
     await start(bench)
     assert bench.schedule_list() == [("normal", "Normal"), ("away", "Away"), ("holiday", "Holiday")]

@@ -567,10 +567,11 @@ bêta sur une vraie installation avant la version finale.
 
 ## Traductions
 
-La carte parle anglais et français. La carte suit le profil de l'utilisateur Home Assistant
+La carte parle anglais, français et russe. La carte suit le profil de l'utilisateur Home Assistant
 (`hass.locale`) :
 
-- la **langue** : le français pour toute langue `fr*`, et l'anglais sinon ;
+- la **langue** : le français pour toute langue `fr*`, le russe pour toute langue `ru*`, et
+  l'anglais sinon ;
 - le **format de l'heure** (12 ou 24 heures), le **format des nombres** (le séparateur décimal)
   et le **premier jour de la semaine** ;
 - l'unité de température de la configuration de Home Assistant.
@@ -592,16 +593,25 @@ L'option `language` de la carte permet d'imposer une langue.
 ### Les textes de l'intégration
 
 Les textes de l'intégration utilisent les fichiers de traduction de Home Assistant :
-`strings.json` (l'anglais, la source), `translations/en.json` et `translations/fr.json`.
-Donnez-leur les mêmes clés. Ces textes sont par exemple le flux de configuration, les entités,
-les services, les réparations et les erreurs.
+`strings.json` (l'anglais, la source), et un fichier par langue dans `translations/`, par
+exemple `translations/fr.json`. Donnez-leur les mêmes clés et les mêmes variables :
+`test_hvac_mode.py` le vérifie. Ces textes sont par exemple le flux de configuration, les
+entités, les services, les réparations et les erreurs.
+
+Home Assistant ne traduit pas quelques textes. L'intégration les garde donc dans des tables par
+langue : le journal (`logbook.py`), la liste des changements dans les options
+(`config_flow.py`), et les noms des préréglages par défaut et le modèle de l'appareil
+(`const.py`).
 
 ### Ajouter une langue
 
 1. Copiez `frontend/src/i18n/en.ts` dans un fichier au nom de la langue, et traduisez ses textes.
 2. Ajoutez la langue à `I18N`, dans `frontend/src/i18n/index.ts`.
 3. Complétez `resolveLanguage`, dans `frontend/src/i18n/locale.ts`.
-4. Lancez `scripts/test.sh js`.
+4. Copiez `custom_components/chauffage/translations/en.json` dans un fichier au nom de la
+   langue, et traduisez ses textes.
+5. Ajoutez la langue aux tables de `logbook.py`, `config_flow.py` et `const.py`.
+6. Lancez `scripts/test.sh`.
 
 ## Les tests d'abord
 

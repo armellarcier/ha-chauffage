@@ -35,9 +35,12 @@ export const en = {
   tomorrow: 'tomorrow',
   remaining: '{duration} left',
   duration: '{h} h {mm}',
+  minutes: '{m} min',
   durationDays: '{d} d',
   durationDaysHours: '{d} d {h} h',
   hours: '{h} h',
+  // An instant on another day, "monday 06:30" (whenText)
+  dayTime: '{day} {time}',
   endsNextSlot: 'at the next slot',
   endsAfter: '{duration} after the change',
   endsNoNextSlot: 'in a week, no slot ahead',

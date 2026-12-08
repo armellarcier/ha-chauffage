@@ -529,10 +529,11 @@ on a real installation before the release.
 
 ## Translations
 
-The card speaks English and French. The card follows the Home Assistant user's profile
+The card speaks English, French and Russian. The card follows the Home Assistant user's profile
 (`hass.locale`):
 
-- the **language**: French for any `fr*` language, and English otherwise;
+- the **language**: French for any `fr*` language, Russian for any `ru*` language, and English
+  otherwise;
 - the **time format** (12 or 24 hours), the **number format** (the decimal separator) and the
   **first day of the week**;
 - the temperature unit of the Home Assistant configuration.
@@ -554,15 +555,23 @@ The card's `language` option can force a language.
 ### The integration's texts
 
 The integration's texts use Home Assistant's translation files: `strings.json` (English, the
-source), `translations/en.json` and `translations/fr.json`. Give them the same keys. Examples of
-such texts: the config flow, the entities, the services, the repairs and the errors.
+source), and one file per language in `translations/`, for example `translations/fr.json`. Give
+them the same keys and placeholders: `test_hvac_mode.py` checks it. Examples of such texts: the
+config flow, the entities, the services, the repairs and the errors.
+
+Home Assistant does not translate a few texts, so the integration keeps them in tables by
+language: the logbook (`logbook.py`), the list of changes in the options (`config_flow.py`), and
+the default preset names and the device model (`const.py`).
 
 ### Add a language
 
 1. Copy `frontend/src/i18n/en.ts` to a file named after the language, and translate its texts.
 2. Add the language to `I18N`, in `frontend/src/i18n/index.ts`.
 3. Extend `resolveLanguage`, in `frontend/src/i18n/locale.ts`.
-4. Run `scripts/test.sh js`.
+4. Copy `custom_components/chauffage/translations/en.json` to a file named after the language,
+   and translate its texts.
+5. Add the language to the tables of `logbook.py`, `config_flow.py` and `const.py`.
+6. Run `scripts/test.sh`.
 
 ## Tests first
 

@@ -92,6 +92,13 @@ async def test_the_device_s_model_follows_home_assistant_s_language(bench: Bench
     assert device_of(bench).model == "Thermostat programmé"
 
 
+async def test_the_device_s_model_in_russian(bench: Bench):
+    bench.hass.config.language = "ru"
+    bench.thermostat("climate.salon", "eco", friendly_name="Salon")
+    await start(bench)
+    assert device_of(bench).model == "Термостат с расписанием"
+
+
 async def test_a_thermostat_with_a_device_of_its_own_gets_a_device_connected_via_it(bench: Bench):
     """The thermostat's device page lists ours under "Connected devices"; ours says "Connected via"
     the thermostat. Our entities move to our device; their ids do not change."""

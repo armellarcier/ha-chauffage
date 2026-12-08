@@ -430,6 +430,20 @@ async def test_the_logbook_speaks_the_language_of_home_assistant(bench: Bench):
         == "dérogation : 21,5 °C jusqu'à lundi 12:00 (depuis la carte)"
 
 
+async def test_the_logbook_in_russian(bench: Bench):
+    """The day of the end is short ("пн"): after "до", a full day name would need its genitive."""
+    bench.hass.config.language = "ru"
+    await start(bench, "10:00")
+    assert described(bench, "chauffage_override_ended", entity_id="climate.salon", reason="expired")["message"] \
+        == "временный режим завершён (истёк)"
+    assert described(bench, "chauffage_override_started", entity_id="climate.salon", target={"temperature": 21.5},
+                     preset=None, end="2026-10-13T06:00:00+02:00", source="thermostat")["message"] \
+        == "временный режим: 21,5 °C до вт 06:00 (изменено вручную)"
+    assert described(bench, "chauffage_override_started", entity_id="climate.salon", target={"hvac_mode": "fan_only"},
+                     preset=None, end="2026-10-12T12:00:00+02:00", source="card")["message"] \
+        == "временный режим: только вентиляция до пн 12:00 (с карточки)"
+
+
 async def test_the_logbook_names_the_panel_when_a_change_comes_from_it(bench: Bench, ws_client):
     """The panel used to pass for "the card" in the logbook and the events."""
     await start(bench, "10:00")

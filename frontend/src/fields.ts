@@ -278,7 +278,7 @@ function nextAtMinutes(minutes) {
 export function durationText(min, locale = DEFAULT_LOCALE) {
   return min >= 60
     ? locale.t('duration', { h: Math.floor(min / 60), mm: String(min % 60).padStart(2, '0') })
-    : `${min} min`;
+    : locale.t('minutes', { m: min });
 }
 
 // A duration in a sentence: "2 h" for whole hours, else as durationText ("1 h 30", "45 min")

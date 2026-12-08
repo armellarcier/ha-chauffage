@@ -1,10 +1,10 @@
 import { DAY_MIN } from '../common.ts';
 import { I18N } from './index.ts';
 
-// UI language: "fr*" → French, anything else → English (the only two translations so far)
+// UI language: "fr*" → French, "ru*" → Russian, anything else → English
 function resolveLanguage(hass, configured) {
   const lang = String(configured || (hass && ((hass.locale && hass.locale.language) || hass.language)) || 'en').toLowerCase();
-  return lang.startsWith('fr') ? 'fr' : 'en';
+  return lang.startsWith('fr') ? 'fr' : lang.startsWith('ru') ? 'ru' : 'en';
 }
 
 // Locale used by Intl for formats: the user's own (e.g. "en-GB", "fr-CA"), unless the card forces
