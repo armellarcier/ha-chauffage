@@ -226,6 +226,22 @@ describe('the settings dialog', () => {
       }
     });
 
+    test('in Russian, the field reads its own units: its arrows move "2 ч", and "1 ч 30" and "45 мин" typed are read', async () => {
+      const russian = { language: 'ru', time_format: 'language', number_format: 'language', first_weekday: 'language' };
+      const hass = withSettings({}, { locale: russian });
+      const el = await settings(hass);
+      assert.equal(durationInput(el).value, '2 ч');
+      arrow(el, 1);
+      await tick();
+      assert.deepEqual(hass.events.at(-1), { type: 'chauffage/settings/set', override_duration: 135 });
+      for (const [typed, minutes] of [['1 ч 30', 90], ['45 мин', 45], ['3ч', 180]]) {
+        leave(durationInput(el), typed);
+        await tick();
+        assert.deepEqual(hass.events.at(-1), { type: 'chauffage/settings/set', override_duration: minutes }, typed);
+        assert.doesNotMatch(text(section(el)), /Укажите длительность/, typed);
+      }
+    });
+
     test('a duration is typed as a time is, in hours and minutes: 245, 2:45, 2h45, 2 h 45; the choices then say 2 h 45', async () => {
       for (const typed of ['245', '2:45', '2h45', '2 h 45']) {
         const hass = withSettings({});

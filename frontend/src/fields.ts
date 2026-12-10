@@ -31,7 +31,7 @@ const STEPPED_KINDS = {
   },
   duration: {
     format: (m, loc) => roundDurationText(m, loc),
-    read: (el) => typedDuration(el.value),
+    read: (el, loc) => typedDuration(el.value, loc),
     fit: (m, el) => Math.min(Number(el.dataset.max), Math.max(Number(el.dataset.min), m)),
     // Any whole number of minutes in the range: the step is the arrows' only
     valid: (m, el) => m >= Number(el.dataset.min) && m <= Number(el.dataset.max),
@@ -75,8 +75,13 @@ export function durationField(attrs, minutes, loc, { step, min, max, disabled = 
 
 // A duration typed by hand, read as a time is (parseTime), as hours and minutes: "4" is 4 h 00,
 // "0040" 40 min, "245" and "2:45" 2 h 45, up to "24" (24 h), with no AM / PM. A duration under an
-// hour reads as the field shows it too: "45 min". Null if it is not a duration.
-function typedDuration(text) {
+// hour reads as the field shows it too: "45 min". The units of the user's language read as "h"
+// and "min": "2 ч 45" and "45 мин" in Russian. Null if it is not a duration.
+function typedDuration(text, loc = DEFAULT_LOCALE) {
+  const unit = (key, name) => loc.t(key, { [name]: '' }).trim().toLowerCase();
+  for (const [word, as] of [[unit('minutes', 'm'), 'min'], [unit('hours', 'h'), 'h']]) {
+    if (word && word !== as) text = String(text).toLowerCase().split(word).join(as);
+  }
   const shown = /^\s*(\d{1,2})\s*min\s*$/i.exec(text);
   if (shown) return Number(shown[1]);
   const t = parseTime(text, [], { hours: 24, ampm: false });
