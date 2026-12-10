@@ -186,7 +186,7 @@ async def test_the_refusals_of_set_override_are_translated(bench: Bench):
     import json
     from pathlib import Path
     component = Path(const.__file__).parent
-    for file in ("strings.json", "translations/en.json", "translations/fr.json"):
+    for file in ("strings.json", "translations/en.json", "translations/fr.json", "translations/ru.json"):
         exceptions = json.loads((component / file).read_text(encoding="utf-8"))["exceptions"]
         assert {"no_setpoint_in_hvac_mode", "hvac_mode_not_listed", "duration_and_end"} <= set(exceptions)
         assert "{hvac_mode}" in exceptions["hvac_mode_not_listed"]["message"]
@@ -228,10 +228,33 @@ async def test_set_override_says_what_is_wrong_with_a_range_or_an_end(bench: Ben
     assert bench.overrides() == {} and bench.powered() == {}
 
 
+def test_every_translation_has_the_texts_and_placeholders_of_strings_json():
+    """A language added to translations/ has every text of the source, with the same placeholders."""
+    import json
+    import re
+    from pathlib import Path
+    component = Path(const.__file__).parent
+
+    def texts(node: object, path: str = "") -> dict[str, str]:
+        if isinstance(node, dict):
+            return {k: v for key, value in node.items() for k, v in texts(value, f"{path}/{key}").items()}
+        return {path: str(node)}
+
+    source = texts(json.loads((component / "strings.json").read_text(encoding="utf-8")))
+    files = sorted((component / "translations").glob("*.json"))
+    assert {file.stem for file in files} >= {"en", "fr", "ru"}
+    for file in files:
+        translated = texts(json.loads(file.read_text(encoding="utf-8")))
+        assert translated.keys() == source.keys(), file.name
+        for path, text in source.items():
+            if not text.startswith("[%key:"):
+                assert sorted(re.findall(r"\{\w+\}", translated[path])) == sorted(re.findall(r"\{\w+\}", text)), (file.name, path)
+
+
 def test_every_refusal_of_set_override_has_a_text_in_every_language():
     import json
     from pathlib import Path
     component = Path(const.__file__).parent
     keys = {"range_incomplete", "range_inverted", "heat_cool_takes_a_range", "range_in_heat_cool", "end_in_the_past"}
-    for file in ("strings.json", "translations/en.json", "translations/fr.json"):
+    for file in ("strings.json", "translations/en.json", "translations/fr.json", "translations/ru.json"):
         assert keys <= set(json.loads((component / file).read_text(encoding="utf-8"))["exceptions"])

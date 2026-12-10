@@ -456,14 +456,15 @@ def test_the_setting_for_a_thermostat_turned_off_has_one_name_everywhere():
     import json
     from pathlib import Path
     component = Path(const.__file__).parent
-    for file, name in (("strings.json", "Turned off"), ("translations/en.json", "Turned off"),
-                       ("translations/fr.json", "Thermostat éteint")):
+    for file, name, automation in (("strings.json", "Turned off", "automati"), ("translations/en.json", "Turned off", "automati"),
+                                   ("translations/fr.json", "Thermostat éteint", "automati"),
+                                   ("translations/ru.json", "Термостат выключен", "автоматизац")):
         texts = json.loads((component / file).read_text(encoding="utf-8"))
         options = texts["options"]["step"]["init"]
         assert options["data"]["off_override_end"] == name
         assert texts["entity"]["select"]["off_override_end"]["name"] == name
         assert name in texts["services"]["set_override"]["fields"]["hvac_mode"]["description"]
-        assert "automati" in options["data_description"]["off_override_end"]
+        assert automation in options["data_description"]["off_override_end"]
 
 
 # ----- Versatile Thermostat: the intent, not the protection (requested_state) -----

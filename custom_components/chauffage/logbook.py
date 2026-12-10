@@ -80,6 +80,38 @@ TEXTS = {
         "cooling": "{value} en climatisation",
         "settings": {"fan_mode": "ventilation {value}", "swing_mode": "volets {value}", "swing_horizontal_mode": "volets horizontaux {value}"},
     },
+    "ru": {
+        "started": "временный режим: {value} до {end} ({source})",
+        "ended": "временный режим завершён ({reason})",
+        "end_changed": "временный режим до {end} ({source})",
+        "activated": "активировано расписание: {schedule} ({source})",
+        "decimal": ",",
+        # Short day names: not declined after "до" ("до пн 06:30")
+        "days": ["пн", "вт", "ср", "чт", "пт", "сб", "вс"],
+        "sources": {
+            "thermostat": "изменено вручную", "card": "с карточки", "panel": "с панели", "service": "службой",
+            "entity": "с селектора или переключателя расписания", "rules": "правилами активации",
+        },
+        "reasons": {
+            "expired": "истёк", "thermostat": "возврат к расписанию на термостате",
+            "card": "с карточки", "panel": "с панели", "service": "службой",
+            "paused": "управление термостатом приостановлено", "forgotten": "термостат забыт",
+            "hvac_mode_not_controlled": "режим работы больше не управляется",
+        },
+        "started_why": "временный режим: {value} до {end} ({source}, {why})",
+        "ends": {"duration": "на {duration}", "next_slot": "до следующего интервала", "no_next_slot": "интервалов впереди нет"},
+        "ended_at": {
+            "duration": "временный режим завершён через {duration}", "next_slot": "временный режим завершён в начале следующего интервала",
+            "no_next_slot": "временный режим завершён через неделю, интервалов впереди нет",
+        },
+        "hours": "{h} ч", "hours_minutes": "{h} ч {mm}", "minutes": "{m} мин",
+        "hvac_modes": {
+            "off": "выключено", "heat": "обогрев", "cool": "охлаждение", "heat_cool": "обогрев/охлаждение",
+            "auto": "авто", "dry": "осушение", "fan_only": "только вентиляция",
+        },
+        "cooling": "{value} при охлаждении",
+        "settings": {"fan_mode": "вентилятор {value}", "swing_mode": "шторки {value}", "swing_horizontal_mode": "горизонтальные шторки {value}"},
+    },
 }
 
 

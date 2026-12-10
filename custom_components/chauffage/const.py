@@ -85,11 +85,13 @@ DEFAULT_PRESETS = (
 PRESET_NAMES = {
     "en": {"comfort": "Comfort", "eco": "Eco", "boost": "Boost", "frost": "Frost protection"},
     "fr": {"comfort": "Confort", "eco": "Éco", "boost": "Boost", "frost": "Hors-gel"},
+    "ru": {"comfort": "Комфорт", "eco": "Эко", "boost": "Турбо", "frost": "Антизамерзание"},
 }
 DEFAULT_PRESET_COLOR = "#9e9e9e"
 DEFAULT_PRESET_TEMPERATURE = 19.0
 
-# The schedule of a new installation, by language (names can be anything)
+# The schedule of a new installation, by language (names can be anything). Its id comes from its
+# name in ASCII: a name in another alphabet would give the id "schedule", so Russian keeps "Normal"
 DEFAULT_SCHEDULES = {
     "en": ["Normal"],
     "fr": ["Normal"],
@@ -100,6 +102,7 @@ DEFAULT_SCHEDULES = {
 SCHEDULED_THERMOSTAT_MODEL = {
     "en": "Scheduled thermostat",
     "fr": "Thermostat programmé",
+    "ru": "Термостат с расписанием",
 }
 
 # Events, for automations (their data: docs/automations.md, "Events")

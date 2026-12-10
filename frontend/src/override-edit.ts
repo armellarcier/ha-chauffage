@@ -224,10 +224,11 @@ function dayText(at, loc) {
     - +new Date(now.getFullYear(), now.getMonth(), now.getDate())) / 86400000);
   return days >= 7 ? loc.date(at) : loc.days[(at.getDay() + 6) % 7].toLowerCase();
 }
-// An instant to come: its time today ("17:30"), else its day too ("monday 06:30")
+// An instant to come: its time today ("17:30"), else its day too ("monday 06:30"; in Russian
+// "06:30 (понедельник)", so that "до" does not need the day in the genitive)
 export function whenText(at, loc) {
   const time = loc.time(minutesOf(at));
-  return at.toDateString() === new Date().toDateString() ? time : `${dayText(at, loc)} ${time}`;
+  return at.toDateString() === new Date().toDateString() ? time : loc.t('dayTime', { day: dayText(at, loc), time });
 }
 
 // The end of an override, in words, under its time field: "today, at the next slot · 45 min left
@@ -374,7 +375,7 @@ export function overrideBody(d, src, climate, hass, loc, { step, line, actions, 
         <span class="muted">${overrideEnd(src, climate, d, endLoc, hass)}</span>
       </div>
       <div class=${actions}>
-        ${add(-30, '−30 min')}${add(30, '+30 min')}${add(60, '+1 h')}${add(120, '+2 h')}
+        ${add(-30, `−${durationText(30, loc)}`)}${add(30, `+${durationText(30, loc)}`)}${add(60, `+${roundDurationText(60, loc)}`)}${add(120, `+${roundDurationText(120, loc)}`)}
         ${nextSlotButton(src, climate, d, loc, edit)}
         ${tomorrowButton(src, climate, d, loc, edit)}
       </div>

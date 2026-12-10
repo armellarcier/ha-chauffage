@@ -398,6 +398,14 @@ async def test_the_list_of_the_options_speaks_the_language_of_home_assistant(ben
     bench.hass.config_entries.options.async_abort(result["flow_id"])
 
 
+async def test_the_list_of_the_options_in_russian(bench: Bench):
+    bench.hass.config.language = "ru"
+    await start(bench, day=NIGHT_OFF, options=None, friendly_name="Salon")
+    result = await options_with_control(bench, False)
+    assert result["description_placeholders"]["changes"].splitlines()[1] == "  - Пн–Вс · 00:00 · Выкл. → удалён"
+    bench.hass.config_entries.options.async_abort(result["flow_id"])
+
+
 async def stop_chauffage(bench: Bench) -> None:
     await bench.hass.config_entries.async_unload(bench.entry.entry_id)
     await bench.hass.async_block_till_done()

@@ -177,6 +177,11 @@ TEXTS = {
         "hvac_modes": {"off": "Éteint", "heat": "Chauffe", "cool": "Clim", "heat_cool": "Chauffe/Clim",
                        "dry": "Déshum.", "auto": "Auto", "fan_only": "Ventilation"},
     },
+    "ru": {
+        "days": ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"], "removed": "удалён",
+        "hvac_modes": {"off": "Выкл.", "heat": "Обогрев", "cool": "Охлаждение", "heat_cool": "Обогрев/охл.",
+                       "dry": "Осушение", "auto": "Авто", "fan_only": "Вентиляция"},
+    },
 }
 
 
@@ -200,7 +205,7 @@ def days_text(days: list[int], names: list[str]) -> str:
 def changes_text(hass: Any, runtime: Any, changes: list[dict[str, Any]]) -> str:
     """A Markdown list: each thermostat and schedule, then its slots, a slot's days together:
     "Mon–Sun · 22:30 · Off → removed", "Mon–Fri · 06:30 · Comfort, Cool → Comfort"."""
-    texts = TEXTS["fr" if (hass.config.language or "").startswith("fr") else "en"]
+    texts = TEXTS.get((hass.config.language or "en").split("-")[0], TEXTS["en"])
     installation = runtime.installation
     groups: dict[tuple[str, str], dict[tuple, list[int]]] = {}
     for c in changes:

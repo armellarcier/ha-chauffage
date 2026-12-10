@@ -380,6 +380,7 @@ def test_default_presets_are_named_in_the_language_and_keep_unknown_ones():
     presets = schema.default_presets("fr", ["eco", "sleep"])
     assert [p["name"] for p in presets] == ["Confort", "Éco", "Boost", "Hors-gel", "sleep"]
     assert presets[-1]["id"] == "sleep"
+    assert [p["name"] for p in schema.default_presets("ru-RU")] == ["Комфорт", "Эко", "Турбо", "Антизамерзание"]
 
 
 def test_presets_and_mappings_are_validated():

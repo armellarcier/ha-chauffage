@@ -9,6 +9,13 @@ Each entry says whether the release **migrates stored data** and what to do when
 
 ## [Unreleased]
 
+### Added
+
+- **Chauffage speaks Russian.** The card, the panel, the integration's settings, entities,
+  services and errors, and the logbook follow a Russian Home Assistant (`ru*`). A new
+  installation names its default presets in Russian. Its default schedule keeps the name
+  *Normal*, so that its id stays `normal`.
+
 ## [0.12.0-beta.2] - 2026-12-05
 
 **A beta: the panel lists the thermostats by name on every page** (#187), as 0.11.3 does. The

@@ -12,22 +12,27 @@ const keyPaths = (obj, prefix = '') => Object.entries(obj).flatMap(([k, v]) =>
   (v && typeof v === 'object' && !Array.isArray(v) ? keyPaths(v, `${prefix}${k}.`) : [`${prefix}${k}`]));
 
 describe('translations', () => {
-  test('English and French have exactly the same keys', async () => {
-    assert.deepEqual(keyPaths(I18N.fr).sort(), keyPaths(I18N.en).sort());
+  test('every language has exactly the keys of English', async () => {
+    assert.deepEqual(Object.keys(I18N).sort(), ['en', 'fr', 'ru']);
+    for (const lang of Object.keys(I18N)) assert.deepEqual(keyPaths(I18N[lang]).sort(), keyPaths(I18N.en).sort(), lang);
   });
 
-  test('placeholders are the same in both languages', async () => {
+  test('placeholders are the same in every language', async () => {
     const placeholders = (s) => (String(s).match(/\{\w+\}/g) || []).sort();
-    for (const key of keyPaths(I18N.en)) {
-      const get = (lang) => key.split('.').reduce((o, k) => o[k], I18N[lang]);
-      assert.deepEqual(placeholders(get('fr')), placeholders(get('en')), key);
+    for (const lang of Object.keys(I18N)) {
+      for (const key of keyPaths(I18N.en)) {
+        const get = (l) => key.split('.').reduce((o, k) => o[k], I18N[l]);
+        assert.deepEqual(placeholders(get(lang)), placeholders(get('en')), `${lang}: ${key}`);
+      }
     }
   });
 });
 
 describe('language', () => {
-  test('any French variant gives French, anything else English', async () => {
+  test('any French variant gives French, any Russian variant Russian, anything else English', async () => {
     assert.equal(makeLocale(user({ language: 'fr-CA' })).lang, 'fr');
+    assert.equal(makeLocale(user({ language: 'ru' })).lang, 'ru');
+    assert.equal(makeLocale(user({ language: 'ru-RU' })).lang, 'ru');
     assert.equal(makeLocale(user({ language: 'en-GB' })).lang, 'en');
     assert.equal(makeLocale(user({ language: 'de' })).lang, 'en');
     assert.equal(makeLocale(null).lang, 'en');
@@ -44,6 +49,41 @@ describe('language', () => {
     const en = makeLocale(user({ language: 'en' }));
     assert.equal(en.days[6], 'Sunday');
     assert.equal(en.daysShort[6], 'Sun');
+    const ru = makeLocale(user({ language: 'ru' }));
+    assert.equal(ru.days[0], 'Понедельник');
+    assert.equal(ru.daysShort[0], 'Пн');
+  });
+});
+
+describe('the card in Russian', () => {
+  beforeEach(() => mock.timers.enable({ apis: ['Date'], now: new Date('2026-10-12T10:00:00+02:00') }));
+  afterEach(() => { mock.timers.reset(); cleanup(); });
+  const russian = { language: 'ru', time_format: 'language', number_format: 'language', first_weekday: 'language' };
+
+  test('texts, presets, a 24 h clock and a decimal comma', async () => {
+    const loc = makeLocale(user({ language: 'ru' }));
+    assert.equal(loc.time(6 * 60 + 30), '06:30');
+    assert.equal(loc.number(21.5), '21,5');
+    assert.equal(loc.preset('frost'), 'Антизамерзание');
+    assert.equal(loc.t('activeScheduleBar', { schedule: 'Normal' }), 'Активное расписание: Normal');
+    const card = createCard(fakeHass({ locale: russian }), { show: undefined }); await settle();
+    assert.equal(card.shadowRoot.querySelector('[data-act="group-days"]').textContent, 'Группировать дни');
+  });
+
+  test('an override ending on another day: the day after the time, as "до" needs no case then', async () => {
+    const override = { target: { temperature: 21.5 }, start: '2026-10-12T09:30:00+02:00', end: '2026-10-13T06:30:00+02:00' };
+    const card = createCard(fakeHass({ locale: russian, overrides: { 'climate.salon': override } }), { show: ['climate.salon'] }); await settle();
+    card.shadowRoot.querySelector('.override[data-climate="climate.salon"]').click(); await settle();
+    const block = text(card.shadowRoot.querySelector('.override-ed'));
+    assert.match(block, /завтра · осталось 20 ч 30/);
+    assert.match(block, /−30 мин.*\+30 мин.*\+1 ч.*\+2 ч/);
+  });
+
+  test('"until" with a day in a row of the rooms card', async () => {
+    const loc = makeLocale(user({ language: 'ru' }));
+    const { whenText } = await import('../../frontend/src/override-edit.ts');
+    assert.equal(`${loc.t('until')} ${whenText(new Date('2026-10-13T06:30:00+02:00'), loc)}`, 'до 06:30 (вторник)');
+    assert.equal(whenText(new Date('2026-10-13T06:30:00+02:00'), makeLocale(user({ language: 'en-GB' }))), 'tuesday 06:30');
   });
 });
 
