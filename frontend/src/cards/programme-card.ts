@@ -10,7 +10,7 @@ import { groupPreference, historyPreference, saveGroupPreference, saveHistoryPre
 import { WeekDraft } from '../state/week-draft.ts';
 import { HistoryStore } from '../state/history-store.ts';
 import { OverrideDraft } from '../state/override-draft.ts';
-import { airSettings, clone, DAY_MIN, errorText, hasNoPreset, HVAC_ORDER, ICON_COPY, ICON_OPEN, ICON_PASTE, ICON_ZOOM, NO_PRESET_MODES, noPresetSlot, pct, pieceSettings, sameSlot, SETTING_ATTRS, slotMode, slotOf, slotSettings, todayIdx, withSettings } from '../common.ts';
+import { airSettings, clone, DAY_MIN, errorText, hasNoPreset, HVAC_ORDER, ICON_CLEAR, ICON_COPY, ICON_OPEN, ICON_PASTE, ICON_ZOOM, NO_PRESET_MODES, noPresetSlot, pct, pieceSettings, sameSlot, SETTING_ATTRS, slotMode, slotOf, slotSettings, todayIdx, withSettings } from '../common.ts';
 import { thermostatName } from '../names.ts';
 import { endMovedBy, endOfField, linksByKeyboard, listenTimeFields, timeFieldDone } from '../fields.ts';
 import { notFollowingText } from '../not-following.ts';
@@ -822,7 +822,7 @@ export class ChauffageProgrammeCard extends LitElement {
     // "Thermostats" view. The thermostat's name opens it.
     // Copying and pasting edit the weeks: canPlan (U9)
     const groups = this._mayEdit(m.climate) ? [
-      html`${item('copy-day', t('copyDay'), () => this._copyToClipboard(m.climate, m.day), ICON_COPY)}${item('paste-day', paste, () => this._pasteFromClipboard(m.climate, m.day), ICON_PASTE, !this._draft.clip)}`,
+      html`${item('copy-day', t('copyDay'), () => this._copyToClipboard(m.climate, m.day), ICON_COPY)}${item('paste-day', paste, () => this._pasteFromClipboard(m.climate, m.day), ICON_PASTE, !this._draft.clip)}${this._isCopiedDay(m.climate, m.day) ? item('clear-clip', t('clearCopiedDay'), () => this._clearClipboard(), ICON_CLEAR) : nothing}`,
       html`${fill('weekdays', t('copyToWeekdays'))}${fill('weekend', t('copyToWeekend'))}${
         fill('all', t('copyToAll'))}${this._shown.length > 1 ? fill('others', t('copyToOthers')) : nothing}`,
     ] : [];
@@ -1711,6 +1711,17 @@ export class ChauffageProgrammeCard extends LitElement {
       if (navigator.clipboard) navigator.clipboard.writeText(`${label} : ${serializeDay(segs).join(', ')}`).catch(() => {});
     } catch (e) { /* ignore */ }
     this._msg = this._loc.t('copied', { label });
+    this.requestUpdate();
+  }
+
+  _isCopiedDay(climate, day) {
+    const cs = this._draft.clip && this._draft.clip.src;
+    return !!(cs && cs.climate === climate && cs.schedule === this._schedule && this._rowOf(day).includes(cs.day));
+  }
+
+  _clearClipboard() {
+    this._draft.clearClip();
+    this._msg = '';
     this.requestUpdate();
   }
 

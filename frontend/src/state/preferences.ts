@@ -11,6 +11,10 @@ function write(key: string, value: string) {
   try { localStorage.setItem(key, value); } catch (e) { /* not kept */ }
 }
 
+function remove(key: string) {
+  try { localStorage.removeItem(key); } catch (e) { /* not kept */ }
+}
+
 function readJson(key: string): any {
   try { return JSON.parse(localStorage.getItem(key)); } catch (e) { return null; }
 }
@@ -40,3 +44,4 @@ export function storedClip(): any {
   return c && Array.isArray(c.segs) && c.segs.length ? c : null;
 }
 export const storeClip = (clip) => write(LS_CLIP, JSON.stringify(clip));
+export const clearStoredClip = () => remove(LS_CLIP);

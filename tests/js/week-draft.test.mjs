@@ -93,4 +93,14 @@ describe('a week draft', () => {
     assert.deepEqual(draft.clip, clip);
     assert.equal(loaded().clip, null);
   });
+
+  test('clears the copied day from the draft and browser storage', () => {
+    const clip = { segs: [{ start: 0, preset: 'eco' }], label: 'Salon · lundi (Normal)' };
+    const draft = loaded();
+    draft.copy(clip);
+    assert.deepEqual(loaded().clip, clip);
+    draft.clearClip();
+    assert.equal(draft.clip, null);
+    assert.equal(loaded().clip, null);
+  });
 });
