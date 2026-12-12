@@ -422,6 +422,12 @@ describe('the Chauffage panel', () => {
       hass.push(integrationData({ weeks: { 'climate.salon': { Normal: WEEK } } })); await settle();
       assert.equal($(el, '.new-name'), null);
     });
+
+    test('a user who may not rename the thermostats is not told', async () => {
+      const hass = setup({ data: { ...integrationData({ weeks: WEEKS }), access_level: 'plan' } });
+      hass.user = { is_admin: false };
+      assert.equal($(await panel(hass, '/thermostats'), '.new-name'), null);
+    });
   });
 
   describe('telling existing users about the new setting (#83)', () => {

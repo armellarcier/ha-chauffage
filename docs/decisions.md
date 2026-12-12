@@ -1252,11 +1252,12 @@ dashboards, automations, scripts and by voice without the card
   **Naming every thermostat at once** (the owner's request): the dialog offers to apply a name
   made of pieces to every scheduled thermostat. It is a copy, not a rule: each thermostat keeps
   the name as its own, and a later rename changes one thermostat only, so there is still one name
-  per thermostat and no global setting. A text is not offered, since the same text on every
-  thermostat names none. Before the copy, the dialog lists the thermostats whose chosen name
-  changes, even when the name shown stays the same (the owner's decision). The integration takes
+  per thermostat and no global setting. A text is not offered, even made of text pieces, since
+  the same text on every thermostat names none. Before the copy, the dialog lists the thermostats whose chosen name
+  is replaced, even when the name shown stays the same (the owner's decision). Without such a
+  thermostat, the copy is done at once. The integration takes
   the same command without `entity_id`, so that the copy is one change. Renaming is also in the
-  ⋮ menu of each row of the *Thermostats* tab, and a notice tells existing users once.
+  ⋮ menu of each row of the *Thermostats* tab, and a notice tells existing users once, if they may rename the thermostats.
 - **`language` is only set in YAML**: the card follows the user's profile (language and
   formats), like every HA card, none of which offers that option. It also forces the more-info
   block of every card. It stays readable for the configurations that use it.

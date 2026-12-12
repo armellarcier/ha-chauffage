@@ -54,7 +54,7 @@ area and then the entity. The name then follows the area when you rename the are
 
 **Name every thermostat the same way.** Once the name is made of pieces, click *Apply to all
 thermostats*. Every thermostat gets the same pieces, for example its own area and then its own
-entity. Chauffage first lists the thermostats whose name changes. Each thermostat keeps the name
+entity. If some thermostats already have a name of their own, Chauffage lists them first. Each thermostat keeps the name
 as its own: you can still rename one thermostat afterwards.
 
 To show the thermostat's own name again, empty the field.

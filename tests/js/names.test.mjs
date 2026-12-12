@@ -200,6 +200,14 @@ describe('choosing a name in the thermostat\'s settings', () => {
     assert.equal(text($(el, '.title')), 'Salon');
   });
 
+  test('a space typed at the end of the name stays in the field while the typing goes on', async () => {
+    const hass = fakeHass({ reply: (msg) => { if (msg.type === 'chauffage/thermostat/name/set') { hass.push(named({ 'climate.salon': msg.name.trim() })); } return null; } });
+    const el = await dialog(hass);
+    await type(el, 'Salon ');
+    await pause();
+    assert.equal($(el, '.name-settings ha-form').data.name, 'Salon ');
+  });
+
   test('a name typed just before closing the dialog is sent', async () => {
     const hass = fakeHass();
     const el = await dialog(hass);
@@ -287,6 +295,11 @@ describe('naming every thermostat at once', () => {
     assert.equal($(el, '.hvac-ask'), null);
   });
 
+  test('a name made of text pieces only is not offered to every thermostat', async () => {
+    const el = await dialog(withFormat(fakeHass({ data: named({ 'climate.salon': [{ type: 'text', text: 'Salon' }] }) })));
+    assert.equal($(el, '[data-name-all]'), null);
+  });
+
   test('a user who may not set up Chauffage is not offered to name every thermostat', async () => {
     const hass = withFormat(fakeHass({ data: { ...named({ 'climate.salon': PIECES }), access_level: 'plan' } }));
     hass.user = { is_admin: false };
@@ -308,15 +321,8 @@ describe('renaming from the Thermostats tab', () => {
     el.route = { prefix: '/chauffage', path: '/thermostats' };
     await drawn(el); await settle(); await settle();
     const view = $(el, 'chauffage-view-frame');
-    const inner = (root, sel) => {
-      for (const n of [root, ...root.shadowRoot.querySelectorAll('*')]) {
-        const found = n.shadowRoot && n.shadowRoot.querySelector(sel);
-        if (found) return found;
-      }
-      return null;
-    };
-    inner(view, '[data-act="thermostat-more"][data-climate="climate.salon"]').click(); await settle();
-    const rename = inner(view, '.th-menu [data-act="thermostat-rename"]');
+    $(view, '[data-act="thermostat-more"][data-climate="climate.salon"]').click(); await settle();
+    const rename = $(view, '.th-menu [data-act="thermostat-rename"]');
     assert.equal(text(rename), 'Renommer');
     rename.click(); await settle(); await settle();
     assert.deepEqual(manager.shown.map((d) => [d.dialogTag, d.dialogParams.section, d.dialogParams.thermostat]),

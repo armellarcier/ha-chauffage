@@ -58,8 +58,8 @@ par exemple la pièce puis l'entité. Si vous renommez la pièce, le nom suit.
 
 **Nommer tous les thermostats de la même façon.** Une fois le nom composé de morceaux, cliquez
 sur *Appliquer à tous les thermostats*. Chaque thermostat reçoit les mêmes morceaux, par exemple
-sa propre pièce puis sa propre entité. Chauffage liste d'abord les thermostats qui changent de
-nom. Chaque thermostat garde ce nom comme le sien : vous pouvez encore en renommer un seul
+sa propre pièce puis sa propre entité. Si des thermostats ont déjà un nom choisi, Chauffage
+les liste d'abord. Chaque thermostat garde ce nom comme le sien : vous pouvez encore en renommer un seul
 ensuite.
 
 Pour revenir au nom du thermostat dans Home Assistant, videz le champ.

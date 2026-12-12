@@ -448,7 +448,8 @@ export class ChauffageSettingsDialog extends LitElement {
   // chosen name would change are listed first, and the copy waits for a confirmation
   _nameAllTemplate(src, name) {
     const t = this._t;
-    const isPieces = name && typeof name === 'object' && (!Array.isArray(name) || name.length);
+    // A text, even in pieces, would name every thermostat the same
+    const isPieces = name && typeof name === 'object' && [].concat(name).some((p) => p.type !== 'text');
     if (!src.editable || !isPieces) return nothing;
     const ask = this._nameAllAsk;
     if (!ask) {
@@ -509,9 +510,10 @@ export class ChauffageSettingsDialog extends LitElement {
       await commands(this.hass).setName(pending.climate, pending.name);
     } catch (err) {
       this._nameError = errorText(this._t, err);
+      // Refused: the integration's name again, unless another one was typed meanwhile. Kept,
+      // the field keeps what is typed, spaces around it included
+      if (!this._namePending) this._nameDraft = undefined;
     }
-    // The integration's name from now on, unless another one was typed meanwhile
-    if (!this._namePending) this._nameDraft = undefined;
     this.requestUpdate();
   }
 

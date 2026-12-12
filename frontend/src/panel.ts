@@ -524,11 +524,11 @@ export class ChauffagePanel extends LitElement {
     const lang = makeLocale(this.hass).lang;
     // The names (#200): told once, with the way to rename a thermostat (its ⋮ menu)
     const [nameBefore, nameAfter] = t('newNameNotice', { menu: '\u0001' }).split('\u0001');
-    const namesNotice = names ? html`<div class="notice new-name"><span>${nameBefore}<ha-icon class="inline-icon" icon="mdi:dots-vertical"></ha-icon>${nameAfter}
+    const namesNotice = names && src.editable ? html`<div class="notice new-name"><span>${nameBefore}<ha-icon class="inline-icon" icon="mdi:dots-vertical"></ha-icon>${nameAfter}
             <a href=${DOC_NAMES[lang] || DOC_NAMES.en} target="_blank" rel="noopener">${t('readMore')}</a></span>
             <span class="notice-btns"><button class="btn" data-close-new-name>${t('nextClose')}</button></span></div>` : nothing;
-    return html`${namesNotice}${notice ?html`<div class="notice new-off"><span>${before}<em>${t('hvacControlTitle')}</em>${after}
-            <a href=${DOC_OFF_BY_HAND[makeLocale(this.hass).lang] || DOC_OFF_BY_HAND.en} target="_blank" rel="noopener">${t('readMore')}</a></span>
+    return html`${namesNotice}${notice ? html`<div class="notice new-off"><span>${before}<em>${t('hvacControlTitle')}</em>${after}
+            <a href=${DOC_OFF_BY_HAND[lang] || DOC_OFF_BY_HAND.en} target="_blank" rel="noopener">${t('readMore')}</a></span>
             <span class="notice-btns">${src.editable ? html`<button class="btn" data-open-settings="hvac">${t('pageSettings')}</button>` : nothing}
             <button class="btn" data-close-notice>${t('nextClose')}</button></span></div>` : nothing}${
       setting ? html`<div class="notice new-setting"><span>${t(src.admin ? 'newAccessNotice' : 'newSettingNotice')}
