@@ -748,6 +748,13 @@ future contributor might question.
       override duration, a setpoint that Chauffage sends is a timed preset too: Chauffage sends
       a temperature slot again once per duration. With Chauffage, leave the manual override
       duration at 0.
+    - *Accepted limits* (the owner, 2026-12-12):
+      - A VTherm turned off by hand during a timed preset turns back on when the timed preset
+        ends. VTherm puts back the state it had before the timed preset.
+      - A slot that turns the VTherm off is not sent while a timed preset runs. Chauffage sends
+        the slot once the VTherm is ready again.
+      - A timed preset started on purpose turns the *Not following its schedule* sensor on, with
+        the cause `timed_preset`. An automation can filter on that cause.
     - *The same rule:* a VTherm's open window taken as an override (#202).
   - **Other ideas, rejected.** Reading the VTherm version to require `is_ready` from 9 on would
     stop every VTherm if the attribute moved. Realigning when the presets change would undo a
