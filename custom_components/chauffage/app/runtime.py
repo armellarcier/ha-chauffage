@@ -17,6 +17,7 @@ its own (not manual changes).
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Callable
 from datetime import datetime
 from typing import Any
@@ -27,9 +28,10 @@ from homeassistant.core import CoreState, Event, HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.event import async_track_time_change
+from homeassistant.util import dt as dt_util
 
 from ..const import TICK
-from ..domain.plan import Forced
+from ..domain.plan import Forced, ended_overrides
 from ..history import TemperatureHistory
 from ..store import ChauffageStore
 from ..storage.installation import Installation
@@ -96,7 +98,7 @@ class ChauffageRuntime:
             @callback
             def started(_event: Event) -> None:
                 self._unsubs.remove(unsub)  # a one-time listener is gone once called
-                self.entry.async_create_task(self.hass, self._started(), "chauffage realign")
+                self.entry.async_create_task(self.hass, self._home_assistant_started(), "chauffage realign")
 
             unsub = self.hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STARTED, started)
             self._unsubs.append(unsub)
@@ -110,6 +112,19 @@ class ChauffageRuntime:
         await self.scheduler.apply(Forced("Home Assistant started"))
         self.following.started = True
         self.following.refresh()
+
+    async def _home_assistant_started(self) -> None:
+        """As _started, then the overrides sent again: after an unclean stop, Home Assistant may
+        restore a state from before the override (#154). Not at a reload of Chauffage: an
+        automation may have moved a thermostat away from its override. One that ended meanwhile
+        ends at the next minute."""
+        await self._started()
+        ended = ended_overrides(self.installation.overrides, dt_util.now())
+        overridden = [e for e in self.installation.active if e in self.installation.overrides and e not in ended]
+        for i, entity_id in enumerate(overridden):
+            if i:
+                await asyncio.sleep(self.pause)  # commands spaced out (Zigbee networks)
+            await self.scheduler.realign(entity_id, "Home Assistant started")
 
     @callback
     def async_stop(self) -> None:

@@ -20,6 +20,19 @@ Each entry says whether the release **migrates stored data** and what to do when
   card shows the warning. Its attributes say what Chauffage expects and what the thermostat
   does. Use it to be told when a radiator stays off.
 
+### Fixed
+
+- **An override comes back after an unclean restart (#154).** If Home Assistant stops without a
+  clean shutdown, a thermostat can come back with its state from before the override. When Home
+  Assistant starts, Chauffage now sends the override again to such a thermostat. A thermostat
+  that still shows its override gets nothing. Reloading Chauffage sends no override again.
+- **A VTherm gets its slot when its central mode leaves frost protection** (#103). In central
+  frost protection, Versatile Thermostat refuses every preset but *frost*, without an error. A
+  slot that started then was lost: back in *Auto*, the VTherm went back to its old preset until
+  the next slot. Chauffage now leaves a VTherm alone while its central mode is in frost
+  protection. When the central mode changes, Chauffage sends the VTherm its slot or its
+  override.
+
 ## [0.12.1] - 2026-12-12
 
 **Three fixes: the browser's back button on a thermostat's page, the preset names in the

@@ -12,7 +12,7 @@ from homeassistant.core import Context, CoreState
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import async_fire_time_changed
 
-from conftest import KINDS, MANUAL_PRESET, WEEKDAY, WEEKEND, Bench
+from conftest import CTX_AUTOMATION, KINDS, MANUAL_PRESET, WEEKDAY, WEEKEND, Bench
 from custom_components.chauffage.storage import schema
 from custom_components.chauffage.domain.plan import Plan, Tick, due_targets
 from custom_components.chauffage.domain.thermostat import Thermostat
@@ -89,6 +89,11 @@ async def restart(bench: Bench, state: str, attributes: dict) -> None:
     if bench.kind == "vtherm":
         bench.versatile_thermostat("climate.salon")
     await start(bench, "10:00")
+    await restart_now(bench, state, attributes)
+
+
+async def restart_now(bench: Bench, state: str, attributes: dict) -> None:
+    """Home Assistant restarts now; climate.salon then shows `state` and `attributes`."""
     bench.hass.set_state(CoreState.starting)
     bench.hass.states.async_remove("climate.salon")  # a restart: no state yet
     assert await bench.hass.config_entries.async_reload(bench.entry.entry_id)
@@ -173,6 +178,68 @@ async def test_an_override_set_before_a_restart_is_sent_again_once_the_vtherm_is
     assert "climate.salon" in bench.overrides()
 
 
+async def override_to_comfort(bench: Bench) -> None:
+    """An override to comfort, which the thermostat takes: its preset, or the preset's
+    temperature on a thermostat without presets."""
+    if bench.kind == "plain":  # the bench's set_temperature changes the state
+        await bench.set_override("climate.salon", bench.runtime.overrides.new({"temperature": 20.0}, minutes=60))
+    else:
+        await bench.set_override("climate.salon", bench.runtime.overrides.new({"preset_mode": "comfort"}, minutes=60))
+        bench.thermostat("climate.salon", "comfort", is_ready=True, context=Context())
+        await bench.hass.async_block_till_done()
+    assert bench.applied() == {"climate.salon": "comfort"}
+
+
+async def test_an_override_set_before_an_unclean_restart_is_sent_again(bench: Bench):
+    """Home Assistant killed before it saved the thermostat's state: the thermostat comes back
+    on its slot, the override is sent again (#154)."""
+    if bench.kind == "vtherm":
+        bench.versatile_thermostat("climate.salon")
+    await start(bench, "10:00")
+    before = bench.hass.states.get("climate.salon")  # eco, the slot
+    await override_to_comfort(bench)
+    await restart_now(bench, before.state, dict(before.attributes))
+    assert bench.applied() == {"climate.salon": "comfort"}
+    assert "climate.salon" in bench.overrides()
+
+
+async def test_an_override_the_thermostat_still_holds_after_a_restart_is_not_sent_again(bench: Bench):
+    if bench.kind == "vtherm":
+        bench.versatile_thermostat("climate.salon")
+    await start(bench, "10:00")
+    await override_to_comfort(bench)
+    after = bench.hass.states.get("climate.salon")  # comfort, the override
+    await restart_now(bench, after.state, dict(after.attributes))
+    assert bench.applied() == {}
+    assert "climate.salon" in bench.overrides()
+
+
+async def test_an_override_that_ended_while_home_assistant_was_down_is_not_sent_again(bench: Bench):
+    if bench.kind == "vtherm":
+        bench.versatile_thermostat("climate.salon")
+    await start(bench, "10:00")
+    before = bench.hass.states.get("climate.salon")  # eco, the slot
+    await override_to_comfort(bench)
+    bench.freezer.move_to(dt_util.utcnow() + timedelta(minutes=90))  # down past the override's end
+    await restart_now(bench, before.state, dict(before.attributes))
+    assert bench.applied() == {}
+
+
+async def test_reloading_chauffage_leaves_a_thermostat_an_automation_moved_from_its_override(bench: Bench):
+    """The overrides are sent again only when Home Assistant starts (#154), not at a reload of
+    Chauffage (the Reload button, a thermostat renamed)."""
+    if bench.kind == "vtherm":
+        bench.versatile_thermostat("climate.salon")
+    await start(bench, "10:00")
+    await override_to_comfort(bench)
+    bench.thermostat("climate.salon", "eco", is_ready=True, context=CTX_AUTOMATION)
+    await bench.hass.async_block_till_done()
+    assert await bench.hass.config_entries.async_reload(bench.entry.entry_id)
+    await bench.hass.async_block_till_done()
+    assert bench.applied() == {}
+    assert "climate.salon" in bench.overrides()
+
+
 async def test_a_thermostat_still_starting_gets_the_slot_that_started_meanwhile_once_ready(bench: Bench):
     """Its override expired and a new slot started while it was starting: it gets the new slot."""
     await restart(bench, "heat", {"friendly_name": "Salon"})
@@ -223,6 +290,48 @@ async def test_a_preset_picked_on_a_vtherm_stopped_by_auto_start_stop_is_an_over
     await bench.hass.async_block_till_done()
     override = bench.overrides()["climate.salon"]
     assert override["target"] == {"preset_mode": "comfort"}
+
+
+# VTherm's central mode, as recorded in a development HA with VTherm 10.5 (#103). In "Frost
+# protection", a VTherm shows its frost preset, keeps the preset asked in requested_state, and
+# refuses every other preset without an error.
+def central_frost(asked: str) -> dict:
+    return {"specific_states": {"is_on": True, "last_central_mode": "Frost protection"},
+            "requested_state": {"hvac_mode": "heat", "preset": asked, "target_temperature": None}}
+
+
+CENTRAL_AUTO = {"specific_states": {"is_on": True, "last_central_mode": "Auto"}}
+
+
+async def test_a_vtherm_in_central_frost_protection_gets_its_slot_once_back_to_auto(bench: Bench):
+    """A VTherm in central frost protection would refuse the slot's preset: Chauffage sends it
+    nothing, then sends the slot when the central mode is back to auto. Before #103, the slot
+    was refused, and the VTherm went back to its old preset until the next slot."""
+    await start_vtherm(bench, "17:00")
+    bench.thermostat("climate.salon", "frost", 7.0, context=Context(), **central_frost("eco"))
+    await bench.go_to("17:30")  # comfort slot
+    assert bench.applied() == {}
+    bench.thermostat("climate.salon", "eco", context=Context(), **CENTRAL_AUTO)
+    await bench.hass.async_block_till_done()
+    assert bench.applied() == {"climate.salon": "comfort"}
+    assert bench.overrides() == {}
+
+
+async def test_a_setpoint_changed_on_a_vtherm_in_central_frost_protection_is_not_an_override(bench: Bench):
+    """VTherm keeps a setpoint asked in central frost protection, and shows it back in auto. Like
+    a change on a VTherm that is not ready, it is not an override: the slot is sent back."""
+    await start_vtherm(bench, "10:00")
+    bench.thermostat("climate.salon", "frost", 7.0, context=Context(), **central_frost("eco"))
+    await bench.hass.async_block_till_done()
+    asked = central_frost("none")
+    asked["requested_state"]["target_temperature"] = 21.0
+    bench.thermostat("climate.salon", "frost", 7.0, context=Context(user_id="someone"), **asked)
+    await bench.hass.async_block_till_done()
+    assert bench.overrides() == {}
+    bench.thermostat("climate.salon", "none", 21.0, context=Context(), **CENTRAL_AUTO)
+    await bench.hass.async_block_till_done()
+    assert bench.applied() == {"climate.salon": "eco"}
+    assert bench.overrides() == {}
 
 
 # Versatile Thermostat with a window sensor, as recorded in a development HA (#92). With the
