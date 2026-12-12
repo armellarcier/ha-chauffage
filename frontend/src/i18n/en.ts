@@ -103,8 +103,8 @@ export const en = {
   offAutoStopShort: 'auto stop',
   centralFrost: 'Central frost protection',
   centralFrostShort: 'central frost protection',
-  timedPreset: 'Temporary until {time}',
-  timedPresetShort: 'temporary',
+  timedPreset: 'Timed preset until {time}',
+  timedPresetShort: 'timed preset',
   // A thermostat that doesn't follow its schedule (#118): what Chauffage expects, what it does
   expectedActual: 'expected {expected} · actual {actual}',
   expectedOnly: 'expected {expected}',

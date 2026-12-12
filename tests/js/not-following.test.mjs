@@ -1,6 +1,6 @@
 // A thermostat that doesn't follow its schedule (#118): the integration says it, and the card shows
 // what Chauffage expects next to what the thermostat does, where it shows the thermostat's state.
-import { afterEach, describe, test } from 'node:test';
+import { afterEach, describe, mock, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { cleanup } from './helpers.mjs';
 import { openThermostatsMenu } from './driver.mjs';
@@ -71,12 +71,18 @@ describe('a thermostat that does not follow its schedule', () => {
   });
 
   test('a VTherm in a timed preset says so, and until when', async () => {
+    mock.timers.enable({ apis: ['Date'], now: new Date('2026-10-12T21:00:00+02:00') });
     const hass = setup({ thermostats: notFollowing({ preset: 'eco', expected: { preset_mode: 'eco' }, cause: 'timed_preset',
       until: '2026-10-12T23:00:00.412345+02:00', actual: { hvac_mode: 'heat', preset_mode: 'boost', temperature: 22 } }) });
-    assert.equal(text($(await thermostatCard(hass), '.tc-state')), 'Temporaire jusqu\'à 23:00 · prévu Éco · réel Boost');
+    assert.equal(text($(await thermostatCard(hass), '.tc-state')), 'Préréglage temporisé jusqu\'à 23:00 · prévu Éco · réel Boost');
     const card = await cardOf(hass, { show: ['climate.salon', 'climate.atelier'] });
     await openThermostatsMenu(card);
-    assert.equal(mark(card), 'temporaire');
+    assert.equal(mark(card), 'préréglage temporisé');
+    // Tomorrow: the day too
+    const tomorrow = setup({ thermostats: notFollowing({ preset: 'eco', expected: { preset_mode: 'eco' }, cause: 'timed_preset',
+      until: '2026-10-13T20:00:00+02:00', actual: { hvac_mode: 'heat', preset_mode: 'boost', temperature: 22 } }) });
+    assert.equal(text($(await thermostatCard(tomorrow), '.tc-state')), 'Préréglage temporisé jusqu\'à mardi 20:00 · prévu Éco · réel Boost');
+    mock.timers.reset();
   });
 
   test('an air conditioner in another HVAC mode: the HVAC modes say the difference', async () => {

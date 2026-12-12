@@ -111,7 +111,7 @@ class Following:
             return None
         end = until(runtime.hass, state)  # a VTherm's timed preset (#101)
         return {"preset": preset, "expected": dict(expected), "actual": shown(state), "cause": why,
-                "until": end.isoformat() if end else None}
+                "until": dt_util.as_local(end).isoformat() if end else None}
 
     def _expected(self, entity_id: str, plan: Plan, now: datetime, thermostat: Thermostat | None
                   ) -> tuple[Target | None, str | None]:

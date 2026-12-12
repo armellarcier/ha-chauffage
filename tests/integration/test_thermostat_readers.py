@@ -123,6 +123,10 @@ def test_a_vtherm_is_not_ready_during_a_timed_preset():
     assert VTHERM.cause(State("climate.salon", "heat", timed(False))) is None
     assert GENERIC.ready(timed(True))
     assert GENERIC.cause(State("climate.salon", "heat", timed(True))) is None
+    # Until when: the timed preset's end, for the warning (#118)
+    assert VTHERM.until(State("climate.salon", "heat", timed(True))).isoformat() == "2026-10-12T21:30:00+02:00"
+    assert VTHERM.until(State("climate.salon", "heat", timed(False))) is None
+    assert GENERIC.until(State("climate.salon", "heat", timed(True))) is None
 
 
 def test_a_vtherm_s_window_still_says_why_during_a_timed_preset():
@@ -130,3 +134,4 @@ def test_a_vtherm_s_window_still_says_why_during_a_timed_preset():
     window = {"is_ready": True, "window_manager": {"window_state": "on"},
               "timed_preset_manager": {"is_active": True, "preset": "boost"}}
     assert VTHERM.cause(State("climate.salon", "heat", window)) == "window"
+    assert VTHERM.until(State("climate.salon", "heat", window)) is None  # the window's cause has no end

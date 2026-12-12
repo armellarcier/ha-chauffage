@@ -739,7 +739,7 @@ future contributor might question.
     no override and sends nothing. When the timed preset ends, the back-online path sets the
     VTherm to its override or its slot. An override that exists when the timed preset starts
     stays, and runs to its own end. The VTherm reader gives the cause `timed_preset` and its end
-    (`until`), so the warning of #118 says "Temporary until 23:00".
+    (`until`), so the warning of #118 says "Timed preset until 23:00".
     - *Before.* The timed preset was an override of the override duration. At its end, VTherm
       put back its old preset, over a slot sent during the timed preset, and Chauffage sent
       nothing until the next slot. The card still showed the override.
@@ -790,6 +790,7 @@ future contributor might question.
   - **The integration decides, the card only shows it.** For each controlled thermostat, the
     integration publishes one value in `chauffage/subscribe` (`not_following`): what Chauffage
     expects, what the thermostat does, the cause when the thermostat says it, and since when.
+    Since #101, it also says until when, for a VTherm's timed preset.
     The card compares nothing itself, so the HVAC-mode and preset rules have one copy (#105).
     A binary sensor per thermostat, *Not following its schedule* (device class `problem`),
     reads the same value, for an automation that tells someone and for the history.
