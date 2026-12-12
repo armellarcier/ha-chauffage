@@ -1417,8 +1417,11 @@ dashboards, automations, scripts and by voice without the card
   chosen on the device. *Show every thermostat at first* stays for a card that still has the
   menu, and the editor hides it while *Always show all* is on. *Prevent schedule and preset
   changes* (`prevent_schedule_and_preset_changes`) leaves the weeks editable and keeps
-  *Activate* under the header. It hides creating, renaming, moving and deleting a schedule,
-  *Set the presets*, *Copy the week of…* and the panel icon. The two switches are separate.
+  *Activate* under the header. Its goal is to make accidental changes hard in daily use, not to
+  lock the card. It hides creating, renaming, moving and deleting a schedule, *Set the presets*
+  (also the link in a slot's popover), *Copy the week of…* and the panel icon. Copying a day stays
+  possible, even into another schedule, but it takes a copy first, without the list of schedules
+  that *Copy the week of…* offers. The two switches are separate.
 - **What a thermostat does now goes in a card of its own**, not in the schedule card (#39). The
   schedule card is made to edit schedules. "Why is this room heating, until when, and can I
   change it for now?" is asked every day, often on a phone, next to the room's other cards: so
