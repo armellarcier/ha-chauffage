@@ -97,11 +97,6 @@ def classify(
     preset gives on this thermostat), the schedule resumes (Resume).
     Chauffage sends nothing for a change by hand.
 
-    A thermostat that leaves its preset by itself (VTherm) and goes to another preset than its
-    manual one without a user ends its own override, a timed preset (#101). The change reads as
-    a change of the setpoint, but the schedule resumes, unless the thermostat is back to what
-    the override asks.
-
     When Chauffage does not control the HVAC mode (#159), as in 0.9: the HVAC mode is not part
     of the change, and the setpoint counts in any HVAC mode (a VTherm off gets its setpoints).
     """
@@ -113,14 +108,10 @@ def classify(
     def takes_setpoint(state: str) -> bool:
         return state in SETPOINT_MODES or not control
 
-    # The end of VTherm's timed preset (#101): read as a change of the setpoint, it ends the override
-    timed_preset_ended = (not by_user and after.leaves_preset_itself and after.preset != before.preset
-                          and not is_manual_preset(after.preset))
     slot_sets_one = expected is None or any(key in expected for key in SETPOINT_TARGET_KEYS)
     change = None
-    if takes_setpoint(after.state) and (slot_sets_one or timed_preset_ended):
-        change = setpoint_changed(before, after, by_user or timed_preset_ended) if takes_setpoint(before.state) \
-            else shown_setpoint(after)
+    if takes_setpoint(after.state) and slot_sets_one:
+        change = setpoint_changed(before, after, by_user) if takes_setpoint(before.state) else shown_setpoint(after)
     if not mode_changed and change is None:
         return NoChange()
     target = dict(override or {})
@@ -130,8 +121,6 @@ def classify(
         target = {key: value for key, value in target.items() if key not in SETPOINT_TARGET_KEYS} | (change or {})
     if override is not None and Target(target).same_as(override, after):
         return NoChange()
-    if timed_preset_ended:
-        return Resume()
     if expected is None:
         return NewOverride(Target(target))
     expected = Target(expected)

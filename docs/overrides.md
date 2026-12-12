@@ -33,6 +33,10 @@ The setting applies to every thermostat. You can also change the setting in the
 the Chauffage device. For example, an automation can choose *Until the next slot* during the
 holidays.
 
+**A timed preset of a Versatile Thermostat** lasts as long as you asked, whatever this setting.
+For example, you start a 30-minute boost from the VTherm card: the override ends with the boost.
+Then the thermostat goes back to its slot. *Resume the schedule* also ends the timed preset.
+
 ## Keep a change longer
 
 To give an override more time in one tap, tap *+30 min*, *+1 h* or *+2 h* under the override.

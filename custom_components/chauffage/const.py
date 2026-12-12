@@ -22,6 +22,8 @@ DEFAULT_OFF_OVERRIDE_END = NEXT_SLOT
 # Why an override from a change by hand ends then, stored with it: DURATION, NEXT_SLOT, or no slot
 # changes the target for a week (with NEXT_SLOT)
 NO_NEXT_SLOT = "no_next_slot"
+# A change by hand that is a Versatile Thermostat timed preset ends with it, at its own end (#101)
+TIMED_PRESET = "timed_preset"
 # A slot starting sooner after a change by hand does not end it: the change would last minutes
 MIN_MANUAL_OVERRIDE = 15  # minutes
 # With NEXT_SLOT and no slot changing the target, a change by hand ends after this time: every

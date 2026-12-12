@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from datetime import datetime
 from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any
@@ -18,6 +19,15 @@ SETPOINTS = ("temperature", "target_temp_low", "target_temp_high")
 
 
 @dataclass(frozen=True)
+class TimedPreset:
+    """A preset the thermostat holds by itself until its own end, then leaves for the preset it
+    had before: VTherm's timed preset, or its manual override with a duration (#101)."""
+
+    preset: str | None
+    end: datetime | None
+
+
+@dataclass(frozen=True)
 class Thermostat:
     """What the scheduler needs to know about a climate entity. `state` is its HVAC mode as
     asked: for a Versatile Thermostat that turned itself off, the one it was asked (#91)."""
@@ -29,8 +39,7 @@ class Thermostat:
     min_temp: float | None = None
     max_temp: float | None = None
     step: float | None = None
-    # It goes to its manual preset by itself when it gets a setpoint, and back to a preset by
-    # itself at the end of a timed preset (Versatile Thermostat, #101)
+    # It goes to its manual preset by itself when it gets a setpoint (Versatile Thermostat)
     leaves_preset_itself: bool = False
     ready: bool = True  # it shows a known state (thermostats/generic.py)
     hvac_modes: tuple[str, ...] = field(default=())
@@ -50,6 +59,8 @@ class Thermostat:
     hvac_control: bool = True
     # It keeps the setpoint asked while off, and starts again on it (Versatile Thermostat, #74)
     keeps_setpoint_while_off: bool = False
+    # The preset it holds by itself until its own end, while it lasts (Versatile Thermostat, #101)
+    timed_preset: TimedPreset | None = None
 
 
 def ignored(thermostat: Thermostat) -> bool:

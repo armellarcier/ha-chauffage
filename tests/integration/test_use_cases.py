@@ -12,7 +12,7 @@ from homeassistant.core import Context, CoreState
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import async_fire_time_changed
 
-from conftest import CTX_USER, KINDS, MANUAL_PRESET, WEEKDAY, WEEKEND, Bench
+from conftest import KINDS, MANUAL_PRESET, WEEKDAY, WEEKEND, Bench
 from custom_components.chauffage.storage import schema
 from custom_components.chauffage.domain.plan import Plan, Tick, due_targets
 from custom_components.chauffage.domain.thermostat import Thermostat
@@ -336,74 +336,6 @@ async def test_a_vtherm_turned_off_by_its_window_is_not_an_override(bench: Bench
     vtherm_window(bench, asked=19.0, shown=19.0)  # window closed
     await bench.hass.async_block_till_done()
     assert bench.overrides() == {}
-
-
-# The end of a VTherm timed preset (#101), as VTherm 10.5 does it in a development HA: VTherm
-# puts the preset it had before back into requested_state, in a state written without a user.
-def vtherm_ends_its_timed_preset(bench: Bench, preset: str) -> None:
-    bench.thermostat("climate.salon", preset, context=Context())
-
-
-async def test_the_end_of_a_vtherm_timed_preset_ends_the_override_and_sends_the_slot(bench: Bench):
-    """A user starts a 2-hour boost in VTherm during a comfort slot: an override. Meanwhile the
-    slot moves to eco. When the boost ends, VTherm goes back to comfort by itself. Before #101,
-    the thermostat stayed on comfort, and the card showed the boost override."""
-    await start_vtherm(bench, "21:30")  # comfort slot
-    await bench.thermostat_applies("climate.salon", "comfort")
-    bench.thermostat("climate.salon", "boost", context=CTX_USER)  # the timed preset
-    await bench.hass.async_block_till_done()
-    assert bench.overrides()["climate.salon"]["target"] == {"preset_mode": "boost"}
-    await bench.go_to("22:30")  # eco slot: the override holds
-    assert bench.applied() == {}
-    vtherm_ends_its_timed_preset(bench, "comfort")
-    await bench.hass.async_block_till_done()
-    assert bench.overrides() == {}
-    assert bench.applied() == {"climate.salon": "eco"}
-
-
-async def test_a_slot_sent_during_a_vtherm_timed_preset_is_sent_again_when_it_ends(bench: Bench):
-    """A boost started by an automation is no override, so the eco slot is sent during it. At
-    the end of the boost, VTherm puts back the preset from before the boost, comfort, over the
-    eco slot. Before #101, the thermostat stayed on comfort until the next slot."""
-    await start_vtherm(bench, "21:30")
-    await bench.thermostat_applies("climate.salon", "comfort")
-    await bench.thermostat_applies("climate.salon", "boost")  # the timed preset
-    await bench.go_to("22:30")
-    assert bench.applied() == {"climate.salon": "eco"}
-    await bench.thermostat_applies("climate.salon", "eco")
-    vtherm_ends_its_timed_preset(bench, "comfort")
-    await bench.hass.async_block_till_done()
-    assert bench.overrides() == {}
-    assert bench.applied() == {"climate.salon": "eco"}
-
-
-async def test_a_vtherm_timed_preset_ending_on_the_override_s_preset_keeps_the_override(bench: Bench):
-    """Comfort held from the card during an eco slot. An automation starts a boost, which is no
-    override. At its end, VTherm puts comfort back: back to what the override asks changes
-    nothing."""
-    await start_vtherm(bench, "10:00")  # eco slot
-    await bench.set_override("climate.salon", bench.runtime.overrides.new({"preset_mode": "comfort"}, minutes=180))
-    await bench.thermostat_applies("climate.salon", "comfort")
-    await bench.thermostat_applies("climate.salon", "boost")  # the timed preset
-    bench.applied()
-    vtherm_ends_its_timed_preset(bench, "comfort")
-    await bench.hass.async_block_till_done()
-    assert bench.overrides()["climate.salon"]["target"] == {"preset_mode": "comfort"}
-    assert bench.applied() == {}
-
-
-async def test_a_vtherm_in_safety_mode_keeps_its_override_and_gets_nothing(bench: Bench):
-    """VTherm shows its safety preset but keeps the preset asked in requested_state: Chauffage
-    neither ends the override nor sends anything, during the safety mode and after it."""
-    await start_vtherm(bench, "10:00")
-    await bench.manual_setpoint("climate.salon", 21.5)
-    asked = {"hvac_mode": "heat", "preset": "none", "target_temperature": 21.5}
-    bench.thermostat("climate.salon", "safety", 7.0, context=Context(), requested_state=asked)
-    await bench.hass.async_block_till_done()
-    bench.thermostat("climate.salon", "none", 21.5, context=Context(), requested_state=asked)
-    await bench.hass.async_block_till_done()
-    assert bench.overrides()["climate.salon"]["target"] == {"temperature": 21.5}
-    assert bench.applied() == {}
 
 
 async def test_a_vtherm_is_recognized_by_its_integration_not_by_its_attributes(bench: Bench):

@@ -34,10 +34,12 @@ TEXTS = {
         },
         # Why a change by hand ends then (#83): when it starts, and when it expires
         "started_why": "override started: {value} until {end} ({source}, {why})",
-        "ends": {"duration": "for {duration}", "next_slot": "until the next slot", "no_next_slot": "no slot ahead"},
+        "ends": {"duration": "for {duration}", "next_slot": "until the next slot", "no_next_slot": "no slot ahead",
+                 "timed_preset": "until the end of the timed preset"},
         "ended_at": {
             "duration": "override ended after {duration}", "next_slot": "override ended at the next slot",
             "no_next_slot": "override ended after a week, no slot ahead",
+            "timed_preset": "override ended with the timed preset",
         },
         "hours": "{h} h", "hours_minutes": "{h} h {mm}", "minutes": "{m} min",
         # The HVAC mode an override sets (#91), as Home Assistant names them
@@ -67,10 +69,12 @@ TEXTS = {
             "hvac_mode_not_controlled": "mode HVAC plus contrôlé",
         },
         "started_why": "dérogation : {value} jusqu'à {end} ({source}, {why})",
-        "ends": {"duration": "pendant {duration}", "next_slot": "jusqu'au prochain créneau", "no_next_slot": "aucun créneau prévu"},
+        "ends": {"duration": "pendant {duration}", "next_slot": "jusqu'au prochain créneau", "no_next_slot": "aucun créneau prévu",
+                 "timed_preset": "jusqu'à la fin du préréglage temporisé"},
         "ended_at": {
             "duration": "dérogation terminée au bout de {duration}", "next_slot": "dérogation terminée au prochain créneau",
             "no_next_slot": "dérogation terminée au bout d'une semaine, aucun créneau prévu",
+            "timed_preset": "dérogation terminée avec le préréglage temporisé",
         },
         "hours": "{h} h", "hours_minutes": "{h} h {mm}", "minutes": "{m} min",
         "hvac_modes": {

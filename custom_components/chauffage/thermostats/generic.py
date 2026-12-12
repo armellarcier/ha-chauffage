@@ -14,7 +14,7 @@ from homeassistant.core import State
 
 from ..const import OFF
 from ..domain.target import RANGE_KEYS
-from ..domain.thermostat import SETPOINTS, Thermostat, preset_value, temperature_value
+from ..domain.thermostat import SETPOINTS, Thermostat, TimedPreset, preset_value, temperature_value
 
 # Why a thermostat protects itself, as Versatile Thermostat says it in specific_states:
 # hvac_off_reason (for example "hvac_off_auto_start_stop" or "hvac_off_window") while it is off,
@@ -36,6 +36,11 @@ class GenericReader:
         """The HVAC mode, the preset and the setpoint the thermostat was asked for. The HVAC mode
         is None: the state says it."""
         return None, preset_value(attributes.get("preset_mode")), temperature_value(attributes.get("temperature"))
+
+    def timed_preset(self, state: State) -> TimedPreset | None:
+        """The preset the thermostat holds by itself until its own end: none on a plain climate
+        entity."""
+        return None
 
     def ready(self, attributes: Mapping[str, Any]) -> bool:
         """Whether the thermostat shows a known state: a setpoint or a preset. At a restart, a
@@ -68,6 +73,7 @@ class GenericReader:
             **{key: temperature_value(attributes.get(key)) for key in RANGE_KEYS},
             hvac_control=hvac_control,
             keeps_setpoint_while_off=self.keeps_setpoint_while_off,
+            timed_preset=self.timed_preset(state),
         )
 
     def cause(self, state: State) -> str | None:
