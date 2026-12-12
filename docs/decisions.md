@@ -709,6 +709,22 @@ future contributor might question.
   - **A VTherm whose `is_ready` is false is not ready either.** VTherm 9 and later publish
     `is_ready`, for example false while an underlying is unavailable. An absent `is_ready` blocks
     nothing: if VTherm moves or renames the attribute, Chauffage still controls it.
+  - **A VTherm in central frost protection is not ready either** (#103, *Claude's proposal,
+    confirmed by the owner on 2026-12-12*). In this central mode, VTherm refuses every preset but *frost*
+    without an error, and only writes a line in its log. It accepts a setpoint, keeps it in
+    `requested_state`, and applies it once back in *Auto*. Before #103, a slot that started
+    then was refused, and the VTherm went back to its old preset in *Auto* until the next slot.
+    Now Chauffage reads `specific_states.last_central_mode`, sends nothing while it is
+    `Frost protection`, and sends the slot or the override through the back-online path once
+    the central mode changes. The other central modes (*Stopped*, *Heat only*, *Cool only*)
+    take the presets in `requested_state`, as a VTherm off for its window does: they stay ready.
+    This adds no rule: a VTherm that cannot take a command is not ready. Checked in a
+    development HA with VTherm 10.5.0, before and after the fix.
+    - *Consequence.* A change by hand during central frost protection is not an override, as
+      on a VTherm whose `is_ready` is false: back in *Auto*, the VTherm gets its slot.
+    - *Rejected.* Sending the slot again when a pending command expires unapplied works for
+      any thermostat, but needs a guard against a thermostat that keeps refusing: a new rule
+      without a real case beyond this one.
   - **Other ideas, rejected.** Reading the VTherm version to require `is_ready` from 9 on would
     stop every VTherm if the attribute moved. Realigning when the presets change would undo a
     change by hand written with them. Sending the preset anyway and letting the thermostat
@@ -862,6 +878,17 @@ future contributor might question.
   deliberate extra for its users. The integration computes them and sends them to the card
   ([#22](https://github.com/armellarcier/ha-chauffage/issues/22)): what the card shows is what a
   manual setpoint is compared with, from one copy of the logic.
+- **Known limit: a thermostat's own preset that keeps the setpoint teaches a wrong temperature**
+  ([#158](https://github.com/armellarcier/ha-chauffage/issues/158)). On a Daikin, `eco` and
+  `boost` don't change the setpoint. Chauffage learns the setpoint the unit had as the preset's
+  temperature, and the card shows it. A setpoint changed by hand on that preset is learned too.
+  The learned temperature also decides when a setpoint changed by hand counts as back to the
+  slot. A fix would add a rule to the learning, for example: learn only when the thermostat
+  enters a preset and its setpoint changes in the same update. The bug was only seen on the
+  simulated Daikin of the development HA. Nobody has checked it on a real Daikin, and no user
+  has reported it. So Chauffage adds no rule, and the
+  docs tell the user to give the preset a temperature for that thermostat. Decide with a real
+  case if one comes.
 
 ## Schedules
 
@@ -1142,6 +1169,16 @@ dashboards, automations, scripts and by voice without the card
   command sent, override and change seen on a thermostat is logged at INFO with why, off by
   default like any INFO log. The diagnostics download holds the stored data, `pending` commands
   included, rather than an attribute recorded on every command.
+  - *Claude's proposal, to be confirmed by the owner (#155):* **the logbook names a preset
+    changed by hand with Chauffage's preset**, "Boost" rather than the thermostat's `boost`. The
+    override of a change by hand holds no Chauffage preset, since a preset changes what the
+    override does. So, for any override without a Chauffage preset, the logbook looks for the
+    Chauffage preset whose target on this thermostat is that `preset_mode`. The logbook looks
+    when it is read, as it already does for a preset's name: a past line follows a preset
+    renamed or a thermostat mapped again since. When two Chauffage presets give the same
+    `preset_mode`, the first one in the presets' order names it. When none does, the logbook
+    keeps the thermostat's `preset_mode`. A preset changed by hand in cool is matched on the
+    heating `preset_mode` only: a known limit, without a real case yet.
 - **Services with a response for structured data** (`get_schedules`, `get_week`) instead of
   more entities. `get_week` answers as Home Assistant's `schedule.get_schedule` does: by entity,
   then by day name, each slot with its start and end.

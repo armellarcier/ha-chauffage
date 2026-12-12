@@ -41,6 +41,7 @@ from .const import (
     TITLE,
     sidebar_title,
 )
+from .domain.plan import Forced
 
 
 class ChauffageConfigFlow(ConfigFlow, domain=DOMAIN):
@@ -98,7 +99,7 @@ class ChauffageOptionsFlow(OptionsFlow):
                         self._changes = changes
                         return await self.async_step_hvac_mode_control()
                     await runtime.schedules.set_hvac_mode_control(data[CONF_HVAC_MODE_CONTROL])
-                return self.async_create_entry(data=data)
+                return await self._save(data)
         options = {**self.config_entry.options, **(user_input or {})}
         schema = vol.Schema({
             vol.Required(
@@ -145,6 +146,15 @@ class ChauffageOptionsFlow(OptionsFlow):
         })
         return self.async_show_form(step_id="init", data_schema=schema, errors=errors)
 
+    async def _save(self, data: dict[str, Any]) -> ConfigFlowResult:
+        """Saves the options. When *Use the thermostats' presets* changes, every thermostat gets
+        its slot in the new kind of target at once, as when the HVAC mode control changes (#156)."""
+        runtime = self._runtime()
+        if runtime is not None and bool(data.get(CONF_USE_PRESETS, DEFAULT_USE_PRESETS)) != runtime.settings.use_presets:
+            self.hass.config_entries.async_update_entry(self.config_entry, options=data)
+            await runtime.scheduler.apply(Forced("use of the thermostats' presets changed"))
+        return self.async_create_entry(data=data)
+
     def _runtime(self) -> Any:
         """Chauffage's runtime, while the entry is loaded."""
         if self.config_entry.state is not ConfigEntryState.LOADED:
@@ -159,7 +169,7 @@ class ChauffageOptionsFlow(OptionsFlow):
             return self.async_abort(reason="not_running")
         if user_input is not None:
             await runtime.schedules.set_hvac_mode_control(self._data[CONF_HVAC_MODE_CONTROL])
-            return self.async_create_entry(data=self._data)
+            return await self._save(self._data)
         return self.async_show_form(step_id="hvac_mode_control", data_schema=vol.Schema({}),
                                     description_placeholders={"changes": changes_text(self.hass, runtime, self._changes)})
 

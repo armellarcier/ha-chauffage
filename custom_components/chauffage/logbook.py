@@ -106,6 +106,18 @@ def async_describe_events(
         """21 °C; 21,5 °C in French."""
         return f"{number(value)} {hass.config.units.temperature_unit}"
 
+    def preset_name(entity_id: str | None, preset_mode: Any) -> str:
+        """The name of the Chauffage preset that sets this preset_mode on the thermostat, for an
+        override without a Chauffage preset, such as a preset changed by hand (#155): the first
+        one in the presets' order. Otherwise the thermostat's preset_mode as it is."""
+        current = runtime()
+        if current and entity_id:
+            presets = current.installation.presets_by_id
+            for preset_id, target in current.read_model.targets_of(entity_id).items():
+                if target.get("preset_mode") == preset_mode:
+                    return presets[preset_id]["name"]
+        return str(preset_mode)
+
     def value(data: dict[str, Any]) -> str:
         """The override's value: its HVAC mode if it sets one, then the Chauffage preset's name,
         else what its target holds (a setpoint, a cooling setpoint), then the fan and the vanes.
@@ -124,7 +136,7 @@ def async_describe_events(
         elif "temperature" in target:
             parts.append(degrees(target["temperature"]))
         elif "preset_mode" in target:
-            parts.append(str(target["preset_mode"]))
+            parts.append(preset_name(data.get("entity_id"), target["preset_mode"]))
         elif "target_temp_low" in target and "target_temp_high" in target:  # heat/cool: "20–25 °C"
             parts.append(f"{number(target['target_temp_low'])}–{degrees(target['target_temp_high'])}")
         elif "cool_temperature" in target:

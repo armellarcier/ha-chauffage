@@ -11,10 +11,47 @@ Each entry says whether the release **migrates stored data** and what to do when
 
 ### Fixed
 
-- **The end of a Versatile Thermostat timed preset** (#101). When a timed preset ends, for
-  example a 2-hour boost, VTherm goes back to the preset it had before. Chauffage now ends its
-  override and sends the slot. Before, the thermostat stayed on the old preset until the next
-  slot, and the card still showed the boost override.
+- **A Versatile Thermostat's timed preset is followed** (#101). For example, you start a
+  30-minute boost from the VTherm card. The override now ends with the boost, not after the
+  override duration, and the card shows that end. When a timed preset ends, the thermostat gets
+  its slot again, also after a boost started by an automation. Before, VTherm put back the
+  preset it had before the boost, and the room could keep it until the next slot. *Resume the
+  schedule* now also cancels the timed preset. No stored data is migrated. Thanks to @arno0392,
+  whose #197 found these cases and the fix.
+- **A VTherm gets its slot when its central mode leaves frost protection** (#103). In central
+  frost protection, Versatile Thermostat refuses every preset but *frost*, without an error. A
+  slot that started then was lost: back in *Auto*, the VTherm went back to its old preset until
+  the next slot. Chauffage now leaves a VTherm alone while its central mode is in frost
+  protection. When the central mode changes, Chauffage sends the VTherm its slot or its
+  override.
+
+## [0.12.1] - 2026-12-12
+
+**Three fixes: the browser's back button on a thermostat's page, the preset names in the
+logbook, and the option *Use the thermostats' presets*.** No stored data is migrated.
+
+### Upgrading
+
+**From 0.12.0:** update from HACS, then restart Home Assistant and reload the page.
+
+**From 0.11.x:** follow the upgrade steps of 0.12.0, below.
+
+To go back to 0.12.0, reinstall it from HACS. You need no backup.
+
+### Fixed
+
+- **The browser's back button on a thermostat's page with weeks not saved yet asks first** (#153).
+  The save bar asks you to stay, leave without saving, or save and leave, as for the links of the
+  page. Before, the page stayed without asking, and *Save* then failed with "not a climate
+  entity".
+- **The logbook names Chauffage's preset when you change a thermostat's preset by hand** (#155).
+  For example, the logbook says "Boost", the name of your Chauffage preset, rather than the
+  thermostat's own `boost`. An override from the card or a service already did.
+- **Changing *Use the thermostats' presets* reaches the thermostats at once** (#156). Before,
+  the thermostats kept the old kind of target until their next slot. For example, a Versatile
+  Thermostat stayed on its preset after you turned the option off. Now Chauffage sends every
+  thermostat its slot as soon as you save the option. A thermostat with an override keeps its
+  override until it ends. Changing another option still sends nothing to the thermostats.
 
 ## [0.12.0] - 2026-12-12
 
