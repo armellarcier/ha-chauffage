@@ -87,8 +87,8 @@ class SnapshotBuilder:
             "schedules": self._runtime.installation.schedules,
             "active_schedule": self._runtime.installation.active_schedule,
             "presets": self._runtime.installation.presets,
-            # cause: why a VTherm protects itself ("window", "auto_start_stop"), None otherwise: the
-            # card then does not read VTherm's attributes
+            # cause: why a VTherm protects itself or is left alone ("window", "auto_start_stop",
+            # "timed_preset"), None otherwise: the card then does not read VTherm's attributes
             # own_settings: the fan and the vanes it gets back from a slot that sets none
             # hvac_mode_control: its own setting (None: it follows the house, #159)
             # name: the name chosen in the panel (None: the climate's own name, #200)

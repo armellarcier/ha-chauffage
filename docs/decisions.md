@@ -669,8 +669,8 @@ future contributor might question.
   it heat while the window is open, and it gets its slots meanwhile, so it restarts on the right
   preset. A VTherm asked to be off (turned off by hand) is an off override, as any thermostat.
   Why not the window: reading `is_window_detected` or the window action would tie Chauffage to
-  one VTherm feature. For the card, Chauffage says why a VTherm protects itself (`cause`: `window`
-  or `auto_start_stop`), so the card does not read VTherm's attributes. The window comes from
+  one VTherm feature. For the card, Chauffage says why a VTherm protects itself (`cause`: `window`,
+  `auto_start_stop`, or `timed_preset` since #101), so the card does not read VTherm's attributes. The window comes from
   `window_manager.window_state`, because the window action *frost* keeps the VTherm on, at the
   frost setpoint: the card must say "Window open" then too, and `hvac_off_reason` only exists
   while the VTherm is off. The auto start/stop still comes from `hvac_off_reason`.
@@ -737,8 +737,7 @@ future contributor might question.
     says `is_active`, the VTherm is not ready, as in central frost protection. Chauffage makes
     no override and sends nothing. When the timed preset ends, the back-online path sets the
     VTherm to its override or its slot. An override that exists when the timed preset starts
-    stays, and runs to its own end. The VTherm reader gives the cause `timed_preset`, and reads
-    the timed preset's preset and end, for the warning of #118.
+    stays, and runs to its own end. The VTherm reader gives the cause `timed_preset`.
     - *Before.* The timed preset was an override of the override duration. At its end, VTherm
       put back its old preset, over a slot sent during the timed preset, and Chauffage sent
       nothing until the next slot. The card still showed the override.

@@ -120,3 +120,10 @@ def test_a_vtherm_is_not_ready_during_a_timed_preset():
     assert VTHERM.cause(State("climate.salon", "heat", timed(False))) is None
     assert GENERIC.ready(timed(True))
     assert GENERIC.cause(State("climate.salon", "heat", timed(True))) is None
+
+
+def test_a_vtherm_s_window_still_says_why_during_a_timed_preset():
+    """The window or the auto start/stop says more than the timed preset: the card names it."""
+    window = {"is_ready": True, "window_manager": {"window_state": "on"},
+              "timed_preset_manager": {"is_active": True, "preset": "boost"}}
+    assert VTHERM.cause(State("climate.salon", "heat", window)) == "window"

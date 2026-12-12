@@ -41,5 +41,6 @@ def read(hass: HomeAssistant, state: State | None, hvac_control: bool = True) ->
 
 
 def cause(hass: HomeAssistant, state: State | None) -> str | None:
-    """Why a thermostat protects itself: "window", "auto_start_stop", or None."""
+    """Why a thermostat protects itself or is left alone: "window", "auto_start_stop",
+    "timed_preset" (a VTherm), or None."""
     return _reader(hass, state.entity_id).cause(state) if state is not None else None
