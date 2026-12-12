@@ -9,6 +9,15 @@ Each entry says whether the release **migrates stored data** and what to do when
 
 ## [Unreleased]
 
+### Fixed
+
+- **A VTherm gets its slot when its central mode leaves frost protection** (#103). In central
+  frost protection, Versatile Thermostat refuses every preset but *frost*, without an error. A
+  slot that started then was lost: back in *Auto*, the VTherm went back to its old preset until
+  the next slot. Chauffage now leaves a VTherm alone while its central mode is in frost
+  protection. When the central mode changes, Chauffage sends the VTherm its slot or its
+  override.
+
 ## [0.12.0] - 2026-12-12
 
 **A shorter header for the schedule card, a view of one day, and a name for each thermostat.**

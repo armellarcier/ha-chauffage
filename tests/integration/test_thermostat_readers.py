@@ -32,6 +32,17 @@ def test_a_vtherm_is_not_ready_while_it_says_so():
     assert GENERIC.ready({"temperature": 20.0, "is_ready": False})  # not a VTherm's attribute
 
 
+def test_a_vtherm_is_not_ready_in_central_frost_protection():
+    """In central frost protection, VTherm refuses every preset but frost, without an error
+    (#103). The other central modes take the commands."""
+    def central(mode: str) -> dict:
+        return {"preset_mode": "frost", "is_ready": True, "specific_states": {"last_central_mode": mode}}
+    assert not VTHERM.ready(central("Frost protection"))
+    for mode in ("Auto", "Stopped", "Heat only", "Cool only", None):
+        assert VTHERM.ready(central(mode))
+    assert GENERIC.ready(central("Frost protection"))  # not a VTherm's attribute
+
+
 def test_a_vtherm_asked_for_no_setpoint_keeps_the_setpoint_it_shows():
     """A requested_state on the manual preset without a setpoint: the setpoint shown counts."""
     shown = MODES | {"preset_mode": "none", "temperature": 19.0,
