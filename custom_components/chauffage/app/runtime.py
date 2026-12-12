@@ -103,6 +103,9 @@ class ChauffageRuntime:
         self.rules.track()
         await self.rules.follow()
         await self.scheduler.apply(Forced("Home Assistant started"))
+        # Home Assistant may restore a state from before the override, after an unclean stop (#154)
+        for entity_id in [e for e in self.installation.active if e in self.installation.overrides]:
+            await self.scheduler.realign(entity_id, "Home Assistant started")
 
     @callback
     def async_stop(self) -> None:
