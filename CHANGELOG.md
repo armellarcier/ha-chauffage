@@ -9,6 +9,21 @@ Each entry says whether the release **migrates stored data** and what to do when
 
 ## [Unreleased]
 
+## [0.12.2] - 2026-12-13
+
+**The card tells you when a thermostat doesn't follow its schedule, and three fixes for
+overrides: a VTherm's timed preset, an unclean restart, and VTherm's central frost
+protection.** No stored data is migrated.
+
+### Upgrading
+
+**From 0.12.x:** update from HACS, then restart Home Assistant and reload the page. Each
+thermostat gets a new *Not following its schedule* binary sensor.
+
+**From 0.11.x:** follow the upgrade steps of 0.12.0, below.
+
+To go back to 0.12.1, reinstall it from HACS. You need no backup.
+
 ### Added
 
 - **The card tells you when a thermostat doesn't follow its schedule** (#118). For example, the
