@@ -16,6 +16,12 @@ Each entry says whether the release **migrates stored data** and what to do when
   page. Before, the page stayed without asking, and *Save* then failed with "not a climate
   entity".
 
+- **An air conditioner that cools no longer shows its override as heating** (#157). An
+  automation can set an override to a preset alone, without an HVAC mode. The air conditioner
+  then keeps cooling. The card showed this override as *Heat* when the schedule planned heat,
+  and a preset tapped in the override block switched the air conditioner to heat. The card now
+  shows the HVAC mode the thermostat runs in, and a preset tapped keeps it.
+
 ## [0.12.0] - 2026-12-12
 
 **A shorter header for the schedule card, a view of one day, and a name for each thermostat.**
