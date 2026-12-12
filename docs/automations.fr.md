@@ -61,7 +61,8 @@ automatisation, un script ou une entrée de modèle en lit un, une réparation l
 - `expected` : ce que Chauffage envoie au thermostat, par exemple `{"preset_mode": "comfort"}`.
 - `actual` : ce qu'affiche le thermostat, par exemple `{"hvac_mode": "off", "preset_mode":
   "comfort", "temperature": 20}`.
-- `cause` : pourquoi le thermostat se protège, s'il le dit : `window` ou `auto_start_stop`.
+- `cause` : pourquoi le thermostat se protège, s'il le dit : `window`, `auto_start_stop` ou
+  `central_frost` (un Versatile Thermostat en hors-gel central).
 - `since` : depuis quand le thermostat ne suit plus son planning.
 
 Pour être prévenu quand un radiateur reste éteint, déclenchez une automatisation sur ce capteur,

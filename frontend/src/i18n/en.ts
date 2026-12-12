@@ -101,6 +101,8 @@ export const en = {
   offAutoStop: 'Auto stop',
   offWindowShort: 'window open',
   offAutoStopShort: 'auto stop',
+  centralFrost: 'Central frost protection',
+  centralFrostShort: 'central frost protection',
   // A thermostat that doesn't follow its schedule (#118): what Chauffage expects, what it does
   expectedActual: 'expected {expected} · actual {actual}',
   legendOff: 'Off',

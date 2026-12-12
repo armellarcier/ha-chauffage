@@ -26,11 +26,14 @@ def does_not_follow(expected: Target | None, thermostat: Thermostat | None, caus
                     sent: Iterable[Any], now: datetime) -> bool:
     """The thermostat doesn't follow its schedule: it doesn't show what Chauffage expects (its
     override, else its slot: `expected`, as it is sent), and no command to it is waited for. A
-    thermostat that protects itself (`cause`: a VTherm's open window) doesn't follow it either,
-    although it is read as it was asked. Nothing is expected from a thermostat without a slot now,
-    nor from one left alone (unavailable, not ready)."""
-    if expected is None or thermostat is None or ignored(thermostat):
+    thermostat that says why it protects itself or is left alone (`cause`: a VTherm's open window,
+    its central frost protection) doesn't follow it either, although it is read as it was asked.
+    Nothing is expected from a thermostat without a slot now, nor from one left alone for no
+    known cause (unavailable, not ready)."""
+    if expected is None or thermostat is None:
         return False
     if cause is not None:
         return True
+    if ignored(thermostat):
+        return False
     return not expected.followed_by(thermostat) and not waits_for_command(sent, now)

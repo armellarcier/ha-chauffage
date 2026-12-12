@@ -41,6 +41,9 @@ def test_a_vtherm_is_not_ready_in_central_frost_protection():
     for mode in ("Auto", "Stopped", "Heat only", "Cool only", None):
         assert VTHERM.ready(central(mode))
     assert GENERIC.ready(central("Frost protection"))  # not a VTherm's attribute
+    # Why Chauffage leaves it alone, for the warning that it doesn't follow its schedule (#118)
+    assert VTHERM.cause(State("climate.salon", "heat", central("Frost protection"))) == "central_frost"
+    assert VTHERM.cause(State("climate.salon", "heat", central("Auto"))) is None
 
 
 def test_a_vtherm_asked_for_no_setpoint_keeps_the_setpoint_it_shows():

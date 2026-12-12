@@ -43,8 +43,15 @@ class Following:
         self._runtime = runtime
         # {thermostat: what it does instead of its schedule}, only for those that don't follow it
         self._values: dict[str, dict[str, Any]] = {}
-        # No warning before Chauffage has set the thermostats to their slot at the start
+        # No warning before Chauffage has set the thermostats at the start (start)
         self.started = False
+
+    @callback
+    def start(self) -> None:
+        """Chauffage has set the thermostats to their slot and their override: from now on, a
+        thermostat may be said to not follow its schedule."""
+        self.started = True
+        self.refresh()
 
     def of(self, entity_id: str) -> dict[str, Any] | None:
         """None while the thermostat follows its schedule. Otherwise its Chauffage preset

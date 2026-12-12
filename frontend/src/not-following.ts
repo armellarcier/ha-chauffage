@@ -7,8 +7,9 @@ import { capitalize } from './i18n/locale.ts';
 import { overrideLabel } from './override.ts';
 import { presetsOf } from './presets.ts';
 
-// Why a thermostat protects itself (a Versatile Thermostat's window or auto start/stop): its text
-const CAUSES = { window: 'offWindow', auto_start_stop: 'offAutoStop' };
+// Why a thermostat protects itself or is left alone (a Versatile Thermostat's window, auto
+// start/stop or central frost protection): its text
+const CAUSES = { window: 'offWindow', auto_start_stop: 'offAutoStop', central_frost: 'centralFrost' };
 
 // The setpoint a thermostat shows: its range in heat/cool, else its temperature
 function setpointText(actual, loc) {

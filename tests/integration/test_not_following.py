@@ -167,3 +167,40 @@ async def test_no_warning_before_home_assistant_has_started(bench: Bench):
     assert not_following(bench) is None  # eco sent, not applied yet
     await bench.advance(61)
     assert not_following(bench)["preset"] == "eco"
+
+
+async def test_an_override_sent_again_at_home_assistant_start_gives_no_warning(bench: Bench):
+    """After an unclean restart, a thermostat may come back on its slot: Chauffage sends its
+    override again (#154), and never warns before it has."""
+    await start(bench, "10:00")
+    before = dict(bench.hass.states.get("climate.salon").attributes)  # eco, the slot
+    await bench.change_on_device("climate.salon", 21)
+    assert "climate.salon" in bench.overrides()
+    seen = []
+    bench.hass.bus.async_listen("state_changed", lambda event: seen.append(event.data["new_state"].state)
+                                if event.data["entity_id"] == SENSOR and event.data["new_state"] else None)
+    bench.hass.set_state(CoreState.starting)
+    bench.hass.states.async_remove("climate.salon")  # a restart: no state yet
+    assert await bench.hass.config_entries.async_reload(bench.entry.entry_id)
+    bench.runtime.pause = 0
+    bench.hass.states.async_set("climate.salon", "heat", before)
+    bench.hass.set_state(CoreState.running)
+    bench.hass.bus.async_fire(EVENT_HOMEASSISTANT_STARTED)
+    await bench.hass.async_block_till_done()
+    assert bench.temperature_calls[-1] == ("climate.salon", 21)  # the override, sent again
+    assert "on" not in seen
+
+
+async def test_a_vtherm_in_central_frost_protection_does_not_follow_its_schedule_and_says_why(bench: Bench):
+    """Chauffage leaves a VTherm alone in central frost protection (#103): its cause explains the
+    warning rather than hiding it."""
+    bench.needs("vtherm")
+    bench.versatile_thermostat()
+    await start(bench)
+    bench.thermostat("climate.salon", "frost", 7.0, context=Context(),
+                     specific_states={"is_on": True, "last_central_mode": "Frost protection"},
+                     requested_state={"hvac_mode": "heat", "preset": "comfort", "target_temperature": None})
+    await bench.hass.async_block_till_done()
+    value = not_following(bench)
+    assert value["cause"] == "central_frost"
+    assert value["actual"]["preset_mode"] == "frost"

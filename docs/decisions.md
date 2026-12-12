@@ -793,13 +793,16 @@ future contributor might question.
       sends nothing. A change of the data (a schedule activated, weeks saved, an override
       removed) only updates or ends a warning. Otherwise the warning would flash between the
       change and its commands.
-    - **No warning before Chauffage has set the thermostats at Home Assistant's start.** During
-      the startup, a thermostat may show anything.
+    - **No warning before Chauffage has set the thermostats at Home Assistant's start**, its
+      overrides sent again included (#154). During the startup, a thermostat may show anything.
     - **A paused thermostat has no warning**, and its sensor is unavailable, like its other
       sensors: Chauffage doesn't control it.
-    - **An unavailable or not-ready thermostat has no warning**: Chauffage leaves it alone. Home
-      Assistant already shows it unavailable. So a VTherm in central frost protection has no
-      warning once #103 makes it not ready.
+    - **A thermostat left alone for a known cause has the warning, with the cause.** A VTherm in
+      central frost protection is not ready (#103), and says why: `central_frost`. The card says
+      "Central frost protection · expected Comfort · actual Frost protection".
+    - **An unavailable or not-ready thermostat without a known cause has no warning**: Chauffage
+      leaves it alone. For example, a VTherm whose `is_ready` is false, or a thermostat that has not
+      restored its state yet. Home Assistant already shows an unavailable one.
     - **A thermostat without a slot now has no warning**, even with a cause: nothing is expected.
     - **With the HVAC-mode control off**, the HVAC mode is not compared, as for the commands. A
       thermostat turned off is then left alone, so it has no warning.

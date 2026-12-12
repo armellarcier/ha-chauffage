@@ -5,6 +5,8 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
+from homeassistant.core import State
+
 from ..domain.thermostat import is_manual_preset, preset_value, temperature_value
 from .generic import GenericReader
 
@@ -45,7 +47,17 @@ class VThermReader(GenericReader):
     def ready(self, attributes: Mapping[str, Any]) -> bool:
         """VTherm 9 and later also say when they are not ready (is_ready). In central frost
         protection, a VTherm refuses every preset but frost, without an error (#103)."""
-        specific = attributes.get("specific_states")
-        if isinstance(specific, Mapping) and specific.get("last_central_mode") == CENTRAL_FROST_PROTECTION:
+        if in_central_frost(attributes):
             return False
         return attributes.get("is_ready") is not False and super().ready(attributes)
+
+    def cause(self, state: State) -> str | None:
+        """As any thermostat, and "central_frost" while its central mode is in frost protection:
+        Chauffage leaves it alone then, and the card says why (#118)."""
+        return "central_frost" if in_central_frost(state.attributes) else super().cause(state)
+
+
+def in_central_frost(attributes: Mapping[str, Any]) -> bool:
+    """VTherm's central mode is in frost protection (#103)."""
+    specific = attributes.get("specific_states")
+    return isinstance(specific, Mapping) and specific.get("last_central_mode") == CENTRAL_FROST_PROTECTION

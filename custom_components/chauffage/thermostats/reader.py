@@ -20,7 +20,8 @@ class ThermostatReader(Protocol):
         its HVAC mode (#159)."""
 
     def cause(self, state: State) -> str | None:
-        """Why the thermostat protects itself: "window", "auto_start_stop", or None."""
+        """Why the thermostat protects itself: "window", "auto_start_stop", "central_frost" (a
+        VTherm), or None."""
 
 
 GENERIC, VTHERM_READER = GenericReader(), VThermReader()

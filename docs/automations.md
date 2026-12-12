@@ -58,7 +58,8 @@ template helper reads one of them, a repair in **Settings → Repairs** lists it
 - `expected`: what Chauffage sends the thermostat, for example `{"preset_mode": "comfort"}`.
 - `actual`: what the thermostat shows, for example `{"hvac_mode": "off", "preset_mode": "comfort",
   "temperature": 20}`.
-- `cause`: why the thermostat protects itself, when it says it: `window` or `auto_start_stop`.
+- `cause`: why the thermostat protects itself, when it says it: `window`, `auto_start_stop` or
+  `central_frost` (a Versatile Thermostat in central frost protection).
 - `since`: when the thermostat stopped following its schedule.
 
 To be told when a radiator stays off, trigger an automation on this sensor, for example when it
