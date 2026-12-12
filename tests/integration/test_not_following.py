@@ -115,11 +115,46 @@ async def test_a_paused_thermostat_has_no_warning(bench: Bench):
     assert bench.hass.states.get(SENSOR).state == "unavailable"
 
 
-async def test_an_unavailable_thermostat_has_no_warning(bench: Bench):
+async def test_an_unavailable_thermostat_does_not_follow_its_schedule_after_an_hour(bench: Bench):
+    """Chauffage leaves an unavailable thermostat alone: no warning for an hour, as at Home
+    Assistant's start, then the warning says it is unavailable."""
     await start(bench)
-    await bench.thermostat_applies("climate.salon", "eco")
     bench.hass.states.async_set("climate.salon", "unavailable", {}, context=Context())
     await bench.hass.async_block_till_done()
+    await bench.advance(59)
+    assert not_following(bench) is None
+    await bench.advance(2)
+    value = not_following(bench)
+    assert value["cause"] == "unavailable"
+    assert value["preset"] == "comfort"
+    assert bench.hass.states.get(SENSOR).state == "on"
+
+
+async def test_a_thermostat_not_ready_does_not_follow_its_schedule_after_an_hour(bench: Bench):
+    """A thermostat that shows neither a setpoint nor a preset is not ready, as a VTherm's first
+    state at a restart (#93): left alone, and said to not follow its schedule after an hour."""
+    await start(bench)
+    bench.hass.states.async_set("climate.salon", "off", {"hvac_modes": ["off", "heat"]}, context=Context())
+    await bench.hass.async_block_till_done()
+    await bench.advance(59)
+    assert not_following(bench) is None
+    await bench.advance(2)
+    assert not_following(bench)["cause"] == "not_ready"
+    # Ready again on its slot: it follows its schedule
+    bench.thermostat("climate.salon", "comfort", context=CTX_AUTOMATION)
+    await bench.hass.async_block_till_done()
+    assert not_following(bench) is None
+
+
+async def test_a_thermostat_whose_hvac_mode_is_not_controlled_and_turned_off_has_no_warning(bench: Bench):
+    """Chauffage leaves alone a thermostat turned off when it doesn't control its HVAC mode
+    (#159): that is no fault of the thermostat."""
+    await start(bench)
+    await bench.runtime.schedules.set_hvac_mode_control(False, "climate.salon")
+    await bench.hass.async_block_till_done()
+    bench.thermostat("climate.salon", "comfort", state="off", context=CTX_AUTOMATION)
+    await bench.hass.async_block_till_done()
+    await bench.advance(61)
     assert not_following(bench) is None
 
 

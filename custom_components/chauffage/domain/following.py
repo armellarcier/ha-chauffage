@@ -9,11 +9,13 @@ from typing import Any
 
 from ..const import OFF
 from .target import Target
-from .thermostat import Thermostat, ignored
+from .thermostat import IGNORED_STATES, Thermostat, ignored
 from .timeline import parse_datetime
 
 # A battery valve may apply a command an hour late: a command sent since less than that is waited
 # for, and the thermostat is not said to not follow its schedule meanwhile. Not an option
+# The same hour for a thermostat left alone (unavailable, not ready): no warning at Home Assistant's
+# start
 WAIT_FOR_COMMAND = timedelta(hours=1)
 
 
@@ -21,6 +23,19 @@ def waits_for_command(sent: Iterable[Any], now: datetime) -> bool:
     """A command not applied yet (the ISO dates of sending) was sent less than an hour ago."""
     limit = now - WAIT_FOR_COMMAND
     return any((when := parse_datetime(date)) is not None and when > limit for date in sent)
+
+
+def not_ready_cause(thermostat: Thermostat, since: datetime | None, now: datetime) -> str | None:
+    """Why Chauffage leaves a thermostat alone, once it has been so for an hour (`since`: when its
+    state last changed): "unavailable" (unavailable or unknown) or "not_ready" (it shows no known
+    state yet, or says it is not ready). None before an hour, as at Home Assistant's start, and
+    for a thermostat left alone on purpose (turned off when Chauffage doesn't control its HVAC
+    mode)."""
+    if since is None or since > now - WAIT_FOR_COMMAND:
+        return None
+    if thermostat.state in IGNORED_STATES:
+        return "unavailable"
+    return "not_ready" if not thermostat.ready else None
 
 
 def does_not_follow(expected: Target | None, thermostat: Thermostat | None, cause: str | None,

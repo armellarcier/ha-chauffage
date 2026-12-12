@@ -18,7 +18,7 @@ from homeassistant.core import State, callback
 from homeassistant.util import dt as dt_util
 
 from ..const import DATA
-from ..domain.following import does_not_follow
+from ..domain.following import does_not_follow, not_ready_cause
 from ..domain.plan import Plan
 from ..domain.target import RANGE_KEYS, Target
 from ..domain.thermostat import Thermostat, preset_value, temperature_value
@@ -104,7 +104,7 @@ class Following:
         state = runtime.hass.states.get(entity_id)
         thermostat = runtime.gateway.read(state)
         expected, preset = self._expected(entity_id, plan, now, thermostat)
-        why = cause(runtime.hass, state)
+        why = cause(runtime.hass, state) or (not_ready_cause(thermostat, state.last_changed, now) if thermostat else None)
         if not does_not_follow(expected, thermostat, why, runtime.gateway.sent_at(entity_id), now,
                                state.state if state is not None else None):
             return None

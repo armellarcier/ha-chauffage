@@ -102,6 +102,11 @@ export const fr = {
   centralFrostShort: 'hors-gel central',
   // A thermostat that doesn't follow its schedule (#118): what Chauffage expects, what it does
   expectedActual: 'prévu {expected} · réel {actual}',
+  expectedOnly: 'prévu {expected}',
+  leftUnavailable: 'Indisponible',
+  leftUnavailableShort: 'indisponible',
+  leftNotReady: 'Pas prêt',
+  leftNotReadyShort: 'pas prêt',
   legendOff: 'Éteint',
   unscheduledNote: 'Chauffage ne programme pas encore {name} : modifiez sa semaine pour le programmer.',
   unscheduledNoteReadOnly: 'Chauffage ne programme pas {name}.',

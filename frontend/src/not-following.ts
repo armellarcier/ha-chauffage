@@ -9,7 +9,10 @@ import { presetsOf } from './presets.ts';
 
 // Why a thermostat protects itself or is left alone (a Versatile Thermostat's window, auto
 // start/stop or central frost protection): its text
-const CAUSES = { window: 'offWindow', auto_start_stop: 'offAutoStop', central_frost: 'centralFrost' };
+const CAUSES = { window: 'offWindow', auto_start_stop: 'offAutoStop', central_frost: 'centralFrost',
+  unavailable: 'leftUnavailable', not_ready: 'leftNotReady' };
+// A thermostat left alone for an hour: what it shows says nothing
+const LEFT_ALONE = ['unavailable', 'not_ready'];
 
 // The setpoint a thermostat shows: its range in heat/cool, else its temperature
 function setpointText(actual, loc) {
@@ -51,7 +54,8 @@ export function notFollowingText(src, climate, loc) {
   }
   // The same preset at another setpoint, as a window's frost setpoint: the setpoint says it
   if (doing === expected) doing = setpointText(actual, loc) || doing;
-  const what = loc.t('expectedActual', { expected, actual: doing });
+  const what = LEFT_ALONE.includes(value.cause) ? loc.t('expectedOnly', { expected })
+    : loc.t('expectedActual', { expected, actual: doing });
   const cause = CAUSES[value.cause];
   return {
     short: cause ? loc.t(`${cause}Short`) : '⚠',

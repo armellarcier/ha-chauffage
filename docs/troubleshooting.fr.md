@@ -47,6 +47,9 @@ appliquer une commande en retard. Un thermostat qui dit pourquoi il se protège,
 Versatile Thermostat dont la fenêtre est ouverte, affiche la raison tout de suite : « Fenêtre
 ouverte · prévu Confort · réel Éteint ».
 
+Un thermostat indisponible ou pas prêt depuis une heure affiche aussi l'avertissement, par exemple
+« Indisponible · prévu Confort ». Vérifiez l'appareil et sa connexion.
+
 Chauffage n'envoie rien de plus à cause de cet avertissement. Pour trouver ce qui a changé le
 thermostat, regardez son historique et le journal de bord. Par exemple, une automatisation, un
 verrouillage du thermostat ou une fonction de l'appareil peuvent le changer.

@@ -17,6 +17,7 @@ Each entry says whether the release **migrates stored data** and what to do when
   valve may apply a command late. A Versatile Thermostat with its window open now says "Window
   open · expected Comfort · actual Off", in place of "Window open · Comfort". A Versatile
   Thermostat in central frost protection says "Central frost protection".
+  A thermostat unavailable for an hour says "Unavailable · expected Comfort".
 - **A *Not following its schedule* binary sensor on each thermostat** (#118). It is on while the
   card shows the warning. Its attributes say what Chauffage expects and what the thermostat
   does. Use it to be told when a radiator stays off.

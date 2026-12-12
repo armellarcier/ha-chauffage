@@ -789,6 +789,17 @@ future contributor might question.
     off. A VTherm off for its open window during an off slot gets no warning.
   - **Chauffage sends nothing because of the warning.** The three resend mechanisms stay the
     only ones.
+  - **A thermostat left alone for an hour has the warning** (decided by the owner on
+    2026-12-12). Unavailable or not ready without a known cause, for example a VTherm whose
+    `is_ready` is false, a thermostat counts as one with its own cause, `unavailable` or
+    `not_ready`, once it has been so for an hour. Under an hour, no warning: Home Assistant's
+    start makes no noise, as with the hour of a pending command. The hour counts from the
+    state's `last_changed`, with no stored state. The card says "Unavailable · expected Comfort",
+    without what the thermostat shows. A thermostat turned off when Chauffage doesn't control its
+    HVAC mode is left alone on purpose: no warning.
+    - **Known limit.** `last_changed` moves only when the HVAC mode changes. A thermostat that
+      becomes not ready in the same HVAC mode, for example a VTherm whose `is_ready` turns false
+      while it heats, gets the warning at once.
   - *Claude's proposals, to be confirmed by the owner:*
     - **A new warning appears only once Chauffage has sent what it had to.** The check, at the
       minute and when the thermostat's state changes, waits for the scheduler's lock, behind
@@ -804,9 +815,6 @@ future contributor might question.
     - **A thermostat left alone for a known cause has the warning, with the cause.** A VTherm in
       central frost protection is not ready (#103), and says why: `central_frost`. The card says
       "Central frost protection · expected Comfort · actual Frost protection".
-    - **An unavailable or not-ready thermostat without a known cause has no warning**: Chauffage
-      leaves it alone. For example, a VTherm whose `is_ready` is false, or a thermostat that has not
-      restored its state yet. Home Assistant already shows an unavailable one.
     - **A thermostat without a slot now has no warning**, even with a cause: nothing is expected.
     - **With the HVAC-mode control off**, the HVAC mode is not compared, as for the commands. A
       thermostat turned off is then left alone, so it has no warning.

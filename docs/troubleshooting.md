@@ -45,6 +45,9 @@ a command late. A thermostat that says why it protects itself, for example a Ver
 Thermostat with its window open, shows the reason at once: "Window open · expected Comfort ·
 actual Off".
 
+A thermostat that has been unavailable or not ready for an hour also shows the warning, for example
+"Unavailable · expected Comfort". Check the device and its connection.
+
 Chauffage sends nothing more because of this warning. To find what changed the thermostat, look
 at the thermostat's history and at the logbook. For example, an automation, a lock on the
 thermostat or a feature of the device can change it.
