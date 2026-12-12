@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from datetime import datetime
 from typing import Any
 
 from homeassistant.core import State
 
 from ..domain.thermostat import is_manual_preset, preset_value, temperature_value
+from ..domain.timeline import parse_datetime
 from .generic import GenericReader
 
 # VTherm's central mode in which it refuses every preset but frost (CENTRAL_MODE_FROST_PROTECTION)
@@ -46,18 +48,36 @@ class VThermReader(GenericReader):
 
     def ready(self, attributes: Mapping[str, Any]) -> bool:
         """VTherm 9 and later also say when they are not ready (is_ready). In central frost
-        protection, a VTherm refuses every preset but frost, without an error (#103)."""
-        if in_central_frost(attributes):
+        protection, a VTherm refuses every preset but frost, without an error (#103). During a
+        timed preset, it keeps that preset whatever it is sent (#101)."""
+        if in_central_frost(attributes) or in_timed_preset(attributes):
             return False
         return attributes.get("is_ready") is not False and super().ready(attributes)
 
     def cause(self, state: State) -> str | None:
         """As any thermostat, and "central_frost" while its central mode is in frost protection:
-        Chauffage leaves it alone then, and the card says why (#118)."""
-        return "central_frost" if in_central_frost(state.attributes) else super().cause(state)
+        Chauffage leaves it alone then, and the card says why (#118). During a timed preset,
+        "timed_preset", unless an open window or the auto start/stop says more (#101)."""
+        if in_central_frost(state.attributes):
+            return "central_frost"
+        return super().cause(state) or ("timed_preset" if in_timed_preset(state.attributes) else None)
+
+    def until(self, state: State) -> datetime | None:
+        """The end of its timed preset, while the timed preset is the cause (#101)."""
+        if self.cause(state) != "timed_preset":
+            return None
+        return parse_datetime(state.attributes["timed_preset_manager"].get("end_time"))
 
 
 def in_central_frost(attributes: Mapping[str, Any]) -> bool:
     """VTherm's central mode is in frost protection (#103)."""
     specific = attributes.get("specific_states")
     return isinstance(specific, Mapping) and specific.get("last_central_mode") == CENTRAL_FROST_PROTECTION
+
+
+def in_timed_preset(attributes: Mapping[str, Any]) -> bool:
+    """VTherm is in a timed preset: the VTherm card's boost, versatile_thermostat.set_timed_preset,
+    or VTherm's manual override with a duration (timed_preset_manager, VTherm 8.4.2 and later).
+    VTherm keeps it until its end, then puts back the preset it had before (#101)."""
+    manager = attributes.get("timed_preset_manager")
+    return isinstance(manager, Mapping) and bool(manager.get("is_active"))

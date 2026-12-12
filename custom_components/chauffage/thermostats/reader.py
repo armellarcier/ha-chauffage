@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Protocol
 
 from homeassistant.core import HomeAssistant, State
@@ -20,8 +21,11 @@ class ThermostatReader(Protocol):
         its HVAC mode (#159)."""
 
     def cause(self, state: State) -> str | None:
-        """Why the thermostat protects itself: "window", "auto_start_stop", "central_frost" (a
-        VTherm), or None."""
+        """Why the thermostat protects itself or is left alone: "window", "auto_start_stop",
+        "central_frost" or "timed_preset" (a VTherm), or None."""
+
+    def until(self, state: State) -> datetime | None:
+        """When the cause ends, when the thermostat says it: the end of a VTherm's timed preset."""
 
 
 GENERIC, VTHERM_READER = GenericReader(), VThermReader()
@@ -41,5 +45,11 @@ def read(hass: HomeAssistant, state: State | None, hvac_control: bool = True) ->
 
 
 def cause(hass: HomeAssistant, state: State | None) -> str | None:
-    """Why a thermostat protects itself: "window", "auto_start_stop", or None."""
+    """Why a thermostat protects itself or is left alone: "window", "auto_start_stop",
+    "central_frost" or "timed_preset" (a VTherm), or None."""
     return _reader(hass, state.entity_id).cause(state) if state is not None else None
+
+
+def until(hass: HomeAssistant, state: State | None) -> datetime | None:
+    """When the cause of a thermostat ends, when it says it: the end of a VTherm's timed preset."""
+    return _reader(hass, state.entity_id).until(state) if state is not None else None

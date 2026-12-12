@@ -22,7 +22,7 @@ from ..domain.following import does_not_follow, not_ready_cause
 from ..domain.plan import Plan
 from ..domain.target import RANGE_KEYS, Target
 from ..domain.thermostat import Thermostat, preset_value, temperature_value
-from ..thermostats.reader import cause
+from ..thermostats.reader import cause, until
 
 if TYPE_CHECKING:
     from .runtime import ChauffageRuntime
@@ -62,7 +62,8 @@ class Following:
         """None while the thermostat follows its schedule. Otherwise its Chauffage preset
         expected (`preset`, None for an off slot or an override at a temperature), the target
         expected as it is sent (`expected`), what the thermostat shows (`actual`), why when it
-        says it (`cause`), and since when (`since`, local time)."""
+        says it (`cause`), until when when it says it (`until`, the end of a VTherm's timed preset),
+        and since when (`since`, local time)."""
         return self._values.get(entity_id)
 
     @callback
@@ -108,7 +109,9 @@ class Following:
         if not does_not_follow(expected, thermostat, why, runtime.gateway.sent_at(entity_id), now,
                                state.state if state is not None else None):
             return None
-        return {"preset": preset, "expected": dict(expected), "actual": shown(state), "cause": why}
+        end = until(runtime.hass, state)  # a VTherm's timed preset (#101)
+        return {"preset": preset, "expected": dict(expected), "actual": shown(state), "cause": why,
+                "until": dt_util.as_local(end).isoformat() if end else None}
 
     def _expected(self, entity_id: str, plan: Plan, now: datetime, thermostat: Thermostat | None
                   ) -> tuple[Target | None, str | None]:

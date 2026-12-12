@@ -670,8 +670,8 @@ future contributor might question.
   preset. A VTherm asked to be off (turned off by hand) is an off override, as any thermostat.
   Why not the window: reading `is_window_detected` or the window action would tie Chauffage to
   one VTherm feature. For the card, Chauffage says why a VTherm protects itself (`cause`: `window`
-  or `auto_start_stop`, in the value `not_following` since #118), so the card does not read
-  VTherm's attributes. The window comes from
+  or `auto_start_stop`, in the value `not_following` since #118, and `timed_preset` since #101),
+  so the card does not read VTherm's attributes. The window comes from
   `window_manager.window_state`, because the window action *frost* keeps the VTherm on, at the
   frost setpoint: the card must say "Window open" then too, and `hvac_off_reason` only exists
   while the VTherm is off. The auto start/stop still comes from `hvac_off_reason`.
@@ -730,6 +730,25 @@ future contributor might question.
     - *Rejected.* Sending the slot again when a pending command expires unapplied works for
       any thermostat, but needs a guard against a thermostat that keeps refusing: a new rule
       without a real case beyond this one.
+  - **A VTherm timed preset is a cause, not an override** (the owner, 2026-12-12, #101, from
+    #197 by @arno0392). A temporary state that the device manages itself is a cause. A timed
+    preset comes from the VTherm card's boost, from `versatile_thermostat.set_timed_preset`, or
+    from VTherm's manual override with a duration. VTherm keeps it until its own end, whatever
+    it is sent, then puts back the preset it had before. So while `timed_preset_manager`
+    says `is_active`, the VTherm is not ready, as in central frost protection. Chauffage makes
+    no override and sends nothing. When the timed preset ends, the back-online path sets the
+    VTherm to its override or its slot. An override that exists when the timed preset starts
+    stays, and runs to its own end. The VTherm reader gives the cause `timed_preset` and its end
+    (`until`), so the warning of #118 says "Timed preset until 23:00".
+    - *Before.* The timed preset was an override of the override duration. At its end, VTherm
+      put back its old preset, over a slot sent during the timed preset, and Chauffage sent
+      nothing until the next slot. The card still showed the override.
+    - *Known limits.* Chauffage's card can't cancel a timed preset: cancel it from VTherm's
+      card. The timed preset is not in Chauffage's logbook as an override. With VTherm's manual
+      override duration, a setpoint that Chauffage sends is a timed preset too: Chauffage sends
+      a temperature slot again once per duration. With Chauffage, leave the manual override
+      duration at 0.
+    - *The same rule:* a VTherm's open window taken as an override (#202).
   - **Other ideas, rejected.** Reading the VTherm version to require `is_ready` from 9 on would
     stop every VTherm if the attribute moved. Realigning when the presets change would undo a
     change by hand written with them. Sending the preset anyway and letting the thermostat
@@ -771,6 +790,7 @@ future contributor might question.
   - **The integration decides, the card only shows it.** For each controlled thermostat, the
     integration publishes one value in `chauffage/subscribe` (`not_following`): what Chauffage
     expects, what the thermostat does, the cause when the thermostat says it, and since when.
+    Since #101, it also says until when, for a VTherm's timed preset.
     The card compares nothing itself, so the HVAC-mode and preset rules have one copy (#105).
     A binary sensor per thermostat, *Not following its schedule* (device class `problem`),
     reads the same value, for an automation that tells someone and for the history.
@@ -861,8 +881,8 @@ future contributor might question.
     override, and a slot change while the window is open applies once it closes. The other
     changes VTherm makes by itself are only read in VTherm's code, not tested.
   - **The timed preset.** VTherm writes a timed preset into `requested_state` since its
-    version 9.3.3. Chauffage sees it as a preset picked by a user. Its end leaves a stale
-    override: #101.
+    version 9.3.3. Since #101, Chauffage reads the timed preset from `timed_preset_manager`
+    instead: see "A VTherm timed preset is a cause, not an override".
 - **No special case for Versatile Thermostat's safety mode**: VTherm keeps the requested preset
   and returns to it by itself, so the usual rules are right (v0.2.0-beta.3 removed a special
   case that overwrote a user's choice).

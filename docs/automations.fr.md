@@ -64,6 +64,8 @@ automatisation, un script ou une entrée de modèle en lit un, une réparation l
 - `cause` : pourquoi le thermostat se protège, s'il le dit. Par exemple, `window` pour un
   Versatile Thermostat dont la fenêtre est ouverte.
 - `since` : depuis quand le thermostat ne suit plus son planning.
+- `until` : quand la cause s'arrête, si le thermostat le dit. Par exemple, la fin d'un boost lancé
+  depuis la carte de Versatile Thermostat.
 
 Pour être prévenu quand un radiateur reste éteint, déclenchez une automatisation sur ce capteur,
 par exemple quand il reste allumé 30 minutes.
