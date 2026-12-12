@@ -7,6 +7,7 @@ from collections.abc import Iterable
 from datetime import datetime, timedelta
 from typing import Any
 
+from ..const import OFF
 from .target import Target
 from .thermostat import Thermostat, ignored
 from .timeline import parse_datetime
@@ -23,17 +24,18 @@ def waits_for_command(sent: Iterable[Any], now: datetime) -> bool:
 
 
 def does_not_follow(expected: Target | None, thermostat: Thermostat | None, cause: str | None,
-                    sent: Iterable[Any], now: datetime) -> bool:
+                    sent: Iterable[Any], now: datetime, shown_hvac_mode: str | None = None) -> bool:
     """The thermostat doesn't follow its schedule: it doesn't show what Chauffage expects (its
     override, else its slot: `expected`, as it is sent), and no command to it is waited for. A
     thermostat that says why it protects itself or is left alone (`cause`: a VTherm's open window,
-    its central frost protection) doesn't follow it either, although it is read as it was asked.
+    its central frost protection) doesn't follow it either, although it is read as it was asked,
+    unless its schedule asks off and it shows off (`shown_hvac_mode`).
     Nothing is expected from a thermostat without a slot now, nor from one left alone for no
     known cause (unavailable, not ready)."""
     if expected is None or thermostat is None:
         return False
     if cause is not None:
-        return True
+        return not (expected.get("hvac_mode") == OFF and shown_hvac_mode == OFF)
     if ignored(thermostat):
         return False
     return not expected.followed_by(thermostat) and not waits_for_command(sent, now)

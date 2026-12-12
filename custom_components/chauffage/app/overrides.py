@@ -110,12 +110,15 @@ class OverrideService:
             override.pop("ends_at", None)
         new_value = before is None or before["target"] != target
         left_alone = current is not None and ignored(current)  # sent when it is back
-        to_send = None
-        if (new_value or resend) and not left_alone:
-            to_send = runtime.scheduler.needs(entity_id, target, current, by_user=not override.get("preset"))
-        if to_send is not None and not await runtime.gateway.send(entity_id, to_send, f"override set by {source}"):
-            raise ThermostatFailed(entity_id)
-        self.keep(entity_id, override, source, context)
+        # Under the scheduler's lock, as its own commands: the thermostat may show the override
+        # before it is kept, and is not said to not follow its schedule meanwhile (#118)
+        async with runtime.scheduler.lock:
+            to_send = None
+            if (new_value or resend) and not left_alone:
+                to_send = runtime.scheduler.needs(entity_id, target, current, by_user=not override.get("preset"))
+            if to_send is not None and not await runtime.gateway.send(entity_id, to_send, f"override set by {source}"):
+                raise ThermostatFailed(entity_id)
+            self.keep(entity_id, override, source, context)
         runtime.installation.changed()
 
     def refuse_lone_temperature(self, entity_id: str, override: Any) -> None:

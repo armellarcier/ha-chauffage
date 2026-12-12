@@ -565,3 +565,17 @@ async def test_a_vtherm_asked_for_an_hvac_mode_it_does_not_offer_still_gets_its_
     clear(bench)
     await bench.activate_schedule("Away")
     assert bench.applied() == {SALON: "comfort"}
+
+
+async def test_the_card_is_told_why_a_paused_vtherm_protects_itself(bench: Bench):
+    """The card shows no mode button on a VTherm off for its window, paused or not: turned on by
+    hand, it would stop protecting itself. A paused thermostat has no warning (#118), so the
+    cause is told apart from it."""
+    await start_vtherm(bench, "17:00")
+    await bench.runtime.registry.set_paused("climate.salon", True)
+    await bench.hass.async_block_till_done()
+    bench.thermostat("climate.salon", "comfort", state="off", context=Context(),
+                     requested_state={"hvac_mode": "heat", "target_temperature": None, "preset": "comfort"},
+                     specific_states={"hvac_off_reason": "hvac_off_window_detection"})
+    await bench.hass.async_block_till_done()
+    assert bench.snapshot()["thermostats"]["climate.salon"]["cause"] == "window"

@@ -69,4 +69,10 @@ describe('a thermostat that does not follow its schedule', () => {
     await openThermostatsMenu(card);
     assert.equal(mark(card), 'hors-gel central');
   });
+
+  test('an air conditioner in another HVAC mode: the HVAC modes say the difference', async () => {
+    const hass = setup({ thermostats: notFollowing({ preset: 'comfort', expected: { hvac_mode: 'cool', preset_mode: 'comfort' },
+      actual: { hvac_mode: 'heat', preset_mode: 'comfort', temperature: 25 } }) });
+    assert.equal(text($(await thermostatCard(hass), '.tc-state')), '⚠ Prévu Clim · Confort · réel Chauffe');
+  });
 });

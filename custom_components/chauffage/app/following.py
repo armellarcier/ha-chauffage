@@ -1,9 +1,9 @@
 """Whether each scheduled thermostat follows its schedule (#118): the value the card shows and the
 *Not following its schedule* binary sensor reads. Chauffage sends nothing because of it.
 
-A new warning appears only once the scheduler has sent what it had to: at the minute, after the
-slots are sent, and when the thermostat's state changes, while the scheduler sends nothing. A
-change of the data (a schedule activated, an override removed) only updates or ends a warning:
+A new warning appears only once Chauffage has sent what it had to: the check waits for the
+scheduler's lock, behind the commands on their way (the slots of the minute, a schedule
+activated, an override set). A change of the data (a schedule activated, an override removed) only updates or ends a warning:
 its commands are not sent yet (docs/decisions.md, "A thermostat that doesn't follow its
 schedule").
 """
@@ -46,12 +46,17 @@ class Following:
         # No warning before Chauffage has set the thermostats at the start (start)
         self.started = False
 
-    @callback
-    def start(self) -> None:
+    async def start(self) -> None:
         """Chauffage has set the thermostats to their slot and their override: from now on, a
         thermostat may be said to not follow its schedule."""
         self.started = True
-        self.refresh()
+        await self.check()
+
+    async def check(self, entity_ids: Iterable[str] | None = None) -> None:
+        """Computes again whether the thermostats follow their schedule, once the commands on
+        their way are sent: a new warning may appear."""
+        async with self._runtime.scheduler.lock:
+            self.refresh(entity_ids, may_warn=True)
 
     def of(self, entity_id: str) -> dict[str, Any] | None:
         """None while the thermostat follows its schedule. Otherwise its Chauffage preset
@@ -65,15 +70,15 @@ class Following:
         """The data changed: a warning is updated or ended, never started (the commands are not
         sent yet)."""
         if reason == DATA:
-            self.refresh(may_warn=False)
+            self.refresh()
 
     @callback
-    def refresh(self, entity_ids: Iterable[str] | None = None, may_warn: bool = True) -> None:
+    def refresh(self, entity_ids: Iterable[str] | None = None, may_warn: bool = False) -> None:
         """Computes again whether the thermostats (all the controlled ones by default) follow their
-        schedule; tells the listeners if anything changed. `may_warn`: a new warning may
-        appear, unless the scheduler is sending."""
+        schedule; tells the listeners if anything changed. `may_warn`: a new warning may appear
+        (check)."""
         runtime = self._runtime
-        may_warn = may_warn and self.started and not runtime.scheduler.lock.locked()
+        may_warn = may_warn and self.started
         active = set(runtime.installation.active)
         changed = False
         for entity_id in [e for e in self._values if e not in active]:
@@ -100,7 +105,8 @@ class Following:
         thermostat = runtime.gateway.read(state)
         expected, preset = self._expected(entity_id, plan, now, thermostat)
         why = cause(runtime.hass, state)
-        if not does_not_follow(expected, thermostat, why, runtime.gateway.sent_at(entity_id), now):
+        if not does_not_follow(expected, thermostat, why, runtime.gateway.sent_at(entity_id), now,
+                               state.state if state is not None else None):
             return None
         return {"preset": preset, "expected": dict(expected), "actual": shown(state), "cause": why}
 

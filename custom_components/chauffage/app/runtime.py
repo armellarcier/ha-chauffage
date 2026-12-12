@@ -115,7 +115,7 @@ class ChauffageRuntime:
     async def _reloaded(self) -> None:
         """Chauffage set up or reloaded while Home Assistant runs."""
         await self._realign()
-        self.following.start()
+        await self.following.start()
 
     async def _home_assistant_started(self) -> None:
         """As _reloaded, but the overrides are sent again first: after an unclean stop, Home
@@ -129,7 +129,7 @@ class ChauffageRuntime:
             if i:
                 await asyncio.sleep(self.pause)  # commands spaced out (Zigbee networks)
             await self.scheduler.realign(entity_id, "Home Assistant started")
-        self.following.start()  # once the thermostats are set: no warning before
+        await self.following.start()  # once the thermostats are set: no warning before
 
     @callback
     def async_stop(self) -> None:
@@ -141,5 +141,5 @@ class ChauffageRuntime:
 
     async def _tick(self, now: datetime) -> None:
         await self.scheduler.tick(now)
-        self.following.refresh()  # once the slots are sent
+        await self.following.check()  # once the slots are sent
         self.installation.notify(TICK)

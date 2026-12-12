@@ -283,6 +283,7 @@
   },
   "thermostats": {
     "climate.atelier": {
+      "cause": null,
       "hvac_mode_control": null,
       "name": null,
       "not_following": null,
@@ -293,6 +294,7 @@
       "revision": 1
     },
     "climate.bureau": {
+      "cause": null,
       "hvac_mode_control": null,
       "name": null,
       "not_following": null,
@@ -301,6 +303,7 @@
       "revision": 1
     },
     "climate.chambre": {
+      "cause": null,
       "hvac_mode_control": null,
       "name": [
         {
@@ -317,6 +320,7 @@
       "revision": 1
     },
     "climate.cuisine": {
+      "cause": null,
       "hvac_mode_control": null,
       "name": null,
       "not_following": {
@@ -337,6 +341,7 @@
       "revision": 1
     },
     "climate.salon": {
+      "cause": null,
       "hvac_mode_control": null,
       "name": null,
       "not_following": null,

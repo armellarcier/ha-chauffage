@@ -29,6 +29,7 @@ from ..const import (
     thermostat_unique_id,
 )
 from ..storage import schema
+from ..thermostats.reader import cause
 
 if TYPE_CHECKING:
     from .runtime import ChauffageRuntime
@@ -86,12 +87,16 @@ class SnapshotBuilder:
             "schedules": self._runtime.installation.schedules,
             "active_schedule": self._runtime.installation.active_schedule,
             "presets": self._runtime.installation.presets,
+            # cause: why a VTherm protects itself ("window", "auto_start_stop"), None otherwise: the
+            # card shows no mode button then, paused or not
             # not_following: None while it follows its schedule, else what it does instead and why
             # (#118, Following.of): the card does not compare it with its slot itself
             # own_settings: the fan and the vanes it gets back from a slot that sets none
             # hvac_mode_control: its own setting (None: it follows the house, #159)
             # name: the name chosen in the panel (None: the climate's own name, #200)
-            "thermostats": {e: {"paused": t["paused"], "revision": t["revision"], "not_following": self._runtime.following.of(e),
+            "thermostats": {e: {"paused": t["paused"], "revision": t["revision"],
+                                "cause": cause(self._runtime.hass, self._runtime.hass.states.get(e)),
+                                "not_following": self._runtime.following.of(e),
                                 "own_settings": self._runtime.gateway.own_settings(e),
                                 "hvac_mode_control": self._runtime.installation.own_hvac_mode_control(e),
                                 "name": self._runtime.installation.name(e)}

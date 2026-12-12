@@ -93,6 +93,7 @@ describe('the rooms card', () => {
 
   test('a thermostat that protects itself says why, starting with a capital, and what it does instead of its slot', async () => {
     const data = integrationData({ weeks: WEEKS, planned: PLANNED });
+    data.thermostats['climate.salon'].cause = 'window';
     data.thermostats['climate.salon'].not_following = { preset: 'eco', expected: { preset_mode: 'eco' },
       actual: { hvac_mode: 'off', preset_mode: 'eco', temperature: 17 }, cause: 'window', since: '2026-10-12T09:00:00+02:00' };
     const hass = fakeHass({ data });

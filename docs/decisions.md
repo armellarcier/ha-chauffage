@@ -785,18 +785,22 @@ future contributor might question.
     schedule, at once. The card's former "Window open · Eco" became this warning: one display,
     not two. What the thermostat does is read as it shows it, not as it was asked: off, for
     that VTherm.
+    *Claude's proposal:* a thermostat that protects itself still follows an off slot when it is
+    off. A VTherm off for its open window during an off slot gets no warning.
   - **Chauffage sends nothing because of the warning.** The three resend mechanisms stay the
     only ones.
   - *Claude's proposals, to be confirmed by the owner:*
-    - **A new warning appears only once the scheduler has sent what it had to**: at the minute,
-      after the slots are sent, and when the thermostat's state changes while the scheduler
-      sends nothing. A change of the data (a schedule activated, weeks saved, an override
-      removed) only updates or ends a warning. Otherwise the warning would flash between the
-      change and its commands.
+    - **A new warning appears only once Chauffage has sent what it had to.** The check, at the
+      minute and when the thermostat's state changes, waits for the scheduler's lock, behind
+      the commands on their way: the slots of the minute, a schedule activated meanwhile, an
+      override being set (sent under the same lock). A change of the data only updates or ends
+      a warning. Otherwise the warning would flash between the change and its commands.
     - **No warning before Chauffage has set the thermostats at Home Assistant's start**, its
       overrides sent again included (#154). During the startup, a thermostat may show anything.
     - **A paused thermostat has no warning**, and its sensor is unavailable, like its other
       sensors: Chauffage doesn't control it.
+    - **The card keeps `cause` for every thermostat**, paused or not, apart from the warning: the
+      rooms card shows no mode button on a thermostat off to protect itself.
     - **A thermostat left alone for a known cause has the warning, with the cause.** A VTherm in
       central frost protection is not ready (#103), and says why: `central_frost`. The card says
       "Central frost protection · expected Comfort · actual Frost protection".

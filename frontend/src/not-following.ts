@@ -39,9 +39,16 @@ export function notFollowingText(src, climate, loc) {
   const value = src.notFollowing(climate);
   if (!value) return null;
   const presets = presetsOf(src, loc);
-  const expected = overrideLabel({ target: value.expected || {}, preset: value.preset }, loc, presets);
+  let expected = overrideLabel({ target: value.expected || {}, preset: value.preset }, loc, presets);
   const actual = value.actual || {};
   let doing = actualText(actual, src, climate, loc, presets);
+  // Another HVAC mode than the one expected: the HVAC modes say the difference, "Cool · Comfort"
+  // against "Heat"
+  const mode = value.expected && value.expected.hvac_mode;
+  if (mode && actual.hvac_mode && mode !== actual.hvac_mode && !NO_PRESET_MODES.includes(mode)) {
+    expected = `${modeName(loc, mode)} · ${expected}`;
+    doing = modeName(loc, actual.hvac_mode);
+  }
   // The same preset at another setpoint, as a window's frost setpoint: the setpoint says it
   if (doing === expected) doing = setpointText(actual, loc) || doing;
   const what = loc.t('expectedActual', { expected, actual: doing });
