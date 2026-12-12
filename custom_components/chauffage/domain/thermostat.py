@@ -56,9 +56,13 @@ def ignored(thermostat: Thermostat) -> bool:
     the schedule decides whether a thermostat is off (#91). Unless Chauffage does not control its
     HVAC mode (#159): then a thermostat turned off is left alone, as in 0.9, except one that keeps
     the setpoint asked while off."""
-    if not thermostat.hvac_control and thermostat.state == OFF and not thermostat.keeps_setpoint_while_off:
-        return True
-    return not thermostat.ready or thermostat.state in IGNORED_STATES
+    return left_alone_on_purpose(thermostat) or not thermostat.ready or thermostat.state in IGNORED_STATES
+
+
+def left_alone_on_purpose(thermostat: Thermostat) -> bool:
+    """A thermostat turned off when Chauffage does not control its HVAC mode (#159), unless it
+    keeps the setpoint asked while off: left alone as in 0.9, whatever it shows."""
+    return not thermostat.hvac_control and thermostat.state == OFF and not thermostat.keeps_setpoint_while_off
 
 
 def preset_value(raw: Any) -> str | None:

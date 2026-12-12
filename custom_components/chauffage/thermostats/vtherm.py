@@ -48,17 +48,23 @@ class VThermReader(GenericReader):
         """VTherm 9 and later also say when they are not ready (is_ready). In central frost
         protection, a VTherm refuses every preset but frost, without an error (#103). During a
         timed preset, it keeps that preset whatever it is sent (#101)."""
-        if in_timed_preset(attributes):
-            return False
-        specific = attributes.get("specific_states")
-        if isinstance(specific, Mapping) and specific.get("last_central_mode") == CENTRAL_FROST_PROTECTION:
+        if in_central_frost(attributes) or in_timed_preset(attributes):
             return False
         return attributes.get("is_ready") is not False and super().ready(attributes)
 
     def cause(self, state: State) -> str | None:
-        """As any thermostat, else "timed_preset" during a timed preset: Chauffage leaves the
-        VTherm alone then (#101). An open window or the auto start/stop says more."""
+        """As any thermostat, and "central_frost" while its central mode is in frost protection:
+        Chauffage leaves it alone then, and the card says why (#118). During a timed preset,
+        "timed_preset", unless an open window or the auto start/stop says more (#101)."""
+        if in_central_frost(state.attributes):
+            return "central_frost"
         return super().cause(state) or ("timed_preset" if in_timed_preset(state.attributes) else None)
+
+
+def in_central_frost(attributes: Mapping[str, Any]) -> bool:
+    """VTherm's central mode is in frost protection (#103)."""
+    specific = attributes.get("specific_states")
+    return isinstance(specific, Mapping) and specific.get("last_central_mode") == CENTRAL_FROST_PROTECTION
 
 
 def in_timed_preset(attributes: Mapping[str, Any]) -> bool:

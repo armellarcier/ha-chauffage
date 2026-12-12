@@ -21,7 +21,7 @@ class ThermostatReader(Protocol):
 
     def cause(self, state: State) -> str | None:
         """Why the thermostat protects itself or is left alone: "window", "auto_start_stop",
-        "timed_preset" (a VTherm), or None."""
+        "central_frost" or "timed_preset" (a VTherm), or None."""
 
 
 GENERIC, VTHERM_READER = GenericReader(), VThermReader()

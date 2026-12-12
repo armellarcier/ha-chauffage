@@ -6,7 +6,8 @@ import { SnapshotController } from '../controllers/snapshot-controller.ts';
 import { presetColorIn } from '../colors.ts';
 import { DAY_MIN, MANUAL_PRESETS, minutesOf, NO_PRESET_MODES, parseDate, SETPOINT_MODES } from '../common.ts';
 import { thermostatName } from '../names.ts';
-import { causeText, linksByKeyboard } from '../fields.ts';
+import { linksByKeyboard } from '../fields.ts';
+import { notFollowingText } from '../not-following.ts';
 import { OFF_COLOR, OVERRIDE_STRIPES, hasModeRow, hvacColor, hvacIconTemplate, modeName } from '../hvac.ts';
 import { capitalize, makeLocale } from '../i18n/locale.ts';
 import { openMoreInfo } from '../links.ts';
@@ -288,17 +289,19 @@ export class ChauffageRoomsCard extends LitElement {
       return { html: t('paused'), action: html`<button type="button" class="rc-x" data-resume-control aria-label=${t('resumeShort')} title=${t('resumeShort')}>▶</button>` };
     }
     const presets = presetsOf(src, loc);
+    const resume = d ? html`<button type="button" class="rc-x" data-resume-schedule aria-label=${t('resume')} title=${t('resume')}>✕</button>` : nothing;
+    // Not following its schedule (#118): what Chauffage expects, what it does, and why when it says it
+    const notFollowing = notFollowingText(src, entity, loc);
+    if (notFollowing) return { html: html`${notFollowing.cause ? dot(OFF_COLOR) : nothing}${capitalize(notFollowing.long)}`, action: resume };
     if (d) {
       const isTemperature = d.target && targetKind(d.target) === 'temperature' && !presets.some((p) => p.id === d.preset);
       const label = isTemperature ? '' : overrideLabel(d, loc, presets);
       const until = `${t('until')} ${soonText(parseDate(d.end), loc)}`;
       return {
         html: html`<span class="rc-override">${`⏱ ${label ? `${label} ` : ''}${until}`}</span>`,
-        action: html`<button type="button" class="rc-x" data-resume-schedule aria-label=${t('resume')} title=${t('resume')}>✕</button>`,
+        action: resume,
       };
     }
-    const cause = causeText(src, entity, loc, null);
-    if (cause) return { html: html`${dot(OFF_COLOR)}${capitalize(cause.short)}`, action: nothing };
     const plan = src.planned(entity);
     if (st.state === 'off' || (plan && plan.hvac_mode === 'off')) return { html: html`${dot(OFF_COLOR)}${modeName(loc, 'off')}`, action: nothing };
     if (!plan || (!plan.preset && !NO_PRESET_MODES.includes(plan.hvac_mode))) {

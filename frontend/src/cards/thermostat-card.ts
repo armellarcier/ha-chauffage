@@ -5,7 +5,8 @@ import { SnapshotController } from '../controllers/snapshot-controller.ts';
 import { presetColorIn } from '../colors.ts';
 import { haAtLeast, MANUAL_PRESETS, NO_PRESET_MODES, SETPOINT_MODES } from '../common.ts';
 import { thermostatName } from '../names.ts';
-import { causeText, linksByKeyboard } from '../fields.ts';
+import { linksByKeyboard } from '../fields.ts';
+import { notFollowingText } from '../not-following.ts';
 import { OFF_COLOR, OVERRIDE_STRIPES, hasModeRow, hvacColor, hvacIconTemplate, modeName } from '../hvac.ts';
 import { makeLocale } from '../i18n/locale.ts';
 import { navigate, openMoreInfo, panelPath } from '../links.ts';
@@ -133,6 +134,10 @@ export class ChauffageThermostatCard extends LitElement {
     const override = (content) => html`<span class="tc-state override">⏱ ${content}</span>`;
     const icon = (mode) => (mode ? html`<span class="m">${hvacIconTemplate(mode)}</span>` : nothing);
     const dot = (color) => html`<i style="background:${color}"></i>`;
+    // Not following its schedule (#118): what Chauffage expects, what it does, and why when it says
+    // it (a VTherm's window, auto start/stop)
+    const notFollowing = notFollowingText(src, entity, loc);
+    if (notFollowing) return html`<span class="tc-state">${notFollowing.cause ? dot(OFF_COLOR) : nothing}${notFollowing.long}</span>`;
     // An off override: "⏱ Off", no setpoint (#91)
     if (isOffOverride(d)) return override(modeName(loc, 'off'));
     // On a thermostat that lists more than one "on" HVAC mode: "⏱ Cool · Comfort 25°"
@@ -143,12 +148,7 @@ export class ChauffageThermostatCard extends LitElement {
     }
     if (d) return override(html`${icon(overrideHvac(d))}${text(overrideLabel(d, loc, presets))}`);
     const plan = paused ? null : src.planned(entity);
-    // A thermostat that protects itself (a VTherm's window, auto start/stop) says why, and the
-    // preset it restarts on, without setpoint, also while its window keeps it heating at the
-    // frost setpoint; an off slot, or a thermostat off, reads "Off" without setpoint
-    const requested = a.requested_state && a.requested_state.preset;
-    const cause = causeText(src, entity, loc, requested ? presetOf(presets, String(requested), loc).name : null);
-    if (cause) return html`<span class="tc-state">${dot(OFF_COLOR)}${cause.long}</span>`;
+    // An off slot, or a thermostat off, reads "Off" without setpoint
     if (st.state === 'off' || (plan && plan.hvac_mode === 'off')) return html`<span class="tc-state">${dot(OFF_COLOR)}${modeName(loc, 'off')}</span>`;
     // A fan-only, a dry or an auto slot: its HVAC mode, in Home Assistant's color, without setpoint
     if (plan && NO_PRESET_MODES.includes(plan.hvac_mode)) return html`<span class="tc-state">${dot(hvacColor(plan.hvac_mode))}${modeName(loc, plan.hvac_mode)}</span>`;

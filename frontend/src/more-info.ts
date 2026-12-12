@@ -6,6 +6,7 @@ import { SnapshotController } from './controllers/snapshot-controller.ts';
 import { slotColor } from './colors.ts';
 import { DAY_MIN, errorText, hasNoPreset, isFan, isOff, nowMin, pct, slotMode, todayIdx } from './common.ts';
 import { atMinutes, endMovedBy, endOfField, linksByKeyboard, listenTimeFields, timeFieldDone } from './fields.ts';
+import { notFollowingText } from './not-following.ts';
 import { COLS3_STYLE, FAN_STYLE, FIELD_BOX, OFF_COLOR, dayOn, fullNames, hasModeRow, hvacIconTemplate, hvacSlotStyle, parseDecimal, rowsOfDays } from './hvac.ts';
 import { makeLocale } from './i18n/locale.ts';
 import { leaveMoreInfo, navigate, openMoreInfo, panelPath, placements, weeksPath } from './links.ts';
@@ -45,6 +46,7 @@ export const MORE_INFO_STYLE = `
   .muted { color:var(--secondary-text-color); font-weight:normal; font-size:.9em; }
   .status { font-size:.92em; margin-bottom:10px; }
   .msg { font-size:.85em; color:var(--error-color,#db4437); margin-bottom:10px; }
+  .not-following { font-size:.92em; font-weight:500; margin-bottom:6px; }
   .status.derogation { display:flex; flex-direction:column; gap:var(--chauffage-row-gap); }
   .override-value { padding:2px 8px; border-radius:6px; color:#fff; font-weight:600;
     background:repeating-linear-gradient(135deg, #7b1fa2 0 6px, #9c4dcc 6px 12px); }
@@ -254,6 +256,10 @@ export class ChauffageMoreInfo extends LitElement {
     const followText = planText(src.planned(this.entity), (id) => this._preset(id).name, names,
       hasModeRow(this.hass, this.entity));
     const embedded = this.hasAttribute('embedded');
+    // Not following its schedule (#118): what Chauffage expects, what it does, and why. A
+    // thermostat card says it in its own state line
+    const notFollowing = notFollowingText(src, this.entity, this._loc);
+    const warning = notFollowing && !embedded ? html`<div class="not-following">${notFollowing.long}</div>` : nothing;
 
     let status;
     let endDay: any = nothing;
@@ -291,7 +297,7 @@ export class ChauffageMoreInfo extends LitElement {
       if (!this._creating) this._changeOpen = false; // the next override starts folded
       // "Temporary setpoint…" unfolds the same controls, to set one
       status = html`<div class="status${this._creating ? ' derogation' : ''}">
-        <div class="line"><span><span class="muted">${t('followsSchedule')}</span> ${followText}</span>
+        <div class="line"><span>${notFollowing ? nothing : html`<span class="muted">${t('followsSchedule')}</span> `}${followText}</span>
           <button data-new-override @click=${() => { this._creating = !this._creating; this._render(); }}>${t('newOverride')}</button></div>
         ${this._creating ? body(null) : nothing}
       </div>`;
@@ -306,6 +312,7 @@ export class ChauffageMoreInfo extends LitElement {
 
     return html`<div class="wrap">
         <div class="title">${t('schedule')} <span class="muted">· ${scheduleLink}</span></div>
+        ${warning}
         ${status}
         ${this._error ? html`<div class="msg">${this._error}</div>` : nothing}
         <div class="today-lbl">${t('todayTitle')}</div>

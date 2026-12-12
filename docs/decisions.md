@@ -669,8 +669,9 @@ future contributor might question.
   it heat while the window is open, and it gets its slots meanwhile, so it restarts on the right
   preset. A VTherm asked to be off (turned off by hand) is an off override, as any thermostat.
   Why not the window: reading `is_window_detected` or the window action would tie Chauffage to
-  one VTherm feature. For the card, Chauffage says why a VTherm protects itself (`cause`: `window`,
-  `auto_start_stop`, or `timed_preset` since #101), so the card does not read VTherm's attributes. The window comes from
+  one VTherm feature. For the card, Chauffage says why a VTherm protects itself (`cause`: `window`
+  or `auto_start_stop`, in the value `not_following` since #118, and `timed_preset` since #101),
+  so the card does not read VTherm's attributes. The window comes from
   `window_manager.window_state`, because the window action *frost* keeps the VTherm on, at the
   frost setpoint: the card must say "Window open" then too, and `hvac_off_reason` only exists
   while the VTherm is off. The auto start/stop still comes from `hvac_off_reason`.
@@ -781,6 +782,77 @@ future contributor might question.
   at once and done again (the valve, the card), a false one heats a room at the wrong
   temperature for hours without anyone knowing why. A change made in Home Assistant by a user
   is always an override. After a day a command is not waited for anymore.
+- **A thermostat that doesn't follow its schedule** (#118, decided by the owner on 2026-12-12).
+  Several reports showed a thermostat doing something else than what the card showed, without
+  an error: a VTherm's timed preset (#101), its central frost protection (#103), a locked VTherm
+  (#79), an automation (#85). One warning covers them all, whatever the device.
+  - **The integration decides, the card only shows it.** For each controlled thermostat, the
+    integration publishes one value in `chauffage/subscribe` (`not_following`): what Chauffage
+    expects, what the thermostat does, the cause when the thermostat says it, and since when.
+    The card compares nothing itself, so the HVAC-mode and preset rules have one copy (#105).
+    A binary sensor per thermostat, *Not following its schedule* (device class `problem`),
+    reads the same value, for an automation that tells someone and for the history.
+  - **Two conditions.** The thermostat doesn't show what Chauffage expects, and no command to
+    it was sent less than an hour ago. What Chauffage expects is its override, else its slot,
+    as it is sent. The comparison is the scheduler's (`Target.followed_by`): every part of the
+    target, and no device preset left on. The hour is a constant, not an option: a battery
+    valve may apply a command an hour late (see "Commands applied late").
+  - **A known cause explains the warning, it doesn't hide it.** A VTherm is read as it was
+    asked, so a VTherm off for its open window would follow its schedule by the comparison
+    alone. When the thermostat says why it protects itself (`cause`), it doesn't follow its
+    schedule, at once. The card's former "Window open · Eco" became this warning: one display,
+    not two. What the thermostat does is read as it shows it, not as it was asked: off, for
+    that VTherm.
+    *Claude's proposal:* a thermostat that protects itself still follows an off slot when it is
+    off. A VTherm off for its open window during an off slot gets no warning.
+  - **Chauffage sends nothing because of the warning.** The three resend mechanisms stay the
+    only ones.
+  - **A thermostat left alone for an hour has the warning** (decided by the owner on
+    2026-12-12). A thermostat can be unavailable, or not ready without a known cause, for example
+    a VTherm whose `is_ready` is false. After an hour in this state, it has its own cause,
+    `unavailable` or `not_ready`. Under an hour, it has no warning, so Home Assistant's start
+    makes no noise. This is the same hour as for a pending command. The hour counts from the
+    state's `last_changed`, with no stored state. The card says "Unavailable · expected
+    Comfort", without what the thermostat shows. A thermostat turned off when Chauffage doesn't control its
+    HVAC mode is left alone on purpose: no warning.
+    - **Known limit.** `last_changed` moves only when the HVAC mode changes. A thermostat that
+      becomes not ready in the same HVAC mode, for example a VTherm whose `is_ready` turns false
+      while it heats, gets the warning at once.
+  - **Known limit: a setpoint changed by hand on a thermostat that keeps its preset** (decided by
+    the owner on 2026-12-12). On some thermostats, a preset does not change the setpoint. An
+    example is Home Assistant's `daikin` integration: its presets only turn econo, powerful or
+    holiday on and off, and its setpoint is written apart. A setpoint changed by hand there keeps
+    the preset. The override holds the setpoint only, and the comparison wants the preset left
+    (`preset_to_leave`), so the thermostat shows the warning at once, for example "Expected 21 °C
+    · actual Eco". It is the same blind spot as #158. Not checked on a real Daikin. No rule is
+    added until a real case.
+  - *Claude's proposals, to be confirmed by the owner:*
+    - **A new warning appears only at the check of the minute.** This check waits for the
+      scheduler's lock, so it comes after the commands on their way. For example, the slots of
+      the minute, a schedule activated meanwhile, or an override being set, which is sent under
+      the same lock. A change of the thermostat's state or of the data only updates or ends a
+      warning. Otherwise the warning would flash between a change and its commands. The price is
+      a warning up to a minute late.
+    - **No warning before Chauffage has set the thermostats at Home Assistant's start**, its
+      overrides sent again included (#154). During the startup, a thermostat may show anything.
+    - **A paused thermostat has no warning**, and its sensor is unavailable, like its other
+      sensors: Chauffage doesn't control it.
+    - **The card keeps `cause` for every thermostat**, paused or not, apart from the warning: the
+      rooms card shows no mode button on a thermostat off to protect itself.
+    - **A thermostat left alone for a known cause has the warning, with the cause.** A VTherm in
+      central frost protection is not ready (#103), and says why: `central_frost`. The card says
+      "Central frost protection · expected Comfort · actual Frost protection".
+    - **A thermostat without a slot now has no warning**, even with a cause: nothing is expected.
+    - **With the HVAC-mode control off**, the HVAC mode is not compared, as for the commands. A
+      thermostat turned off is then left alone, so it has no warning.
+    - **`since` is kept in memory.** After a restart, a warning starts again from the restart.
+    - **The card's texts.** "⚠ Expected Comfort · actual Eco", or the cause first: "Window open ·
+      expected Comfort · actual Off". The thermostat's own preset is named as the Chauffage
+      preset it gives on this thermostat. When both name the same preset, the setpoint says the
+      difference ("actual 7 °C" for a window's frost setpoint). The thermostats menu marks it
+      with ⚠ or the cause. The more-info block says it above the schedule, and no longer
+      "Follows the schedule". The warning takes the place of the override's line on the cards:
+      the rooms card keeps the button that ends the override.
 - **A VTherm is read as it was asked, not as it changed itself** (#92). VTherm publishes two
   states since its version 8: `current_state`, what it does now, and `requested_state`, what it
   was asked for.
@@ -1168,8 +1240,8 @@ dashboards, automations, scripts and by voice without the card
   command sent, override and change seen on a thermostat is logged at INFO with why, off by
   default like any INFO log. The diagnostics download holds the stored data, `pending` commands
   included, rather than an attribute recorded on every command.
-  - *Claude's proposal, to be confirmed by the owner (#155):* **the logbook names a preset
-    changed by hand with Chauffage's preset**, "Boost" rather than the thermostat's `boost`. The
+  - **The logbook names a preset changed by hand with Chauffage's preset** (#155, confirmed by
+    the owner on 2026-12-12), "Boost" rather than the thermostat's `boost`. The
     override of a change by hand holds no Chauffage preset, since a preset changes what the
     override does. So, for any override without a Chauffage preset, the logbook looks for the
     Chauffage preset whose target on this thermostat is that `preset_mode`. The logbook looks

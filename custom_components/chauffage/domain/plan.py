@@ -174,8 +174,7 @@ def due_targets(plan: Plan, now: datetime, thermostats: Mapping[str, Thermostat]
             continue
         target = target.completed_for(thermostat)
         # A device preset left on at the slot's temperature would still fight the setpoint
-        if (target.satisfied_by(thermostat) and target.preset_to_leave(thermostat) is None
-                and pending.get(entity_id, target) == target):
+        if target.followed_by(thermostat) and pending.get(entity_id, target) == target:
             continue
         out.append((entity_id, target))
     return out

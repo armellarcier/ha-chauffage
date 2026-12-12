@@ -101,7 +101,11 @@ export function makeSnapshot(hass, raw, available: boolean) {
     overrides: () => ({ ...(d ? d.overrides : {}) }),
     // A paused thermostat is kept but not driven (docs/decisions.md, "Scheduled thermostats")
     paused: (climate) => !!(d && d.thermostats && d.thermostats[climate] && d.thermostats[climate].paused),
-    // Why a thermostat protects itself, when the integration knows: 'window', 'auto_start_stop' or null
+    // What a thermostat does instead of its schedule, when it doesn't follow it (#118): the preset and
+    // the target Chauffage expects, what the thermostat shows, and why when it says it; else null
+    notFollowing: (climate) => (d && d.thermostats && d.thermostats[climate] && d.thermostats[climate].not_following) || null,
+    // Why a thermostat protects itself or is left alone, when it says it ('window',
+    // 'central_frost'…), else null, paused or not
     cause: (climate) => (d && d.thermostats && d.thermostats[climate] && d.thermostats[climate].cause) || null,
     // The fan and the vanes the thermostat gets back from a slot or an override that sets none
     ownSettings: (climate) => (d && d.thermostats && d.thermostats[climate] && d.thermostats[climate].own_settings) || {},

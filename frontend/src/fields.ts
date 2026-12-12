@@ -203,15 +203,6 @@ export const endOfField = (el, minutes) => (Number(el.dataset.moved)
 export const endMovedBy = (end, min) => new Date(parseDate(end).getTime() + min * 60000);
 
 
-// Why a thermostat protects itself (a Versatile Thermostat's window or auto start/stop), as the
-// integration says it (#91): { short, long } texts, or null. `requested`: the name of the preset
-// it restarts on, after the cause. Also while the window keeps it heating at its frost setpoint
-export function causeText(src, climate, loc, requested?) {
-  const key = { window: 'offWindow', auto_start_stop: 'offAutoStop' }[src.cause(climate)];
-  if (!key) return null; // a cause without a text yet, as a VTherm's timed preset (#101)
-  return { short: loc.t(`${key}Short`), long: requested ? `${loc.t(key)} · ${requested}` : loc.t(key) };
-}
-
 // An element with role="link" (a row of the panel's lists, a link in a text) opens with Enter, and
 // a row with Space too, as a link of Home Assistant
 export function linksByKeyboard(root) {
