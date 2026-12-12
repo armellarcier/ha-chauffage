@@ -9,6 +9,14 @@ Each entry says whether the release **migrates stored data** and what to do when
 
 ## [Unreleased]
 
+### Fixed
+
+- **Changing *Use the thermostat's presets* reaches the thermostats at once** (#156). Before,
+  the thermostats kept the old kind of target until their next slot. For example, a Versatile
+  Thermostat stayed on its preset after you turned the option off. Now Chauffage sends every
+  thermostat its slot as soon as you save the option. Changing another option still sends
+  nothing to the thermostats.
+
 ## [0.12.0] - 2026-12-12
 
 **A shorter header for the schedule card, a view of one day, and a name for each thermostat.**

@@ -4,7 +4,7 @@ from types import MappingProxyType
 
 import pytest
 
-from conftest import WEEKDAY, Bench, every_day
+from conftest import CTX_AUTOMATION, WEEKDAY, Bench, every_day
 
 SCHEDULES = {"climate.salon": {"normal": [WEEKDAY] * 7}}
 
@@ -58,6 +58,28 @@ async def test_without_presets_every_thermostat_is_driven_by_temperature(bench: 
     await bench.go_to("17:30")
     assert bench.temperature_calls[-1] == ("climate.salon", 20.0)
     assert bench.runtime.read_model.targets_of("climate.salon")["comfort"] == {"temperature": 20.0}
+
+
+async def test_turning_the_thermostat_presets_off_sends_the_temperature_of_the_slot_at_once(bench: Bench):
+    """#156: the thermostats do not wait for their next slot."""
+    bench.needs("vtherm", "standard")
+    await start(bench)
+    flow = await bench.hass.config_entries.options.async_init(bench.entry.entry_id)
+    await bench.hass.config_entries.options.async_configure(flow["flow_id"], {"use_presets": False})
+    await bench.hass.async_block_till_done()
+    assert bench.temperature_calls[-1] == ("climate.salon", 17.0)
+
+
+async def test_another_option_changed_sends_nothing_to_the_thermostats(bench: Bench):
+    """A thermostat a script turned off stays off (#77)."""
+    await start(bench)
+    bench.thermostat("climate.salon", "eco", state="off", context=CTX_AUTOMATION)
+    await bench.hass.async_block_till_done()
+    flow = await bench.hass.config_entries.options.async_init(bench.entry.entry_id)
+    await bench.hass.config_entries.options.async_configure(flow["flow_id"], {"override_duration": 30})
+    await bench.hass.async_block_till_done()
+    assert bench.powered() == {}
+    assert bench.applied() == {}
 
 
 # ----- preset temperatures: published by Versatile Thermostat, else learned -----
