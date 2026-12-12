@@ -148,6 +148,16 @@ the three kinds of thermostats (Versatile Thermostat, standard presets, no prese
 | Resume it: realigned at once, watched again | `I/test_pause.py::resuming_realigns_the_thermostat_at_once` |
 | No override on a paused thermostat (card, service); its weeks can still be saved, which does not resume it; only a scheduled thermostat can be paused | `I/test_pause.py::no_override_*`, `::the_weeks_of_a_paused_thermostat_*`, `::only_a_scheduled_thermostat_*`, `::the_card_pauses_and_resumes_a_thermostat` |
 
+## A thermostat's name (#200) — ×3
+
+| Use case | Test |
+|---|---|
+| Name a scheduled thermostat from the panel (`chauffage/thermostat/name/set`): a text, kept without the spaces around it, or pieces as Home Assistant's `entity_name` selector gives them (`floor`, `area`, `parent_device`, `device`, `entity`, a text); saved, and sent to the cards as `thermostats[…].name`; the other thermostats get no name | `I/test_thermostat_names.py::a_thermostat_gets_a_name_from_the_panel`, `::a_name_is_kept_without_the_spaces_around_it`, `I/test_subscribe_golden.py` |
+| Clear the name (`null`, an empty or blank text, no piece): the cards get no name again, nothing is saved | `I/test_thermostat_names.py::clearing_the_name_gives_back_the_climate_s_own_name` |
+| An invalid name is refused (`invalid_format`) and changes nothing, for example an unknown piece or a text piece without text; a thermostat that is not scheduled gets no name | `I/test_thermostat_names.py::an_invalid_name_is_refused_and_changes_nothing`, `::a_thermostat_not_scheduled_gets_no_name` |
+| The name stays through a pause, a restart and a rename of the climate entity; it goes when the thermostat is forgotten | `I/test_thermostat_names.py::a_paused_thermostat_keeps_its_name`, `::the_name_survives_a_restart`, `::a_renamed_thermostat_keeps_its_name`, `::a_forgotten_thermostat_loses_its_name` |
+| Naming a thermostat needs *Set up* and the control of that thermostat; an admin always may | `I/test_access_levels.py` ("name a thermostat") |
+
 ## Overrides — ×3
 
 | Use case | Test |

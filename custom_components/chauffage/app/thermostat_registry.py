@@ -4,13 +4,14 @@ thermostats"."""
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from homeassistant.config_entries import ConfigEntry, ConfigEntryChange
 from homeassistant.core import Event, callback
 from homeassistant.helpers import entity_registry as er
 
 from .. import repairs
+from ..storage import schema
 from ..storage.schema import InvalidData
 from ..const import DOMAIN, ENTITIES, PLANNED_PRESET_KEY, THERMOSTAT_ENTITIES, thermostat_unique_id
 from ..domain.plan import Realign
@@ -60,6 +61,14 @@ class ThermostatRegistry:
         if not paused:
             self._runtime.learner.learn(self._runtime.hass.states.get(entity_id))
             await self._runtime.scheduler.apply(Realign(frozenset({entity_id}), "resumed after a pause"))
+
+    async def set_name(self, entity_id: str, raw: Any) -> None:
+        """The name chosen in the panel (#200), shown by the cards that give the thermostat none.
+        None, a blank text or no piece: the climate's own name again."""
+        if entity_id not in self._runtime.installation.scheduled:
+            raise InvalidData(f"not scheduled: {entity_id}")
+        self._runtime.installation.set_name(entity_id, schema.thermostat_name(raw))
+        self._runtime.installation.changed()
 
     async def forget(self, entity_id: str) -> None:
         """No longer scheduled: its data, override and entities are dropped, the thermostat left

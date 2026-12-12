@@ -50,6 +50,11 @@ The stored data, as plain JSON-compatible dictionaries:
                              mode (#159), whatever the house's setting says (optional: absent,
                              the thermostat follows the house). Without control, its slots and
                              its override hold no HVAC mode
+        name:                the name chosen in the panel (#200), as the `name` option of a card
+                             (Home Assistant's `entity_name` selector): a text, or pieces that
+                             Home Assistant composes on the climate entity, such as
+                             [{"type": "area"}, {"type": "text", "text": "nord"}] (optional:
+                             absent, the cards show the climate's own name)
         revision:            increases on every change of its weeks: a card saves against it, so
                              that two cards cannot overwrite each other's changes
     renamed:         {former climate entity id: current one}: a thermostat renamed in Home
@@ -108,6 +113,9 @@ OVERRIDE_ENDS = (DURATION, NEXT_SLOT, NO_NEXT_SLOT)  # the rules that choose the
 HHMM = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
 DEFAULT_DAY = [["00:00", "eco"]]
 COLOR = re.compile(r"^#[0-9a-fA-F]{6}$")
+# The pieces of a name that Home Assistant composes on an entity, besides a text (its frontend's
+# `entity_name` selector, #200)
+NAME_PIECES = ("floor", "area", "parent_device", "device", "entity")
 
 # How each attribute the card or a service sends is read. A slot's settings: everything but the
 # setpoint, which its preset gives (its HVAC mode, the fan and the vanes, #91)
@@ -161,6 +169,27 @@ def attributes(raw: Any, keys: dict[str, type], what: str) -> dict[str, Any]:
             raise InvalidData(f"invalid {key}")
         out[key] = value
     return out
+
+
+def thermostat_name(raw: Any) -> str | list[dict[str, str]] | None:
+    """A thermostat's name, from the panel (#200): a text, or a list of pieces as Home Assistant's
+    `entity_name` selector gives them (NAME_PIECES, or {"type": "text", "text": …}). None, a blank
+    text or no piece: no name."""
+    if raw is None or raw == []:
+        return None
+    if isinstance(raw, str):
+        return raw.strip() or None
+    if not isinstance(raw, list):
+        raise InvalidData("a name is a text or a list of pieces")
+    for piece in raw:
+        if not isinstance(piece, dict):
+            raise InvalidData(f"invalid piece of a name: {piece!r}")
+        if piece.get("type") == "text":
+            if set(piece) != {"type", "text"} or not isinstance(piece["text"], str) or not piece["text"].strip():
+                raise InvalidData(f"invalid text in a name: {piece!r}")
+        elif set(piece) != {"type"} or piece["type"] not in NAME_PIECES:
+            raise InvalidData(f"invalid piece of a name: {piece!r}")
+    return [dict(piece) for piece in raw]
 
 
 def target(raw: Any) -> Target:

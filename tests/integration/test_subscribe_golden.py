@@ -19,7 +19,7 @@ GOLDEN = Path(__file__).parent / "golden" / "subscribe.json"
 
 async def a_rich_house(bench: Bench) -> None:
     """A VTherm in an override, a thermostat with standard presets, one without presets, a paused
-    one, a reversible air conditioner with a cooling slot, a range and a fan, and a rule."""
+    one, a named one, a reversible air conditioner with a cooling slot, a range and a fan, and a rule."""
     await bench.go_to("10:00")
     bench.versatile_thermostat("climate.salon")
     bench.thermostat("climate.salon", "eco")
@@ -46,6 +46,7 @@ async def a_rich_house(bench: Bench) -> None:
         "climate.bureau": {"normal": [WEEKDAY] * 7},
     })
     await bench.runtime.registry.set_paused("climate.bureau", True)
+    await bench.runtime.registry.set_name("climate.chambre", [{"type": "area"}, {"type": "text", "text": "nord"}])
     await bench.runtime.rules.set([{"template": "{{ is_state('input_boolean.away', 'on') }}", "schedule": "away"}],
                                   "normal")
     bench.thermostat("climate.salon", "none", 21.5, context=CTX_USER)

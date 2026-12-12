@@ -296,6 +296,15 @@
     "climate.chambre": {
       "cause": null,
       "hvac_mode_control": null,
+      "name": [
+        {
+          "type": "area"
+        },
+        {
+          "text": "nord",
+          "type": "text"
+        }
+      ],
       "own_settings": {},
       "paused": false,
       "revision": 1
