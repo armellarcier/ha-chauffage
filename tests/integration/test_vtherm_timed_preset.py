@@ -103,6 +103,16 @@ async def test_a_timed_preset_cancelled_in_vtherm_ends_its_override(bench: Bench
     assert bench.applied() == {SALON: "eco"}
 
 
+async def test_a_vtherm_unavailable_during_a_timed_preset_keeps_its_override(bench: Bench):
+    """VTherm reloaded during a boost: unavailable for a moment, it publishes no timed preset.
+    The timed preset has not ended, so the override stays."""
+    await start(bench)
+    await timed_preset(bench, "boost", 60)
+    bench.thermostat(SALON, "boost", state="unavailable", context=Context())
+    await bench.hass.async_block_till_done(wait_background_tasks=True)
+    assert bench.overrides()[SALON]["target"] == {"preset_mode": "boost"}
+
+
 async def test_a_slot_sent_during_a_timed_preset_is_sent_again_when_it_ends(bench: Bench):
     """A 3-hour boost at 21:00, started by an automation: no override, so eco is sent at 22:30.
     VTherm keeps the boost, then puts back comfort at midnight, over eco. Before #101, the room

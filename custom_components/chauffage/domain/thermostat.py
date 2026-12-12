@@ -24,7 +24,7 @@ class TimedPreset:
     had before: VTherm's timed preset, or its manual override with a duration (#101)."""
 
     preset: str | None
-    end: datetime | None
+    end: datetime
 
 
 @dataclass(frozen=True)

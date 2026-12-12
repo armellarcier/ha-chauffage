@@ -72,7 +72,7 @@ class ManualChanges:
         if ignored(before) and not ignored(after):
             self._back_online(old, new, before)
             return
-        if before.timed_preset is not None and after.timed_preset is None:
+        if before.timed_preset is not None and after.timed_preset is None and not ignored(after):
             self._timed_preset_ended(new)
             return
         context = new.context

@@ -209,8 +209,7 @@ class OverrideService:
         the thermostat's timed preset ends with it, at its own end (TIMED_PRESET, #101)."""
         off = target.get("hvac_mode") == OFF
         timed = current.timed_preset if current is not None else None
-        if timed is not None and timed.end is not None and not off \
-                and target.get("preset_mode", timed.preset) == timed.preset:
+        if timed is not None and not off and target.get("preset_mode", timed.preset) == timed.preset:
             return self.new(target, end=dt_util.as_local(timed.end)) | {"ends_at": TIMED_PRESET}
         setting = self._runtime.settings.off_override_end if off else self._runtime.settings.manual_override_end
         unbounded = setting == NEXT_SLOT

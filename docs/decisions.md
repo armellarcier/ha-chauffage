@@ -798,6 +798,11 @@ future contributor might question.
     timed preset is sent again.
   - ***Resume the schedule* cancels it**, with `versatile_thermostat.cancel_timed_preset`, as a
     command of Chauffage. Otherwise the slot would apply only at the end of the timed preset.
+    The cancel is the one command outside `send()`, because it sets no target: it goes through
+    the gateway, `cancel_timed_preset()`, with Chauffage's own context and its reason logged.
+    Proposed by Claude, for the owner to confirm.
+  - **A VTherm unavailable during a timed preset** publishes no timed preset. That is not its
+    end, so the override stays (review of #210).
   - **Where Chauffage reads it.** The VTherm reader reads `timed_preset_manager` (VTherm 8.4.2
     and later). Another thermostat has no timed preset. Chauffage deduces nothing from a change
     without a user: an earlier proposal of #101 did, and the timed preset manager replaces it.

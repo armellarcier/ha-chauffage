@@ -59,6 +59,5 @@ class VThermReader(GenericReader):
         and later). VTherm keeps it whatever preset it is asked meanwhile, and at its end puts
         back the preset it had before it started (#101)."""
         manager = state.attributes.get("timed_preset_manager")
-        if not isinstance(manager, Mapping) or not manager.get("is_active"):
-            return None
-        return TimedPreset(preset_value(manager.get("preset")), parse_datetime(manager.get("end_time")))
+        end = parse_datetime(manager.get("end_time")) if isinstance(manager, Mapping) and manager.get("is_active") else None
+        return TimedPreset(preset_value(manager.get("preset")), end) if end is not None else None

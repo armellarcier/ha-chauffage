@@ -129,11 +129,10 @@ class ThermostatGateway:
                 _LOGGER.warning("%s: could not leave its preset %s, the setpoint is sent anyway", entity_id, kept)
         return await self.reproduce(entity_id, hvac_mode, attributes)
 
-    async def cancel_timed_preset(self, entity_id: str, why: str) -> bool:
+    async def cancel_timed_preset(self, entity_id: str, why: str) -> None:
         """Cancels a VTherm's timed preset, with the integration's own context: while it lasts,
         VTherm keeps it whatever preset it is sent (#101). VTherm then puts back the preset it had
-        before, and the thermostat is realigned (ManualChanges). Logged with `why`; False if the
-        call failed."""
+        before, and the thermostat is realigned (ManualChanges). Logged with `why`."""
         context = Context()
         self._own_contexts.append(context.id)
         _LOGGER.info("%s: timed preset cancelled (%s)", entity_id, why)
@@ -142,8 +141,6 @@ class ThermostatGateway:
                                                 blocking=True, context=context)
         except Exception as err:  # noqa: BLE001 — the slot is sent anyway
             _LOGGER.warning("%s: cancelling its timed preset failed: %s", entity_id, err)
-            return False
-        return True
 
     def needs(self, entity_id: str, sent: Mapping[str, Any], current: Thermostat | None) -> Mapping[str, Any] | None:
         """`sent`, the target to send, when the thermostat needs it: the thermostat does not
