@@ -515,7 +515,13 @@ future contributor might question.
     preset tapped never depends on what the thermostat happens to do, and the presets shown
     are those that have a value there. A new override starts in the HVAC mode of the slot
     planned now; during a slot without a preset, in the one the thermostat runs in, else the
-    first one it lists. While *Off*, *Dry*, *Auto* or *Fan only* is chosen, the temperature
+    first one it lists. An override that says no HVAC mode, set by an automation with a preset
+    alone, shows the HVAC mode the thermostat runs in when that mode takes a setpoint (#157, a
+    proposal from Claude): the integration keeps the thermostat in that mode, so an air
+    conditioner that cools is never shown as heating, and a preset tapped keeps it cooling.
+    The integration does not store that HVAC mode in the override: an override without one
+    turns an air conditioner turned off meanwhile back on in the HVAC mode planned then.
+    While *Off*, *Dry*, *Auto* or *Fan only* is chosen, the temperature
     field and the presets are hidden: they take neither. In heat/cool the block says the
     range, and has no temperature field: a single temperature means nothing there.
   - **`chauffage.set_override` refuses what contradicts itself.** Off, fan only, dry or auto
