@@ -1088,8 +1088,8 @@ export class ChauffageProgrammeCard extends LitElement {
   }
 
   // All, then one row per thermostat: a tick shows it or hides it, Only shows it alone, the ↗
-  // opens it. The last thermostat shown cannot be unticked. The menu stays open while the user
-  // ticks
+  // opens it. The last thermostat shown cannot be unticked. The menu stays open until the user
+  // closes it
   _thermostatsMenu() {
     const m = this._thermoMenu;
     if (!m) return nothing;
@@ -1344,16 +1344,18 @@ export class ChauffageProgrammeCard extends LitElement {
     }
   }
 
+  // All, in the thermostats menu: ticked, it shows every thermostat. Unticked, it shows the
+  // first thermostat alone, as the card never shows an empty week
   _showAll() {
-    this._shown = this._thermostats.map((t) => t.entity);
+    const all = this._shown.length === this._thermostats.length;
+    this._shown = all ? [this._thermostats[0].entity] : this._thermostats.map((t) => t.entity);
     this._saveShown();
     this.requestUpdate();
   }
 
-  // Only, in the thermostats menu: that thermostat alone. The choice is made: the menu closes
+  // Only, in the thermostats menu: that thermostat alone. The menu stays open, as for a tick
   _showOnly(climate) {
     this._shown = [climate];
-    this._thermoMenu = null;
     this._saveShown();
     this.requestUpdate();
   }

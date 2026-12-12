@@ -9,6 +9,12 @@ Each entry says whether the release **migrates stored data** and what to do when
 
 ## [Unreleased]
 
+### Changed
+
+- **The thermostats menu stays open after *Only*** (#181). You can then tick other thermostats
+  without opening the menu again.
+- **Untick *All* to show the first thermostat alone** (#181). Before, unticking *All* did nothing.
+
 ## [0.12.0-beta.2] - 2026-12-05
 
 **A beta: the panel lists the thermostats by name on every page** (#187), as 0.11.3 does. The

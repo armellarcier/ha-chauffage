@@ -20,7 +20,8 @@ green dot marks the active schedule.
 
 **The thermostats.** Open the thermostats menu, next to the schedule menu. Tick or untick a
 thermostat to show it or hide it. Tap *Only* on a thermostat's row to show that thermostat
-alone. Tap *All*, at the top of the menu, to show every thermostat again.
+alone. Tap *All*, at the top of the menu, to show every thermostat again. Untick *All* to show
+the first thermostat alone.
 
 **One day for every thermostat.** Tap *Day*. The card shows today, with one row for each
 thermostat. To see another day, tap that day in the line of days, for example *Sat*. Tap *Week*

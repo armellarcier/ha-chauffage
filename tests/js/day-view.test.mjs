@@ -219,13 +219,26 @@ describe('the thermostats menu', () => {
     assert.deepEqual(shown(card), ['climate.salon', 'climate.bureau']);
   });
 
-  test('Only shows that thermostat alone, and closes the menu', async () => {
+  test('unticking All shows the first thermostat alone, and the menu stays open', async () => {
+    const card = createCard(fakeHass()); await settle();
+    await openThermostatsMenu(card);
+    assert.equal(control(card, 'show-all').getAttribute('aria-checked'), 'true');
+    await showAll(card);
+    assert.deepEqual(shown(card), ['climate.salon']);
+    assert.ok($(card, '.thermo-menu'));
+    assert.equal(control(card, 'show-all').getAttribute('aria-checked'), 'false');
+    await showAll(card);
+    assert.deepEqual(shown(card), ['climate.salon', 'climate.bureau']);
+  });
+
+  test('Only shows that thermostat alone, ticked, and the menu stays open', async () => {
     const card = createCard(fakeHass()); await settle();
     await openThermostatsMenu(card);
     assert.equal(text(control(card, 'show-only', { climate: 'climate.bureau' })), 'Seul');
     await showOnly(card, 'climate.bureau');
     assert.deepEqual(shown(card), ['climate.bureau']);
-    assert.equal($(card, '.thermo-menu'), null);
+    assert.ok($(card, '.thermo-menu'));
+    assert.equal(control(card, 'show-thermostat', { climate: 'climate.bureau' }).getAttribute('aria-checked'), 'true');
     await tickThermostat(card, 'climate.salon');
     assert.deepEqual(shown(card), ['climate.salon', 'climate.bureau']);
   });
