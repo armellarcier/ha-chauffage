@@ -58,8 +58,8 @@ par exemple la pièce puis l'entité. Si vous renommez la pièce, le nom suit.
 Pour revenir au nom du thermostat dans Home Assistant, videz le champ.
 
 **Une carte peut afficher un autre nom.** Le `name` d'un thermostat dans une carte passe en
-premier, dans cette carte seulement. Par exemple, une carte des chambres peut afficher *Camille*
-là où le panneau affiche *Chambre de Camille*.
+premier, dans cette carte seulement. Par exemple, une carte des chambres peut afficher *Étage*
+là où le panneau affiche *Chambre de l'étage*.
 
 Chaque page a sa propre adresse, par exemple `/chauffage/thermostats/climate.salon`. Vous pouvez
 mettre un lien vers une page dans un tableau de bord ou une notification.

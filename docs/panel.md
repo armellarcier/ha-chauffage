@@ -54,8 +54,8 @@ area and then the entity. The name then follows the area when you rename the are
 To show the thermostat's own name again, empty the field.
 
 **A card can show another name.** The `name` of a thermostat in a card comes first, in that card
-only. For example, a card of the bedrooms can show *Camille* where the panel shows *Camille's
-bedroom*.
+only. For example, a card of the bedrooms can show *Upstairs* where the panel shows
+*Upstairs bedroom*.
 
 Each page has its own address, for example `/chauffage/thermostats/climate.living_room`. You can
 link to a page from a dashboard or a notification.

@@ -20,8 +20,8 @@ Each entry says whether the release **migrates stored data** and what to do when
 ### Fixed
 
 - **A thermostat without a name shows its own name again** (#200). From Home Assistant 2025.10,
-  the panel and the cards put the device's name before the thermostat's, for example *Vanne
-  Camille Camille*. The *Presets* tab was then too wide for a phone. Chauffage now shows the
+  the panel and the cards put the device's name before the thermostat's, for example *Bedroom
+  valve Bedroom*. The *Presets* tab was then too wide for a phone. Chauffage now shows the
   thermostat's name, as Home Assistant shows it.
 
 ## [0.12.0-beta.2] - 2026-12-05

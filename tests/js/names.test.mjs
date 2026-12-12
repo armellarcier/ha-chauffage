@@ -82,13 +82,13 @@ describe('the name a card shows', () => {
   });
 
   test('the rooms card shows the name chosen in the panel', async () => {
-    const hass = fakeHass({ data: named({ 'climate.bureau': 'Bureau de Camille' }) });
+    const hass = fakeHass({ data: named({ 'climate.bureau': 'Bureau du fond' }) });
     const card = document.createElement('chauffage-rooms-card');
     card.setConfig({ type: 'custom:chauffage-rooms-card' });
     document.body.appendChild(card);
     card.hass = hass;
     await settle(); await settle();
-    assert.equal(text($(card, '.rc-row[data-entity="climate.bureau"] .rc-name')), 'Bureau de Camille');
+    assert.equal(text($(card, '.rc-row[data-entity="climate.bureau"] .rc-name')), 'Bureau du fond');
   });
 
   test('the card\'s editor says the name chosen in the panel is the one shown when its own name is empty', async () => {
