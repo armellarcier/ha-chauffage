@@ -1,7 +1,7 @@
 import { html, nothing } from 'lit';
 import { DismissController } from '../../controllers/dismiss-controller.ts';
 import { deviceLabel, placements, placesTemplate, thermostatDevices, weeksPath } from '../../links.ts';
-import { INTEGRATION_PAGE } from '../../settings-dialog.ts';
+import { INTEGRATION_PAGE, openSettings } from '../../settings-dialog.ts';
 import { listRow } from '../shared/list-row.ts';
 import { ChauffageView } from './view.ts';
 
@@ -78,6 +78,7 @@ export class ChauffageThermostatsView extends ChauffageView {
         <div class="sched-btns">${action('thermostat-forget-confirm', t('forgetConfirm'), () => this._forget(m.climate), 'btn small danger')}
         ${action('thermostat-forget-cancel', t('cancel'), ask(null), 'btn small')}</div>`
       : html`${src.paused(m.climate) ? action('resume', t('resumeShort'), () => this._setPaused(m.climate, false)) : action('pause', t('pauseShort'), () => this._setPaused(m.climate, true))}
+        ${action('thermostat-rename', t('rename'), () => this._rename(m.climate))}
         <div class="sep"></div>
         <button class="mi" data-more-info=${m.climate}><span>${t('openThermostat')}</span></button>
         ${(src.admin ? thermostatDevices(this.hass, src, m.climate) : [])
@@ -85,6 +86,13 @@ export class ChauffageThermostatsView extends ChauffageView {
         <div class="sep"></div>
         ${action('thermostat-forget', t('forget'), ask(m.climate), 'mi danger')}`;
     return html`<div class="menu th-menu" style="top:${m.top}px;right:${m.right}px">${body}</div>`;
+  }
+
+  // Rename (#200): the thermostat's settings, at its name
+  _rename(climate) {
+    this._menu = null;
+    this.requestUpdate();
+    openSettings(this, this.hass, 'name', climate);
   }
 
   // A thermostat's menu open: a click elsewhere only closes it

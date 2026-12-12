@@ -15,6 +15,37 @@ Each entry says whether the release **migrates stored data** and what to do when
   without opening the menu again.
 - **Untick *All* to show the first thermostat alone** (#181). Before, unticking *All* did nothing.
 
+## [0.12.0-beta.3] - 2026-12-12
+
+**A beta: name each thermostat in the panel** (#200). Install it to try it. The integration and
+the card change. No stored data is migrated.
+
+### Upgrading
+
+**From 0.12.0-beta.2, 0.12.0-beta.1 or 0.11.x:** update from HACS, with beta versions enabled,
+then restart Home Assistant and reload the page.
+
+**From 0.10.x:** follow the upgrade steps of 0.11.0, below.
+
+To go back to 0.11.3, reinstall it from HACS. You need no backup. The names you chose stay in
+the stored data, and 0.11.3 does not show them.
+
+### Added
+
+- **Name a thermostat in the panel** (#200). In the *Thermostats* tab, open the thermostat's ⋮
+  menu, then *Rename*, and type a name. The panel and every card show this name. From Home
+  Assistant 2025.11, the name can also be made of pieces, for example the area and then the
+  entity. *Apply to all thermostats* gives every thermostat the same pieces. A card's own `name`
+  for a thermostat still comes first, in that card. See
+  [Name a thermostat](docs/panel.md#name-a-thermostat).
+
+### Fixed
+
+- **A thermostat without a name shows its own name again** (#200). From Home Assistant 2025.10,
+  the panel and the cards put the device's name before the thermostat's, for example *Bedroom
+  valve Bedroom*. The *Presets* tab was then too wide for a phone. Chauffage now shows the
+  thermostat's name, as Home Assistant shows it.
+
 ## [0.12.0-beta.2] - 2026-12-05
 
 **A beta: the panel lists the thermostats by name on every page** (#187), as 0.11.3 does. The

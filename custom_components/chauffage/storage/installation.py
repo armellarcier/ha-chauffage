@@ -93,6 +93,17 @@ class Installation:
         else:
             self.thermostats[entity_id]["hvac_mode_control"] = value
 
+    def name(self, entity_id: str) -> str | dict[str, str] | list[dict[str, str]] | None:
+        """The thermostat's name chosen in the panel (#200): None, the climate's own name."""
+        return self.thermostats.get(entity_id, {}).get("name")
+
+    def set_name(self, entity_id: str, value: str | dict[str, str] | list[dict[str, str]] | None) -> None:
+        """None: no name chosen."""
+        if value is None:
+            self.thermostats[entity_id].pop("name", None)
+        else:
+            self.thermostats[entity_id]["name"] = value
+
     @property
     def weeks(self) -> dict[str, dict[str, Any]]:
         """{thermostat: {schedule id: week}}, the thermostats' own dictionaries."""
