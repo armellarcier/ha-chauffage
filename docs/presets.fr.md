@@ -31,7 +31,8 @@ comme la température du *Boost* sur ce thermostat.
 
 Pour avoir 22 °C, saisissez une température dans la case de ce thermostat, dans l'onglet
 *Préréglages*. Chauffage envoie alors 22 °C au lieu du préréglage `boost` du thermostat, et la
-carte affiche 22 °C.
+carte affiche 22 °C. Sur une climatisation qui climatise aussi, saisissez la température en clim
+dans la même case.
 
 **Un préréglage ne sert que dans les modes HVAC où il a une température.** Un thermostat peut
 utiliser un préréglage en *Chauffe* si le préréglage a une température en chauffe, et en *Clim*
