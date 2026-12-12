@@ -335,6 +335,21 @@ async def test_a_slot_sent_during_a_vtherm_timed_preset_is_sent_again_when_it_en
     assert bench.applied() == {"climate.salon": "eco"}
 
 
+async def test_a_vtherm_timed_preset_ending_on_the_override_s_preset_keeps_the_override(bench: Bench):
+    """Comfort held from the card during an eco slot. An automation starts a boost, which is no
+    override. At its end, VTherm puts comfort back: back to what the override asks changes
+    nothing."""
+    await start_vtherm(bench, "10:00")  # eco slot
+    await bench.set_override("climate.salon", bench.runtime.overrides.new({"preset_mode": "comfort"}, minutes=180))
+    await bench.thermostat_applies("climate.salon", "comfort")
+    await bench.thermostat_applies("climate.salon", "boost")  # the timed preset
+    bench.applied()
+    vtherm_ends_its_timed_preset(bench, "comfort")
+    await bench.hass.async_block_till_done()
+    assert bench.overrides()["climate.salon"]["target"] == {"preset_mode": "comfort"}
+    assert bench.applied() == {}
+
+
 async def test_a_vtherm_in_safety_mode_keeps_its_override_and_gets_nothing(bench: Bench):
     """VTherm shows its safety preset but keeps the preset asked in requested_state: Chauffage
     neither ends the override nor sends anything, during the safety mode and after it."""

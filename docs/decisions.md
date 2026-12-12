@@ -775,6 +775,8 @@ future contributor might question.
     for the owner's OK). A VTherm that goes to a preset other than `none` in `requested_state`,
     without a user, ends its own override: a timed preset, or its *manual override duration*.
     Chauffage then ends its override, if any, and sends the slot, as at the end of any override.
+    Back to what the override asks still changes nothing: comfort held from the card stays
+    when an automation's boost ends on comfort.
     Example: during a comfort slot, you start a 2-hour boost from the VTherm card, so Chauffage
     holds a boost override. At 22:30 the slot moves to eco. At the end of the boost, VTherm puts
     comfort back by itself: the override ends, and Chauffage sends eco.

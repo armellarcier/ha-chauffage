@@ -353,6 +353,9 @@ def test_a_vtherm_leaving_its_timed_preset_by_itself_resumes_the_schedule():
     boost = {"preset_mode": "boost"}
     assert classify(vtherm("boost", 22.0), vtherm("comfort", 20.0), by_user=False, expected=eco, override=boost) == Resume()
     assert classify(vtherm("eco"), vtherm("comfort", 20.0), by_user=False, expected=eco) == Resume()
+    # Back to what the override asks changes nothing
+    comfort = {"preset_mode": "comfort"}
+    assert classify(vtherm("boost", 22.0), vtherm("comfort", 20.0), by_user=False, expected=eco, override=comfort) == NoChange()
     assert classify(vtherm("eco"), vtherm("none", 21.0), by_user=False, expected=eco) == NewOverride(Target({"temperature": 21.0}))
     assert classify(heat("boost", 22.0), heat("comfort", 20.0), by_user=False, expected=eco, override=boost) == NoChange()
 
