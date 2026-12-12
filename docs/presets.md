@@ -26,7 +26,12 @@ the panel.
 
 **A thermostat's own preset may keep the old setpoint.** On a Daikin, for example, *eco* and
 *boost* don't set a temperature. Chauffage's *Boost* then keeps the setpoint the unit had, not
-22 °C. To get 22 °C, set a temperature in that thermostat's cell of the *Presets* tab.
+22 °C. The card may also show this old setpoint as the temperature of *Boost* on that
+thermostat.
+
+To get 22 °C, set a temperature in that thermostat's cell of the *Presets* tab. Chauffage then
+sends 22 °C instead of the thermostat's `boost` preset, and the card shows 22 °C. On an air
+conditioner that also cools, set the temperature for cooling in the same cell.
 
 **A preset only works in the HVAC modes where it has a temperature.** A thermostat can use a
 preset in *Heat* when the preset has a temperature when heating, and in *Cool* when the preset

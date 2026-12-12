@@ -11,6 +11,10 @@ Each entry says whether the release **migrates stored data** and what to do when
 
 ### Fixed
 
+- **The browser's back button on a thermostat's page with weeks not saved yet asks first** (#153).
+  The save bar asks you to stay, leave without saving, or save and leave, as for the links of the
+  page. Before, the page stayed without asking, and *Save* then failed with "not a climate
+  entity".
 - **Changing *Use the thermostats' presets* reaches the thermostats at once** (#156). Before,
   the thermostats kept the old kind of target until their next slot. For example, a Versatile
   Thermostat stayed on its preset after you turned the option off. Now Chauffage sends every

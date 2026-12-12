@@ -304,12 +304,22 @@ export class ChauffagePanel extends LitElement {
 
   // The page is built again when what it is made of changes. Not while weeks are not saved:
   // rebuilding would drop them (built again once saved or discarded)
-  willUpdate() {
+  willUpdate(changed) {
     const src = dataSource(this.hass);
     const notice = this._notice(src);
     const route = this._route(src);
     const key = JSON.stringify([route, notice, src.schedules(), Object.keys(src.weeks()).sort()]);
     if ((!this._page || key !== this._page.key) && !this._dirtyWeeks().length) this._build(key, route, src, notice);
+    // The address left the sheet while weeks are not saved yet, by the browser's back button
+    // (#153): the sheet takes its address back, and its save bar asks first, as for its links.
+    // The thermostat renamed in Home Assistant is the same thermostat: its new address stays
+    const built = this._page.route;
+    if (this._dirtyWeeks().length && changed.has('route') && JSON.stringify(route) !== JSON.stringify(built)
+      && route.id !== renamedTo(this.hass, src, built.id)) {
+      const to = window.location.pathname + window.location.search;
+      navigate(panelPath(`${built.list}/${encodeURIComponent(built.id)}`));
+      this._leave = () => navigate(to);
+    }
     // No week left to save: nothing to leave, no error to tell
     if (!this._dirtyWeeks().length) {
       this._saveError = null;
@@ -324,7 +334,7 @@ export class ChauffagePanel extends LitElement {
 
   updated() {
     if (this._page.notice) return;
-    if (this._route(dataSource(this.hass)).sheet === 'thermostat') this._scrollToWeek();
+    if (this._page.route.sheet === 'thermostat') this._scrollToWeek();
     for (const card of this._page.cards) card.hass = this.hass;
   }
 
@@ -422,8 +432,9 @@ export class ChauffagePanel extends LitElement {
   render() {
     const page = this._page;
     const src = dataSource(this.hass);
-    // The live parts follow the address; the page keeps what it was built with
-    const route = this._route(src);
+    // The page's route, not the address: a sheet with weeks not saved yet stays while the
+    // address moves (#153)
+    const route = page.route;
     return keyed(page, html`${this._toolbar(page, route, src)}<div class="content">${
       page.notice ? noticeTemplate(page.notice, this._t) : this._content(page, route, src)}</div>`);
   }
@@ -689,7 +700,7 @@ export class ChauffagePanel extends LitElement {
     e.preventDefault();
     const ds = el.dataset;
     const src = dataSource(this.hass);
-    const route = this._route(src);
+    const route = this._page.route; // the sheet shown, even when the address moved (#153)
     const weekCards = this._page.weekCards;
     this._error = null;
     this.requestUpdate();
@@ -709,6 +720,7 @@ export class ChauffagePanel extends LitElement {
       if ('forgetConfirm' in ds) {
         this._pageMenu = false;
         await commands(this.hass).forget(route.id);
+        this._discardSheet(); // its weeks are gone: nothing left to save
         return openPanel('thermostats');
       }
       if ('sheetSave' in ds) return await this._saveSheet(route.id);

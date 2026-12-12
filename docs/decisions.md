@@ -837,6 +837,17 @@ future contributor might question.
   deliberate extra for its users. The integration computes them and sends them to the card
   ([#22](https://github.com/armellarcier/ha-chauffage/issues/22)): what the card shows is what a
   manual setpoint is compared with, from one copy of the logic.
+- **Known limit: a thermostat's own preset that keeps the setpoint teaches a wrong temperature**
+  ([#158](https://github.com/armellarcier/ha-chauffage/issues/158)). On a Daikin, `eco` and
+  `boost` don't change the setpoint. Chauffage learns the setpoint the unit had as the preset's
+  temperature, and the card shows it. A setpoint changed by hand on that preset is learned too.
+  The learned temperature also decides when a setpoint changed by hand counts as back to the
+  slot. A fix would add a rule to the learning, for example: learn only when the thermostat
+  enters a preset and its setpoint changes in the same update. The bug was only seen on the
+  simulated Daikin of the development HA. Nobody has checked it on a real Daikin, and no user
+  has reported it. So Chauffage adds no rule, and the
+  docs tell the user to give the preset a temperature for that thermostat. Decide with a real
+  case if one comes.
 
 ## Schedules
 
