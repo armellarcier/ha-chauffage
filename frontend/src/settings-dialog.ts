@@ -4,7 +4,8 @@ import { live } from 'lit/directives/live.js';
 import { dataSource } from './client/snapshot.ts';
 import { commands } from './client/commands.ts';
 import { client } from './client/chauffage-client.ts';
-import { OVERRIDE_DURATION_MAX, OVERRIDE_DURATION_MIN, OVERRIDE_DURATION_STEP, errorText, isAdmin, thermostatName } from './common.ts';
+import { OVERRIDE_DURATION_MAX, OVERRIDE_DURATION_MIN, OVERRIDE_DURATION_STEP, errorText, haAtLeast, isAdmin } from './common.ts';
+import { thermostatName } from './names.ts';
 import { MDI } from './editors.ts';
 import { durationField, linksByKeyboard, listenTimeFields, roundDurationText, timeFieldDone } from './fields.ts';
 import { FIELD_BOX } from './hvac.ts';
@@ -119,6 +120,7 @@ const SETTINGS_CSS = `
   .access-settings .saved { color:var(--success-color, #43a047); font-size:14px; }
   .off-end-title { margin:14px 0 4px; font-size:14px; font-weight:500; }
   .override-settings { margin-top:16px; }
+  .name-settings { margin-top:8px; }
   .hvac-settings h3 { margin:12px 0 4px; font-size:16px; font-weight:500; }
   .hvac-settings .note { margin:4px 0 8px; font-size:13px; line-height:1.4; color:var(--secondary-text-color); }
   ${HVAC_ASK_STYLE}
@@ -162,6 +164,12 @@ export class ChauffageSettingsDialog extends LitElement {
   _hvacError: string | null = null;
   // The settings of one thermostat (#159): its entity id, else the house's settings
   _thermostat: string | null = null;
+  // The thermostat's name (#200): the name typed, shown until it is sent and given back
+  // (undefined: none), the one waiting for the typing to stop, and the integration's refusal
+  _nameDraft: any = undefined;
+  _namePending: { climate: string, name: any } | null = null;
+  _nameTimer: any;
+  _nameError: string | null = null;
   _stopLeave: (() => void) | null = null;
   _unlisten: (() => void) | null = null;
   // Its own history entry (without Home Assistant's dialog manager): Back closes it
@@ -225,6 +233,8 @@ export class ChauffageSettingsDialog extends LitElement {
     this._hvacAsk = null;
     this._hvacError = null;
     this._hvacBusy = false;
+    this._nameDraft = undefined;
+    this._nameError = null;
     seenNewSetting(this.hass);
     this._unlisten = client.listen(() => this.requestUpdate());
     // Home Assistant's own dialog when the page has it, else the browser's. Home Assistant's
@@ -257,6 +267,7 @@ export class ChauffageSettingsDialog extends LitElement {
   _closed() {
     if (!this._open) return;
     this._open = false;
+    this._sendName(); // a name typed just before closing
     window.removeEventListener('keydown', this._onEscape, true);
     if (this._unlisten) this._unlisten();
     this._unlisten = null;
@@ -337,7 +348,7 @@ export class ChauffageSettingsDialog extends LitElement {
 
   _body() {
     const src = dataSource(this.hass);
-    if (this._thermostat) return html`<div class="body">${this._hvacSettings(src)}</div>`;
+    if (this._thermostat) return html`<div class="body">${this._nameSettings(src)}${this._hvacSettings(src)}</div>`;
     // Control the HVAC mode first (the owner's decision, #159)
     return html`<div class="body">${this._hvacSettings(src)}${this._overrideSettings(src)}${this._accessSettings(src)}${this._foot()}</div>`;
   }
@@ -395,6 +406,55 @@ export class ChauffageSettingsDialog extends LitElement {
     return html`<label for="override-duration">${loc.t('overrideDurationTitle')}</label>
       ${durationField({ id: 'override-duration', 'data-override-duration': true }, minutes, loc,
         { step: OVERRIDE_DURATION_STEP, min: OVERRIDE_DURATION_MIN, max: OVERRIDE_DURATION_MAX, disabled })}`;
+  }
+
+  // The thermostat's name (#200), shown everywhere a card gives it none. Home Assistant's own
+  // name field from 2025.11: a text, or pieces such as the area and the entity, made from the
+  // climate. A text field before. Empty: the climate's own name
+  _nameSettings(src) {
+    const t = this._t;
+    const climate = this._thermostat;
+    const name = this._nameDraft !== undefined ? this._nameDraft : src.chosenName(climate);
+    const pieces = haAtLeast(this.hass, 2025, 11);
+    const schema = pieces
+      ? [{ name: 'name', selector: { entity_name: {} }, context: { entity: 'entity' } }]
+      : [{ name: 'name', selector: { text: {} } }];
+    const data = pieces ? { entity: climate, ...(name != null ? { name } : {}) } : { entity: climate, name: typeof name === 'string' ? name : '' };
+    const own = (this.hass.states[climate] && this.hass.states[climate].attributes.friendly_name) || climate;
+    return html`<section class="name-settings">
+        <ha-form .hass=${this.hass} .schema=${schema} .data=${data} .disabled=${!src.editable}
+          .computeLabel=${() => t('thermostatNameLabel')}
+          .computeHelper=${() => (pieces ? undefined : t('editorNameDefault', { name: own }))}
+          @value-changed=${this._nameChanged}></ha-form>
+        ${this._nameError ? html`<div class="error" role="alert">${this._nameError}</div>` : nothing}</section>`;
+  }
+
+  // A name typed: sent once the typing stops for a second, or when the dialog closes
+  _nameChanged(e) {
+    e.stopPropagation();
+    const value = e.detail.value && e.detail.value.name;
+    const name = value == null || value === '' || (Array.isArray(value) && !value.length) ? null : value;
+    this._nameDraft = name;
+    this._nameError = null;
+    this._namePending = { climate: this._thermostat, name };
+    clearTimeout(this._nameTimer);
+    this._nameTimer = setTimeout(() => this._sendName(), 1000);
+    this.requestUpdate();
+  }
+
+  async _sendName() {
+    clearTimeout(this._nameTimer);
+    const pending = this._namePending;
+    if (!pending) return;
+    this._namePending = null;
+    try {
+      await commands(this.hass).setName(pending.climate, pending.name);
+    } catch (err) {
+      this._nameError = errorText(this._t, err);
+    }
+    // The integration's name from now on, unless another one was typed meanwhile
+    if (!this._namePending) this._nameDraft = undefined;
+    this.requestUpdate();
   }
 
   // The section *Control the HVAC mode* (#159), of the house or of one thermostat, and the question asked

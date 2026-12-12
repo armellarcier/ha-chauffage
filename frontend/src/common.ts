@@ -104,12 +104,3 @@ export function haAtLeast(hass, year, month) {
   const m = /^(\d+)\.(\d+)/.exec((hass && hass.config && hass.config.version) || '');
   return !!m && (Number(m[1]) > year || (Number(m[1]) === year && Number(m[2]) >= month));
 }
-
-// Name shown for a thermostat: the `name` of the card's config (text, or pieces such as the
-// area and the entity, as in HA's own cards) made by HA (from 2025.10); before, a text name or
-// the thermostat's own name
-export function thermostatName(hass, entity, name?) {
-  const st = hass && hass.states[entity];
-  if (st && hass.formatEntityName) return hass.formatEntityName(st, name === '' ? undefined : name) || entity;
-  return (typeof name === 'string' && name) || (st && st.attributes.friendly_name) || entity;
-}

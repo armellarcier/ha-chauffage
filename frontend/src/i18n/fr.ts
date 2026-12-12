@@ -138,6 +138,7 @@ export const fr = {
   pageSettings: 'Réglages',
   readMore: 'En savoir plus',
   settingsTitle: 'Réglages de Chauffage',
+  thermostatNameLabel: 'Nom',
   otherOptions: 'Autres options de Chauffage',
   overridesTitle: 'Dérogations',
   overrideEndTitle: 'Fin des dérogations',
