@@ -2166,6 +2166,10 @@ The last row belongs to Home Assistant, which keeps these pages for admins.
   when the card was drawn: the other weeks of a page offered nothing to paste. A new copy
   replaces the one before it, and only the day copied last stands out (dotted) in every card:
   the place of the copied day is kept with the copy, not in the card that copied it.
+  The ⋮ of that day offers *Clear copied day*, after *Paste*. Another day's menu does not,
+  because the dotted day is the only place the copy is visible. Clearing it removes the mark
+  in every card and leaves *Paste* with nothing to paste. The copy stays in this browser until
+  then, or until another day is copied.
 - **In the panel, the page's `group_days` wins** over the choice kept in the browser. The
   prototype first did the opposite, and the switch did nothing.
 - **A schedule's page shows every thermostat's week in this schedule.** It shows this schedule's
