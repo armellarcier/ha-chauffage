@@ -292,6 +292,48 @@ async def test_a_preset_picked_on_a_vtherm_stopped_by_auto_start_stop_is_an_over
     assert override["target"] == {"preset_mode": "comfort"}
 
 
+# VTherm's central mode, as recorded in a development HA with VTherm 10.5 (#103). In "Frost
+# protection", a VTherm shows its frost preset, keeps the preset asked in requested_state, and
+# refuses every other preset without an error.
+def central_frost(asked: str) -> dict:
+    return {"specific_states": {"is_on": True, "last_central_mode": "Frost protection"},
+            "requested_state": {"hvac_mode": "heat", "preset": asked, "target_temperature": None}}
+
+
+CENTRAL_AUTO = {"specific_states": {"is_on": True, "last_central_mode": "Auto"}}
+
+
+async def test_a_vtherm_in_central_frost_protection_gets_its_slot_once_back_to_auto(bench: Bench):
+    """A VTherm in central frost protection would refuse the slot's preset: Chauffage sends it
+    nothing, then sends the slot when the central mode is back to auto. Before #103, the slot
+    was refused, and the VTherm went back to its old preset until the next slot."""
+    await start_vtherm(bench, "17:00")
+    bench.thermostat("climate.salon", "frost", 7.0, context=Context(), **central_frost("eco"))
+    await bench.go_to("17:30")  # comfort slot
+    assert bench.applied() == {}
+    bench.thermostat("climate.salon", "eco", context=Context(), **CENTRAL_AUTO)
+    await bench.hass.async_block_till_done()
+    assert bench.applied() == {"climate.salon": "comfort"}
+    assert bench.overrides() == {}
+
+
+async def test_a_setpoint_changed_on_a_vtherm_in_central_frost_protection_is_not_an_override(bench: Bench):
+    """VTherm keeps a setpoint asked in central frost protection, and shows it back in auto. Like
+    a change on a VTherm that is not ready, it is not an override: the slot is sent back."""
+    await start_vtherm(bench, "10:00")
+    bench.thermostat("climate.salon", "frost", 7.0, context=Context(), **central_frost("eco"))
+    await bench.hass.async_block_till_done()
+    asked = central_frost("none")
+    asked["requested_state"]["target_temperature"] = 21.0
+    bench.thermostat("climate.salon", "frost", 7.0, context=Context(user_id="someone"), **asked)
+    await bench.hass.async_block_till_done()
+    assert bench.overrides() == {}
+    bench.thermostat("climate.salon", "none", 21.0, context=Context(), **CENTRAL_AUTO)
+    await bench.hass.async_block_till_done()
+    assert bench.applied() == {"climate.salon": "eco"}
+    assert bench.overrides() == {}
+
+
 # Versatile Thermostat with a window sensor, as recorded in a development HA (#92). With the
 # "Frost protection" action, an open window sets the frost setpoint and keeps the preset. With
 # the "Turn off" action, it turns the VTherm off. The setpoint and preset asked are kept in
