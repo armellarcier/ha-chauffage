@@ -24,6 +24,12 @@ Each entry says whether the release **migrates stored data** and what to do when
 
 ### Fixed
 
+- **A Versatile Thermostat's timed preset is no longer an override** (#101). For example, you
+  start a 30-minute boost from the VTherm card. Chauffage leaves the thermostat alone during
+  the boost, and the card says "Timed preset until 21:30". When the boost ends, Chauffage sends
+  its slot or its override. Before, the boost became a 2-hour override, and at its end VTherm
+  could put back an old preset until the next slot. To stop a boost early, cancel it from the
+  VTherm card. No stored data is migrated. Thanks to @arno0392, whose #197 found these cases.
 - **An override comes back after an unclean restart (#154).** If Home Assistant stops without a
   clean shutdown, a thermostat can come back with its state from before the override. When Home
   Assistant starts, Chauffage now sends the override again to such a thermostat. A thermostat

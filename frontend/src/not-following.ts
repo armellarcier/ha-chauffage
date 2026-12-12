@@ -1,15 +1,16 @@
 // A thermostat that doesn't follow its schedule (#118). The integration decides it, and says what
 // Chauffage expects, what the thermostat does and why, when the thermostat says it: the card
 // compares nothing itself.
-import { MANUAL_PRESETS, NO_PRESET_MODES, rangeText } from './common.ts';
+import { MANUAL_PRESETS, NO_PRESET_MODES, parseDate, rangeText } from './common.ts';
 import { modeName } from './hvac.ts';
 import { capitalize } from './i18n/locale.ts';
+import { whenText } from './override-edit.ts';
 import { overrideLabel } from './override.ts';
 import { presetsOf } from './presets.ts';
 
 // Why a thermostat protects itself or is left alone (a Versatile Thermostat's window, auto
-// start/stop or central frost protection): its text
-const CAUSES = { window: 'offWindow', auto_start_stop: 'offAutoStop', central_frost: 'centralFrost',
+// start/stop, central frost protection or timed preset): its text
+const CAUSES = { window: 'offWindow', auto_start_stop: 'offAutoStop', central_frost: 'centralFrost', timed_preset: 'timedPreset',
   unavailable: 'leftUnavailable', not_ready: 'leftNotReady' };
 // A thermostat left alone for an hour: what it shows says nothing
 const LEFT_ALONE = ['unavailable', 'not_ready'];
@@ -58,9 +59,11 @@ export function notFollowingText(src, climate, loc) {
   const what = LEFT_ALONE.includes(value.cause) ? loc.t('expectedOnly', { expected })
     : loc.t('expectedActual', { expected, actual: doing });
   const cause = CAUSES[value.cause];
+  // Until when, when the thermostat says it: the end of a VTherm's timed preset (#101)
+  const time = value.until ? whenText(parseDate(value.until), loc) : '';
   return {
     short: cause ? loc.t(`${cause}Short`) : '⚠',
-    long: cause ? `${loc.t(cause)} · ${what}` : `⚠ ${capitalize(what)}`,
+    long: cause ? `${loc.t(cause, { time })} · ${what}` : `⚠ ${capitalize(what)}`,
     cause: value.cause || null,
   };
 }

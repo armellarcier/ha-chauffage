@@ -7,6 +7,7 @@ Versatile Thermostat publishes these attributes, but the reader does not need to
 from __future__ import annotations
 
 from collections.abc import Mapping
+from datetime import datetime
 from typing import Any
 
 from homeassistant.components.climate.const import ClimateEntityFeature
@@ -84,3 +85,7 @@ class GenericReader:
             return None
         reason = specific.get("hvac_off_reason")
         return OFF_CAUSES.get(str(preset_value(reason) or "").removeprefix("hvac_off_"))
+
+    def until(self, state: State) -> datetime | None:
+        """When the cause ends, when the thermostat says it: never on a plain climate entity."""
+        return None

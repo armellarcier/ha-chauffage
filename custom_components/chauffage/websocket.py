@@ -13,7 +13,7 @@ chauffage/subscribe          everything the card needs, then again after every c
                              preset, hvac_mode (the slot's on this thermostat, null on a
                              heater), target, next_preset,
                              next_hvac_mode, next_start, next_slot_end and next_day_slot_end;
-                             `thermostats` says why a VTherm protects itself (cause: window, auto_start_stop);
+                             `thermostats` says why a VTherm protects itself (cause: window, auto_start_stop, timed_preset);
                              `cool_preset_temperatures`, what a thermostat's own presets give when it cools
 chauffage/weeks/save         {weeks, revisions}: the weeks of the thermostats sent (slots with
                              optional settings, see above), against

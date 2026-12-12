@@ -253,7 +253,24 @@ async def test_a_vtherm_in_central_frost_protection_does_not_follow_its_schedule
     await bench.advance(1)  # a new warning comes with the check of the minute
     value = not_following(bench)
     assert value["cause"] == "central_frost"
+    assert value["until"] is None
     assert value["actual"]["preset_mode"] == "frost"
+
+
+async def test_a_vtherm_in_a_timed_preset_does_not_follow_its_schedule_and_says_until_when(bench: Bench):
+    """Chauffage leaves a VTherm alone during its timed preset (#101): the warning says why, and
+    until when, at the check of the minute."""
+    bench.needs("vtherm")
+    bench.versatile_thermostat()
+    await start(bench)
+    bench.thermostat("climate.salon", "boost", context=Context(), timed_preset_manager={
+        "is_active": True, "preset": "boost", "end_time": "2026-10-12T08:00:00.123456+02:00"})
+    await bench.hass.async_block_till_done()
+    await bench.advance(1)
+    value = not_following(bench)
+    assert value["cause"] == "timed_preset"
+    assert value["until"] == "2026-10-12T08:00:00.123456+02:00"
+    assert value["actual"]["preset_mode"] == "boost"
 
 
 async def test_an_override_set_from_the_card_gives_no_warning(bench: Bench):

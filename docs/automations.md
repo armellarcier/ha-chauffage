@@ -61,6 +61,8 @@ template helper reads one of them, a repair in **Settings → Repairs** lists it
 - `cause`: why the thermostat protects itself, when it says it. For example, `window` for a
   Versatile Thermostat with its window open.
 - `since`: when the thermostat stopped following its schedule.
+- `until`: when the cause ends, when the thermostat says it. For example, the end of a boost
+  started from the Versatile Thermostat card.
 
 To be told when a radiator stays off, trigger an automation on this sensor, for example when it
 stays on for 30 minutes.

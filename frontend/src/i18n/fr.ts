@@ -100,6 +100,8 @@ export const fr = {
   offAutoStopShort: 'arrêt auto',
   centralFrost: 'Hors-gel central',
   centralFrostShort: 'hors-gel central',
+  timedPreset: 'Préréglage temporisé jusqu\'à {time}',
+  timedPresetShort: 'préréglage temporisé',
   // A thermostat that doesn't follow its schedule (#118): what Chauffage expects, what it does
   expectedActual: 'prévu {expected} · réel {actual}',
   expectedOnly: 'prévu {expected}',

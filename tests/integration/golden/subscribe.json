@@ -334,7 +334,8 @@
           "temperature": 17.0
         },
         "preset": "eco",
-        "since": "2026-10-12T10:01:00+02:00"
+        "since": "2026-10-12T10:01:00+02:00",
+        "until": null
       },
       "own_settings": {},
       "paused": false,
