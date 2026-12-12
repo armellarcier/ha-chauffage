@@ -12,7 +12,8 @@ import { HistoryStore } from '../state/history-store.ts';
 import { OverrideDraft } from '../state/override-draft.ts';
 import { airSettings, clone, DAY_MIN, errorText, hasNoPreset, HVAC_ORDER, ICON_COPY, ICON_OPEN, ICON_PASTE, ICON_ZOOM, NO_PRESET_MODES, noPresetSlot, pct, pieceSettings, sameSlot, SETTING_ATTRS, slotMode, slotOf, slotSettings, todayIdx, withSettings } from '../common.ts';
 import { thermostatName } from '../names.ts';
-import { causeText, endMovedBy, endOfField, linksByKeyboard, listenTimeFields, timeFieldDone } from '../fields.ts';
+import { endMovedBy, endOfField, linksByKeyboard, listenTimeFields, timeFieldDone } from '../fields.ts';
+import { notFollowingText } from '../not-following.ts';
 import { SETPOINT_MARGIN, curveValue, rowsOfStates } from '../history.ts';
 import { MODE_LABELS, SETTING_LABELS, controlsHvac, dayOn, hvacIconTemplate, hvacModesOf, parseDecimal, presetModes, rowsOfDays, settingOptionsOf, slotModeOn, slotModesOf, slotOn } from '../hvac.ts';
 import { makeLocale } from '../i18n/locale.ts';
@@ -599,15 +600,16 @@ export class ChauffageProgrammeCard extends LitElement {
   // ---------- rendering ----------
 
   // The mark of a thermostat in the thermostats menu, next to its name, when it is missing, off,
-  // paused or on a temporary setpoint: short, so that the names stay aligned
+  // paused, not following its schedule or on a temporary setpoint: short, so that the names stay
+  // aligned
   _chipMark(climate) {
     const st = this._hass.states[climate];
     if (!st) return '?';
     if (this._source().paused(climate)) return this._loc.t('paused');
+    // Not following its schedule (#118): why, when it says it (a VTherm's window), else ⚠
+    const notFollowing = notFollowingText(this._source(), climate, this._loc);
+    if (notFollowing) return notFollowing.short;
     if (this._overrides()[climate]) return '⏱';
-    // Why it protects itself, when the integration knows (a VTherm's window, auto start/stop)
-    const cause = causeText(this._source(), climate, this._loc);
-    if (cause) return cause.short;
     return st.state !== 'off' ? '' : this._loc.t('off');
   }
 

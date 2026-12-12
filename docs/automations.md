@@ -28,6 +28,7 @@ thermostat's page in the Chauffage panel.
 | **Override** (binary sensor) | On while the thermostat has an override. |
 | **Override end** (sensor, disabled by default) | The end of the current override, as a timestamp. |
 | **Next change** (sensor) | When Chauffage next changes the thermostat, and to what. For preheating tools, see [Preheating tools](preheating.md). |
+| **Not following its schedule** (binary sensor) | On while the thermostat doesn't do what its schedule or its override asks. |
 
 The sensors are unavailable while the thermostat is paused.
 
@@ -50,6 +51,19 @@ template helper reads one of them, a repair in **Settings → Repairs** lists it
   `{"preset_mode": "boost"}`.
 - `preset`: the Chauffage preset asked for, if any.
 - `end`.
+
+**Attributes of the *Not following its schedule* sensor.** While the sensor is on:
+
+- `preset`: the Chauffage preset expected, if any.
+- `expected`: what Chauffage sends the thermostat, for example `{"preset_mode": "comfort"}`.
+- `actual`: what the thermostat shows, for example `{"hvac_mode": "off", "preset_mode": "comfort",
+  "temperature": 20}`.
+- `cause`: why the thermostat protects itself, when it says it. For example, `window` for a
+  Versatile Thermostat with its window open.
+- `since`: when the thermostat stopped following its schedule.
+
+To be told when a radiator stays off, trigger an automation on this sensor, for example when it
+stays on for 30 minutes.
 
 **Installed before 0.6?** The planned preset sensor keeps its former id,
 `sensor.<thermostat>_schedule` in English.

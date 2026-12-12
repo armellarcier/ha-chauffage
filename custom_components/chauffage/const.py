@@ -116,9 +116,10 @@ SCHEDULE_ENTITY = "select.chauffage_schedule"
 # sensor keeps its former key, "schedule": its unique id, so existing entity ids do not change
 PLANNED_PRESET_KEY, OVERRIDE_KEY, OVERRIDE_END_KEY, CONTROL_KEY = "schedule", "override", "override_end", "control"
 NEXT_CHANGE_KEY = "next_change"
+NOT_FOLLOWING_KEY = "not_following"  # #118
 THERMOSTAT_ENTITIES = {
     PLANNED_PRESET_KEY: "sensor", OVERRIDE_KEY: "binary_sensor", OVERRIDE_END_KEY: "sensor", CONTROL_KEY: "switch",
-    NEXT_CHANGE_KEY: "sensor",
+    NEXT_CHANGE_KEY: "sensor", NOT_FOLLOWING_KEY: "binary_sensor",
 }
 
 

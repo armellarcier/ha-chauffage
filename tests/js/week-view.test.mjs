@@ -148,11 +148,12 @@ afterEach(() => cleanup());
   });
 
   describe('the thermostat card chip and the mark in the thermostats menu', () => {
-    test('a VTherm heating at the frost setpoint for its open window says so, without setpoint', async () => {
-      const hass = setup({ thermostats: { 'climate.salon': { paused: false, revision: 7, cause: 'window' } } });
+    test('a VTherm heating at the frost setpoint for its open window says why, and the setpoint it shows', async () => {
+      const hass = setup({ thermostats: { 'climate.salon': { paused: false, revision: 7, not_following: { preset: 'eco', expected: { preset_mode: 'eco' },
+        actual: { hvac_mode: 'heat', preset_mode: 'eco', temperature: 7 }, cause: 'window', since: '2026-10-12T09:00:00+02:00' } } } });
       hass.states['climate.salon'].attributes.temperature = 7;
       hass.states['climate.salon'].attributes.requested_state = { hvac_mode: 'heat', preset: 'eco', target_temperature: 17 };
-      assert.equal(text($(await thermostatCard(hass), '.tc-state')), 'Fenêtre ouverte · Éco');
+      assert.equal(text($(await thermostatCard(hass), '.tc-state')), 'Fenêtre ouverte · prévu Éco · réel 7 °C');
       const card = await cardOf(hass, { show: ['climate.salon', 'climate.atelier'] });
       await openThermostatsMenu(card);
       assert.equal(text($(card, '[data-act="show-thermostat"][data-climate="climate.salon"] .live')), 'fenêtre ouverte');
@@ -171,16 +172,18 @@ afterEach(() => cleanup());
     });
 
     test('a VTherm off by its window or its auto start/stop says why, and the preset it restarts on', async () => {
-      const hass = setup({ thermostats: { 'climate.salon': { paused: false, revision: 7, cause: 'window' } } });
+      const off = (cause) => ({ 'climate.salon': { paused: false, revision: 7, not_following: { preset: 'comfort', expected: { preset_mode: 'comfort' },
+        actual: { hvac_mode: 'off', preset_mode: 'comfort', temperature: 20 }, cause, since: '2026-10-12T09:00:00+02:00' } } });
+      const hass = setup({ thermostats: off('window') });
       hass.entities['climate.salon'].platform = 'versatile_thermostat';
       hass.states['climate.salon'].state = 'off';
       hass.states['climate.salon'].attributes.requested_state = { hvac_mode: 'heat', preset: 'comfort', target_temperature: 20 };
       const tc = await thermostatCard(hass);
-      assert.equal(text($(tc, '.tc-state')), 'Fenêtre ouverte · Confort');
+      assert.equal(text($(tc, '.tc-state')), 'Fenêtre ouverte · prévu Confort · réel Éteint');
       const card = await cardOf(hass, { show: ['climate.salon', 'climate.atelier'] });
       await openThermostatsMenu(card);
       assert.equal(text($(card, '[data-act="show-thermostat"][data-climate="climate.salon"] .live')), 'fenêtre ouverte');
-      hass.push({ ...hass.data, thermostats: { ...hass.data.thermostats, 'climate.salon': { paused: false, revision: 7, cause: 'auto_start_stop' } } }); await settle();
+      hass.push({ ...hass.data, thermostats: { ...hass.data.thermostats, ...off('auto_start_stop') } }); await settle();
       assert.equal(text($(card, '[data-act="show-thermostat"][data-climate="climate.salon"] .live')), 'arrêt auto');
     });
   });

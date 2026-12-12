@@ -59,6 +59,13 @@ class ManualChanges:
 
     @callback
     def state_changed(self, event: Event[EventStateChangedData]) -> None:
+        self._state_changed(event)
+        # Whether it still follows its schedule: a warning is updated or ended now, and a new one
+        # waits for the check of the minute, once the commands on their way are sent (#118)
+        self._runtime.following.refresh([event.data["entity_id"]])
+
+    @callback
+    def _state_changed(self, event: Event[EventStateChangedData]) -> None:
         old, new = event.data["old_state"], event.data["new_state"]
         self._published(old, new)
         # Paused thermostats are followed for their preset temperatures only

@@ -20,6 +20,7 @@ from ..const import (
     CONTROL_KEY,
     DOMAIN,
     NEXT_CHANGE_KEY,
+    NOT_FOLLOWING_KEY,
     OVERRIDE_END_KEY,
     OVERRIDE_KEY,
     PLANNED_PRESET_KEY,
@@ -82,17 +83,20 @@ class SnapshotBuilder:
 
     def snapshot(self) -> dict[str, Any]:
         """Everything the card needs."""
-        hass = self._runtime.hass
         return {
             "schedules": self._runtime.installation.schedules,
             "active_schedule": self._runtime.installation.active_schedule,
             "presets": self._runtime.installation.presets,
-            # cause: why a VTherm protects itself ("window", "auto_start_stop"), None otherwise: the
-            # card then does not read VTherm's attributes
+            # cause: why a VTherm protects itself or is left alone ("window", "central_frost"…), None
+            # otherwise: the card shows no mode button on it while it is off, paused or not
+            # not_following: None while it follows its schedule, else what it does instead and why
+            # (#118, Following.of): the card does not compare it with its slot itself
             # own_settings: the fan and the vanes it gets back from a slot that sets none
             # hvac_mode_control: its own setting (None: it follows the house, #159)
             # name: the name chosen in the panel (None: the climate's own name, #200)
-            "thermostats": {e: {"paused": t["paused"], "revision": t["revision"], "cause": cause(hass, hass.states.get(e)),
+            "thermostats": {e: {"paused": t["paused"], "revision": t["revision"],
+                                "cause": cause(self._runtime.hass, self._runtime.hass.states.get(e)),
+                                "not_following": self._runtime.following.of(e),
                                 "own_settings": self._runtime.gateway.own_settings(e),
                                 "hvac_mode_control": self._runtime.installation.own_hvac_mode_control(e),
                                 "name": self._runtime.installation.name(e)}
@@ -139,11 +143,13 @@ class SnapshotBuilder:
         return {s: entity_id for s, entity_id in entities.items() if entity_id}
 
     def thermostat_entities(self) -> dict[str, dict[str, str]]:
-        """{thermostat: {control, override, planned_preset, override_end, next_change: entity id}}: a thermostat
-        without a device has no other way to find its entities (named after it, not attached)."""
+        """{thermostat: {control, override, planned_preset, override_end, next_change, not_following:
+        entity id}}: a thermostat without a device has no other way to find its entities (named
+        after it, not attached)."""
         registry = er.async_get(self._runtime.hass)
         names = {CONTROL_KEY: "control", OVERRIDE_KEY: "override", PLANNED_PRESET_KEY: "planned_preset",
-                 OVERRIDE_END_KEY: "override_end", NEXT_CHANGE_KEY: "next_change"}
+                 OVERRIDE_END_KEY: "override_end", NEXT_CHANGE_KEY: "next_change",
+                 NOT_FOLLOWING_KEY: "not_following"}
         out = {}
         for climate in self._runtime.installation.scheduled:
             ids = {names[key]: registry.async_get_entity_id(platform, DOMAIN, thermostat_unique_id(

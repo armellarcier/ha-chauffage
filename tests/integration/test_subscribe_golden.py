@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from conftest import CTX_USER, WEEKDAY, WEEKEND, Bench
+from conftest import CTX_AUTOMATION, CTX_USER, WEEKDAY, WEEKEND, Bench
 from hvac_helpers import COOL, RANGE, REVERSIBLE
 
 GOLDEN = Path(__file__).parent / "golden" / "subscribe.json"
@@ -19,7 +19,8 @@ GOLDEN = Path(__file__).parent / "golden" / "subscribe.json"
 
 async def a_rich_house(bench: Bench) -> None:
     """A VTherm in an override, a thermostat with standard presets, one without presets, a paused
-    one, a named one, a reversible air conditioner with a cooling slot, a range and a fan, and a rule."""
+    one, a named one, a reversible air conditioner with a cooling slot, a range and a fan, a rule, and
+    a thermostat that doesn't follow its schedule."""
     await bench.go_to("10:00")
     bench.versatile_thermostat("climate.salon")
     bench.thermostat("climate.salon", "eco")
@@ -51,6 +52,11 @@ async def a_rich_house(bench: Bench) -> None:
                                   "normal")
     bench.thermostat("climate.salon", "none", 21.5, context=CTX_USER)
     await bench.hass.async_block_till_done()
+    # An automation moves the kitchen away from its slot: it doesn't follow its schedule (#118)
+    bench.hass.states.async_set("climate.cuisine", "heat", {**bench.hass.states.get("climate.cuisine").attributes,
+                                                            "temperature": 19.0}, context=CTX_AUTOMATION)
+    await bench.hass.async_block_till_done()
+    await bench.advance(1)  # a new warning comes with the check of the minute
 
 
 async def test_the_card_receives_the_same_message(bench: Bench, ws_client):
