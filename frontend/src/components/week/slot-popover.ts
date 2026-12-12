@@ -82,7 +82,8 @@ export class ChauffageSlotPopover extends LitElement {
       coolTemperatureOf: (value) => coolPresetTemperatureOf(card._source(), climate, value),
     });
     // The link opens the presets tab on this thermostat's row
-    const line = setpointLine(setpoint, loc, isAdmin(hass) && !none ? `${panelPath('presets')}?thermostat=${encodeURIComponent(climate)}` : null);
+    const presetsLink = isAdmin(hass) && !none && !card._preventScheduleAndPresetChanges();
+    const line = setpointLine(setpoint, loc, presetsLink ? `${panelPath('presets')}?thermostat=${encodeURIComponent(climate)}` : null);
     // With the history shown, what the slot measured: the slot's tooltip says it too, but a phone
     // shows no tooltip
     const measured = card._measuredText(climate, day, s.start, end).replace(/^ · /, '');

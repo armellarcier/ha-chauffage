@@ -233,11 +233,11 @@ describe('visual editor: a thermostat\'s page', () => {
 describe('visual editor: the other options', () => {
   const optionsForm = (e) => e.$('ha-form.options');
 
-  test('the form shows whether every thermostat is shown at first and the time step; not the language', async () => {
+  test('the form shows the thermostat display options, schedule/preset restriction, and time step; not the language', async () => {
     const e = await editorFor({ type: TYPE, thermostats: ['climate.salon'], step: 30, show: 'all', language: 'en' });
-    const form = optionsForm(e);
-    assert.deepEqual(form.schema.map((s) => s.name), ['show_all', 'step']);
-    assert.deepEqual(form.data, { show_all: true, step: '30' });
+    const forms = [...e.$$('ha-form.options')];
+    assert.deepEqual(forms.flatMap((f) => f.schema.map((s) => s.name)), ['always_show_all', 'show_all', 'prevent_schedule_and_preset_changes', 'step']);
+    assert.deepEqual(Object.assign({}, ...forms.map((f) => f.data)), { show_all: true, always_show_all: false, prevent_schedule_and_preset_changes: false, step: '30' });
   });
 
   test('options left at their default are left out of the YAML', async () => {

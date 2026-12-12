@@ -519,3 +519,51 @@ describe('overrides from the card', () => {
     assert.deepEqual(hass.events.at(-1), { type: 'chauffage/override/set', entity_id: 'climate.salon', override: null });
   });
 });
+
+describe('simple mode options', () => {
+  test('prevent_schedule_and_preset_changes: the slot popover has no link to the presets, days still copy within the schedule', async () => {
+    const hass = fakeHass();
+    const plain = createCard(hass); await settle();
+    await openSlot(plain, 'climate.salon', 1, 0);
+    assert.ok(plain.shadowRoot.querySelector('.setpoint-edit'), 'the link is there without the option, for an admin');
+    cleanup();
+    const card = createCard(hass, { prevent_schedule_and_preset_changes: true }); await settle();
+    await openSlot(card, 'climate.salon', 1, 0);
+    assert.equal(card.shadowRoot.querySelector('.setpoint-edit'), null);
+    openMenu(card, 'climate.salon', 0); await settle();
+    assert.ok(control(card, 'copy-day', { climate: 'climate.salon', day: 0 }));
+    assert.ok(control(card, 'fill-weekdays', { climate: 'climate.salon', day: 0 }));
+  });
+
+  test('always_show_all shows all thermostats without the thermostats menu, while keeping other controls', async () => {
+    localStorage.setItem('chauffage-programme-card:shown', JSON.stringify(['climate.salon']));
+    const card = createCard(fakeHass(), { always_show_all: true }); await settle();
+    assert.ok(card.shadowRoot.querySelector('.bar[data-climate="climate.salon"]'));
+    assert.ok(card.shadowRoot.querySelector('.bar[data-climate="climate.bureau"]'));
+    assert.equal(control(card, 'thermostats-menu'), null);
+    assert.ok(card.shadowRoot.querySelector('.name [data-more-info]'));
+    assert.ok(control(card, 'group-days'));
+    assert.ok(control(card, 'history'));
+    assert.ok(control(card, 'copyweek-menu'));
+  });
+
+  test('prevent_schedule_and_preset_changes hides panel/presets/copy-to and schedule management, while keeping Activate bar', async () => {
+    const hass = fakeHass();
+    const card = createCard(hass, { prevent_schedule_and_preset_changes: true }); await settle();
+    assert.ok(control(card, 'thermostats-menu'));
+    assert.ok(control(card, 'group-days'));
+    assert.ok(control(card, 'history'));
+    assert.equal(card.shadowRoot.querySelector('.panel-open'), null);
+    assert.equal(card.shadowRoot.querySelector('.settings-link'), null);
+    assert.equal(control(card, 'copyweek-menu'), null);
+
+    await openSchedules(card);
+    assert.ok(card.shadowRoot.querySelector('.sched-menu [data-schedule="away"]'));
+    assert.equal(card.shadowRoot.querySelector('.sched-menu [data-act="schedule-rename-open"]'), null);
+    assert.equal(card.shadowRoot.querySelector('.sched-menu [data-act="schedule-new"]'), null);
+
+    await showSchedule(card, 'away');
+    assert.equal(hass.events.filter((e) => e.type === 'chauffage/schedule/activate').length, 0);
+    assert.ok(control(card, 'activate-schedule'));
+  });
+});
