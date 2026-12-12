@@ -1,0 +1,30 @@
+name: Idea or request
+description: Something you would like Chauffage to do.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for your idea! You can write in English or in French.
+
+  - type: textarea
+    id: need
+    attributes:
+      label: What you want to do
+      description: Start from your home and your habits, not from a solution.
+      placeholder: |
+        We work from home on Wednesdays. I'd like the office to follow the weekday schedule on those days only.
+    validations:
+      required: true
+
+  - type: textarea
+    id: today
+    attributes:
+      label: How you do it today
+      description: For example, an automation, a second schedule, or by hand.
+
+  - type: textarea
+    id: idea
+    attributes:
+      label: Your idea
+      description: If you have a solution in mind, describe it here.
