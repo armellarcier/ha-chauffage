@@ -365,6 +365,19 @@ async def test_the_events_of_a_change_by_hand_carry_why_it_ends(bench: Bench):
         "expired", "duration", "2026-10-12T10:00:00+02:00", "2026-10-12T12:00:00+02:00")
 
 
+async def test_the_logbook_names_the_chauffage_preset_of_a_preset_changed_by_hand(bench: Bench):
+    """#155: the name of Chauffage's preset, not the thermostat's preset_mode."""
+    bench.needs("vtherm", "standard")
+    bench.hass.config.language = "fr"
+    await start(bench, "10:00")
+    events = []
+    bench.hass.bus.async_listen("chauffage_override_started", lambda event: events.append(event))
+    bench.thermostat("climate.salon", "boost", context=CTX_USER)
+    await bench.hass.async_block_till_done()
+    (event,) = events
+    assert describers(bench)["chauffage_override_started"](event)["message"].startswith("dérogation : Boost jusqu'à ")
+
+
 async def test_the_events_of_an_override_from_the_card_say_no_reason(bench: Bench):
     await start(bench, "10:00")
     events = []
