@@ -342,6 +342,21 @@ def test_a_manual_setpoint_at_the_temperature_of_the_slot_s_preset_resumes_the_s
     assert classify(*knob, by_user=False, expected=eco) == NewOverride(Target({"temperature": 17.0}))  # not known
 
 
+def test_a_vtherm_leaving_its_timed_preset_by_itself_resumes_the_schedule():
+    """#101: VTherm puts a preset back by itself at the end of a timed preset. The override ends,
+    whatever it holds, and the schedule resumes. Going to its manual preset by itself is the
+    knob, an override as before; another thermostat's preset changed without a user is not."""
+    def vtherm(preset: str, temperature: float = 17.0) -> Thermostat:
+        return Thermostat("heat", preset, temperature, VTHERM, 5.0, 30.0, 0.5, leaves_preset_itself=True)
+
+    eco = {"preset_mode": "eco"}
+    boost = {"preset_mode": "boost"}
+    assert classify(vtherm("boost", 22.0), vtherm("comfort", 20.0), by_user=False, expected=eco, override=boost) == Resume()
+    assert classify(vtherm("eco"), vtherm("comfort", 20.0), by_user=False, expected=eco) == Resume()
+    assert classify(vtherm("eco"), vtherm("none", 21.0), by_user=False, expected=eco) == NewOverride(Target({"temperature": 21.0}))
+    assert classify(heat("boost", 22.0), heat("comfort", 20.0), by_user=False, expected=eco, override=boost) == NoChange()
+
+
 def test_an_override_already_at_what_the_slot_gives_is_kept():
     """Held from the card past the next slots: the thermostat coming back to it by itself
     (VTherm mapped to temperatures leaving its safety mode) does not end it."""

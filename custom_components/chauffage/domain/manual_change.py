@@ -97,6 +97,9 @@ def classify(
     preset gives on this thermostat), the schedule resumes (Resume).
     Chauffage sends nothing for a change by hand.
 
+    A thermostat that leaves its preset by itself (VTherm) and goes to another preset than its
+    manual one without a user ends its own override, a timed preset: the schedule resumes (#101).
+
     When Chauffage does not control the HVAC mode (#159), as in 0.9: the HVAC mode is not part
     of the change, and the setpoint counts in any HVAC mode (a VTherm off gets its setpoints).
     """
@@ -108,6 +111,9 @@ def classify(
     def takes_setpoint(state: str) -> bool:
         return state in SETPOINT_MODES or not control
 
+    if (not by_user and after.leaves_preset_itself and takes_setpoint(after.state) and after.preset != before.preset
+            and not is_manual_preset(after.preset)):
+        return Resume()  # the end of VTherm's timed preset: the end of an override (#101)
     slot_sets_one = expected is None or any(key in expected for key in SETPOINT_TARGET_KEYS)
     change = None
     if takes_setpoint(after.state) and slot_sets_one:

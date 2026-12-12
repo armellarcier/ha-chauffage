@@ -85,7 +85,9 @@ future contributor might question.
   already has that value: back to what the override asks changes nothing (see "A change by
   hand"). A slot change never ends an override, even to a slot with the
   override's value: an override set for a day during the first comfort slot must still hold
-  when the next eco slot starts. **Amended by #83**: the end of a change by hand is computed
+  when the next eco slot starts. **Amended by #101** (a proposal): a VTherm that goes back to a
+  preset by itself ends the override (see "The end of a timed preset is the end of an
+  override"). **Amended by #83**: the end of a change by hand is computed
   from the next slot when the override starts (see below). Once computed, the end is an end like
   any other, and a slot change still never ends an override.
 - **The user chooses how a change by hand ends** (#83). A fixed duration fails in a common case:
@@ -769,6 +771,27 @@ future contributor might question.
   - **The timed preset.** VTherm writes a timed preset into `requested_state` since its
     version 9.3.3. Chauffage sees it as a preset picked by a user. Its end leaves a stale
     override: #101.
+  - **The end of a timed preset is the end of an override** (#101, Claude's proposal, waiting
+    for the owner's OK). A VTherm that goes to a preset other than `none` in `requested_state`,
+    without a user, ends its own override: a timed preset, or its *manual override duration*.
+    Chauffage then ends its override, if any, and sends the slot, as at the end of any override.
+    Example: during a comfort slot, you start a 2-hour boost from the VTherm card, so Chauffage
+    holds a boost override. At 22:30 the slot moves to eco. At the end of the boost, VTherm puts
+    comfort back by itself: the override ends, and Chauffage sends eco.
+    - **Why it also fixes a trap.** A preset sent during a timed preset lands in
+      `requested_state`, and VTherm overwrites it at the end of the timed preset with the preset
+      it had before. In a development HA with VTherm 10.5: Chauffage sent comfort during a
+      timed boost, and the end of the boost put eco back. Chauffage now sends comfort again.
+    - **Why only a VTherm.** VTherm's window, safety mode, power shedding, central mode,
+      presence and motion only write `current_state`, in VTherm's code (10.5 and 11.0
+      beta). So none of them reaches this rule. Another thermostat shows only one preset, which
+      its own protections also change: a preset it picks without a user stays no override, as
+      before.
+    - **Why not `timed_preset_manager`.** Reading its end would tie Chauffage to one more VTherm
+      attribute. The rule needs none: it reads what VTherm was asked for.
+    - **Known limit.** With VTherm's *manual override duration*, a temperature slot starts a
+      VTherm manual override. At its end, VTherm puts the previous preset back, and Chauffage
+      sends the temperature again, once per duration. Leave the duration at 0 with Chauffage.
 - **No special case for Versatile Thermostat's safety mode**: VTherm keeps the requested preset
   and returns to it by itself, so the usual rules are right (v0.2.0-beta.3 removed a special
   case that overwrote a user's choice).

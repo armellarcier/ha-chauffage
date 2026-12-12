@@ -9,6 +9,13 @@ Each entry says whether the release **migrates stored data** and what to do when
 
 ## [Unreleased]
 
+### Fixed
+
+- **The end of a Versatile Thermostat timed preset** (#101). When a timed preset ends, for
+  example a 2-hour boost, VTherm goes back to the preset it had before. Chauffage now ends its
+  override and sends the slot. Before, the thermostat stayed on the old preset until the next
+  slot, and the card still showed the boost override.
+
 ## [0.12.0] - 2026-12-12
 
 **A shorter header for the schedule card, a view of one day, and a name for each thermostat.**

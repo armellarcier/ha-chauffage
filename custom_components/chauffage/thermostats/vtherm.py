@@ -15,7 +15,8 @@ class VThermReader(GenericReader):
     window. It keeps what it was asked for in requested_state. Off by its window or its auto
     start/stop, it is still "on" for Chauffage."""
 
-    # VTherm goes to its manual preset by itself when it gets a setpoint
+    # VTherm goes to its manual preset by itself when it gets a setpoint, and back to a preset
+    # by itself at the end of a timed preset (#101)
     leaves_preset_itself = True
     # VTherm keeps the setpoint asked while off, and starts again on it (#74)
     keeps_setpoint_while_off = True

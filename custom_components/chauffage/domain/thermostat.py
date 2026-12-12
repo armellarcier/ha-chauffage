@@ -29,7 +29,8 @@ class Thermostat:
     min_temp: float | None = None
     max_temp: float | None = None
     step: float | None = None
-    # It goes to its manual preset by itself when it gets a setpoint (Versatile Thermostat)
+    # It goes to its manual preset by itself when it gets a setpoint, and back to a preset by
+    # itself at the end of a timed preset (Versatile Thermostat, #101)
     leaves_preset_itself: bool = False
     ready: bool = True  # it shows a known state (thermostats/generic.py)
     hvac_modes: tuple[str, ...] = field(default=())
