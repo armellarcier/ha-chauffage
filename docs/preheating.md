@@ -24,6 +24,9 @@ The state is a timestamp: when Chauffage will next change the thermostat.
 - **When no slot changes the thermostat** within a week, the state is unknown.
 - **While the thermostat is paused**, the sensor is unavailable.
 
+The state follows the schedule, not what the thermostat shows. So while your tool preheats a
+slot, the state keeps giving the start of that slot.
+
 The sensor ignores the activation rules: Chauffage cannot predict when a rule switches the
 schedule. When a rule or a user activates another schedule, the sensor follows the new schedule
 at once.
@@ -62,6 +65,9 @@ In your tool's configuration, let the user choose the **Next change** sensor of 
 as they choose a schedule entity. The sensor has the platform `chauffage` and the device class
 `timestamp`.
 
+Don't rely on the unique id or the entity id. The unique id is internal, and the user can rename
+the entity id.
+
 ## 2. Apply the next slot early
 
 To preheat, set the thermostat to the next slot's value with a **context that has a parent**.
@@ -89,9 +95,10 @@ For example, with a *Comfort* slot at 17:30 preheated from 16:45:
 
 ## 3. Start again after a realignment
 
-Chauffage sometimes sets a thermostat back to its current slot, for example when Home Assistant
-starts or when the user edits a preset. This realignment cancels a preheat. Read the **Next
-change** sensor again to decide whether to start again.
+Chauffage sometimes sets a thermostat back to its current slot. For example, Chauffage does it
+when Home Assistant has started, when a thermostat becomes ready after a restart, or when the
+user edits a preset. This realignment cancels your preheat. Read the **Next change** sensor
+again at your tool's next decision, to decide whether to preheat again.
 
 ## A stable format
 

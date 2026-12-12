@@ -26,6 +26,9 @@ L'état est un horodatage : le moment où Chauffage changera le thermostat la pr
 - **Quand aucun créneau ne change le thermostat** dans la semaine, l'état est inconnu.
 - **Pendant la pause du thermostat**, le capteur est indisponible.
 
+L'état suit le planning, pas ce qu'affiche le thermostat. Pendant que votre outil préchauffe un
+créneau, l'état donne donc toujours le début de ce créneau.
+
 Le capteur ne tient pas compte des règles d'activation : Chauffage ne peut pas prévoir quand une
 règle change de planning. Quand une règle ou un utilisateur active un autre planning, le capteur
 suit aussitôt le nouveau planning.
@@ -63,6 +66,9 @@ Dans la configuration de votre outil, laissez l'utilisateur choisir le capteur *
 changement** du thermostat, comme il choisit une entité de planning. Le capteur a la plateforme
 `chauffage` et la classe d'appareil `timestamp`.
 
+Ne vous fiez ni à l'identifiant unique ni à l'identifiant d'entité. L'identifiant unique est
+interne, et l'utilisateur peut renommer l'identifiant d'entité.
+
 ## 2. Appliquer le prochain créneau en avance
 
 Pour préchauffer, mettez le thermostat sur la valeur du prochain créneau avec un **contexte qui a
@@ -91,9 +97,11 @@ Par exemple, avec un créneau *Confort* à 17h30 préchauffé dès 16h45 :
 
 ## 3. Recommencer après un réalignement
 
-Chauffage remet parfois un thermostat sur son créneau en cours, par exemple quand Home Assistant
-démarre ou quand l'utilisateur modifie un préréglage. Ce réalignement annule le préchauffage.
-Relisez le capteur **Prochain changement** pour décider s'il faut recommencer.
+Chauffage remet parfois un thermostat sur son créneau en cours. Par exemple, Chauffage le fait
+quand Home Assistant a démarré, quand un thermostat devient prêt après un redémarrage, ou quand
+l'utilisateur modifie un préréglage. Ce réalignement annule votre préchauffage. À la prochaine
+décision de votre outil, relisez le capteur **Prochain changement** pour savoir s'il faut
+préchauffer à nouveau.
 
 ## Un format stable
 
