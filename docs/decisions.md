@@ -707,6 +707,22 @@ future contributor might question.
   - **A VTherm whose `is_ready` is false is not ready either.** VTherm 9 and later publish
     `is_ready`, for example false while an underlying is unavailable. An absent `is_ready` blocks
     nothing: if VTherm moves or renames the attribute, Chauffage still controls it.
+  - **A VTherm in central frost protection is not ready either** (#103, *Claude's proposal,
+    confirmed by the owner on 2026-12-12*). In this central mode, VTherm refuses every preset but *frost*
+    without an error, and only writes a line in its log. It accepts a setpoint, keeps it in
+    `requested_state`, and applies it once back in *Auto*. Before #103, a slot that started
+    then was refused, and the VTherm went back to its old preset in *Auto* until the next slot.
+    Now Chauffage reads `specific_states.last_central_mode`, sends nothing while it is
+    `Frost protection`, and sends the slot or the override through the back-online path once
+    the central mode changes. The other central modes (*Stopped*, *Heat only*, *Cool only*)
+    take the presets in `requested_state`, as a VTherm off for its window does: they stay ready.
+    This adds no rule: a VTherm that cannot take a command is not ready. Checked in a
+    development HA with VTherm 10.5.0, before and after the fix.
+    - *Consequence.* A change by hand during central frost protection is not an override, as
+      on a VTherm whose `is_ready` is false: back in *Auto*, the VTherm gets its slot.
+    - *Rejected.* Sending the slot again when a pending command expires unapplied works for
+      any thermostat, but needs a guard against a thermostat that keeps refusing: a new rule
+      without a real case beyond this one.
   - **Other ideas, rejected.** Reading the VTherm version to require `is_ready` from 9 on would
     stop every VTherm if the attribute moved. Realigning when the presets change would undo a
     change by hand written with them. Sending the preset anyway and letting the thermostat

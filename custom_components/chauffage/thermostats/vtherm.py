@@ -8,6 +8,9 @@ from typing import Any
 from ..domain.thermostat import is_manual_preset, preset_value, temperature_value
 from .generic import GenericReader
 
+# VTherm's central mode in which it refuses every preset but frost (CENTRAL_MODE_FROST_PROTECTION)
+CENTRAL_FROST_PROTECTION = "Frost protection"
+
 
 class VThermReader(GenericReader):
     """Versatile Thermostat may change its HVAC mode, its preset and its setpoint by itself: it
@@ -40,5 +43,9 @@ class VThermReader(GenericReader):
         return hvac_mode, preset, temperature
 
     def ready(self, attributes: Mapping[str, Any]) -> bool:
-        """VTherm 9 and later also say when they are not ready (is_ready)."""
+        """VTherm 9 and later also say when they are not ready (is_ready). In central frost
+        protection, a VTherm refuses every preset but frost, without an error (#103)."""
+        specific = attributes.get("specific_states")
+        if isinstance(specific, Mapping) and specific.get("last_central_mode") == CENTRAL_FROST_PROTECTION:
+            return False
         return attributes.get("is_ready") is not False and super().ready(attributes)
