@@ -18,10 +18,7 @@ function nameText(hass, st, name): string | null {
 // The name shown for a thermostat. `name`: the name a card gives it, if any
 export function thermostatName(hass, entity, name?) {
   const st = hass && hass.states[entity];
-  return nameText(hass, st, name) || nameText(hass, st, chosenName(hass, entity))
+  return nameText(hass, st, name) || nameText(hass, st, hass && dataSource(hass).chosenName(entity))
     || (st && st.attributes.friendly_name) || entity;
 }
-
-// The name chosen in the panel, as the integration keeps it: a text, pieces, or null
-export const chosenName = (hass, entity) => (hass ? dataSource(hass).chosenName(entity) : null);
 

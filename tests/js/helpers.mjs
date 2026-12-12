@@ -175,7 +175,7 @@ export function fakeHass({ data, weeks, overrides, schedule, paused, planned, lo
         const thermostats = { ...data.thermostats };
         const { name, ...rest } = thermostats[msg.entity_id] || {};
         thermostats[msg.entity_id] = msg.name == null ? rest : { ...rest, name: msg.name };
-        data = { ...data, thermostats, revision: data.revision + 1 };
+        data = { ...data, thermostats };
         if (listener) listener(data);
         return null;
       }

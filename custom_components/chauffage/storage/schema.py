@@ -171,17 +171,17 @@ def attributes(raw: Any, keys: dict[str, type], what: str) -> dict[str, Any]:
     return out
 
 
-def thermostat_name(raw: Any) -> str | list[dict[str, str]] | None:
-    """A thermostat's name, from the panel (#200): a text, or a list of pieces as Home Assistant's
-    `entity_name` selector gives them (NAME_PIECES, or {"type": "text", "text": …}). None, a blank
-    text or no piece: no name."""
+def thermostat_name(raw: Any) -> str | dict[str, str] | list[dict[str, str]] | None:
+    """A thermostat's name, from the panel (#200): a text, or pieces as Home Assistant's
+    `entity_name` selector gives them (NAME_PIECES, or {"type": "text", "text": …}): one piece alone,
+    or a list. None, a blank text or no piece: no name."""
     if raw is None or raw == []:
         return None
     if isinstance(raw, str):
         return raw.strip() or None
-    if not isinstance(raw, list):
-        raise InvalidData("a name is a text or a list of pieces")
-    for piece in raw:
+    if not isinstance(raw, (dict, list)):
+        raise InvalidData("a name is a text or pieces")
+    for piece in (raw if isinstance(raw, list) else [raw]):
         if not isinstance(piece, dict):
             raise InvalidData(f"invalid piece of a name: {piece!r}")
         if piece.get("type") == "text":
@@ -189,7 +189,7 @@ def thermostat_name(raw: Any) -> str | list[dict[str, str]] | None:
                 raise InvalidData(f"invalid text in a name: {piece!r}")
         elif set(piece) != {"type"} or piece["type"] not in NAME_PIECES:
             raise InvalidData(f"invalid piece of a name: {piece!r}")
-    return [dict(piece) for piece in raw]
+    return [dict(piece) for piece in raw] if isinstance(raw, list) else dict(raw)
 
 
 def target(raw: Any) -> Target:

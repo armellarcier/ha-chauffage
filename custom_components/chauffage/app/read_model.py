@@ -91,11 +91,11 @@ class SnapshotBuilder:
             # card then does not read VTherm's attributes
             # own_settings: the fan and the vanes it gets back from a slot that sets none
             # hvac_mode_control: its own setting (None: it follows the house, #159)
-            # name: the name chosen in the panel, only when there is one (#200)
+            # name: the name chosen in the panel (None: the climate's own name, #200)
             "thermostats": {e: {"paused": t["paused"], "revision": t["revision"], "cause": cause(hass, hass.states.get(e)),
                                 "own_settings": self._runtime.gateway.own_settings(e),
-                                "hvac_mode_control": self._runtime.installation.own_hvac_mode_control(e)}
-                               | ({"name": name} if (name := self._runtime.installation.name(e)) is not None else {})
+                                "hvac_mode_control": self._runtime.installation.own_hvac_mode_control(e),
+                                "name": self._runtime.installation.name(e)}
                             for e, t in self._runtime.installation.scheduled.items()},
             "hvac_mode_control": self._runtime.settings.hvac_mode_control,
             "mappings": self._runtime.installation.mappings,

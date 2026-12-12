@@ -1245,7 +1245,8 @@ dashboards, automations, scripts and by voice without the card
   enough for #200, and the order stays the same in the panel and the cards. The name field is
   sent once the typing stops for a second, or when the dialog closes, so that a name is not sent
   at each key (Claude's choice). The integration accepts the piece types of Home Assistant's
-  `entity_name` selector, `parent_device` included, and refuses a single piece outside a list. A
+  `entity_name` selector, `parent_device` included, alone or in a list, as the selector gives
+  them: with one piece, the selector gives the piece alone. A
   blank text clears the name, like an empty one. The name is an optional key of the thermostat's
   data, like `hvac_mode_control`, so the storage version stays the same.
 - **`language` is only set in YAML**: the card follows the user's profile (language and

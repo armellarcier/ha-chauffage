@@ -280,6 +280,7 @@
     "climate.atelier": {
       "cause": null,
       "hvac_mode_control": null,
+      "name": null,
       "own_settings": {
         "fan_mode": "auto"
       },
@@ -289,6 +290,7 @@
     "climate.bureau": {
       "cause": null,
       "hvac_mode_control": null,
+      "name": null,
       "own_settings": {},
       "paused": true,
       "revision": 1
@@ -312,6 +314,7 @@
     "climate.cuisine": {
       "cause": null,
       "hvac_mode_control": null,
+      "name": null,
       "own_settings": {},
       "paused": false,
       "revision": 1
@@ -319,6 +322,7 @@
     "climate.salon": {
       "cause": null,
       "hvac_mode_control": null,
+      "name": null,
       "own_settings": {},
       "paused": false,
       "revision": 1

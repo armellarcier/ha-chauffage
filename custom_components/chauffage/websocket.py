@@ -43,7 +43,7 @@ chauffage/thermostat/set     {entity_id, paused}: pause (kept, not controlled) o
 chauffage/thermostat/name/set {entity_id, name}: the name of a scheduled thermostat, chosen in
                              the panel (#200): a text, or pieces as Home Assistant's
                              `entity_name` selector gives them; null, "" or [] clears it.
-                             `thermostats` gives it as `name`, only when there is one
+                             `thermostats` gives it as `name`, null without one
 chauffage/thermostat/forget  {entity_id}: no longer scheduled, its data dropped
 chauffage/settings/set       {manual_override_end?, off_override_end?, override_duration?, access_level?}: the settings
                              of overrides, in the integration's options (as the options flow and
@@ -351,7 +351,7 @@ async def ws_set_thermostat(hass: HomeAssistant, connection: websocket_api.Activ
 @websocket_api.websocket_command({
     vol.Required("type"): "chauffage/thermostat/name/set",
     vol.Required("entity_id"): str,
-    vol.Required("name"): vol.Any(None, str, list),
+    vol.Required("name"): vol.Any(None, str, dict, list),
 })
 @require_access(_thermostat(SET_UP))
 @websocket_api.async_response

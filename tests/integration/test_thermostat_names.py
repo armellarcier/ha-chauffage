@@ -40,8 +40,9 @@ def name_of(bench: Bench, entity_id: str = SALON):
 
 
 @pytest.mark.parametrize("name", ["Salon du bas", PIECES,
-                                  [{"type": "floor"}, {"type": "parent_device"}, {"type": "device"}]],
-                         ids=["text", "pieces", "every_kind_of_piece"])
+                                  [{"type": "floor"}, {"type": "parent_device"}, {"type": "device"}],
+                                  {"type": "entity"}],
+                         ids=["text", "pieces", "every_kind_of_piece", "a_piece_alone"])
 async def test_a_thermostat_gets_a_name_from_the_panel(bench: Bench, ws_client, name):
     await start(bench)
     reply = await set_name(bench, ws_client, name)
@@ -49,7 +50,7 @@ async def test_a_thermostat_gets_a_name_from_the_panel(bench: Bench, ws_client, 
     assert name_of(bench) == name
     assert (await bench.stored())["thermostats"][SALON]["name"] == name
     # The other thermostats keep the climate's own name: the card gets no name for them
-    assert "name" not in bench.snapshot()["thermostats"][CUISINE]
+    assert bench.snapshot()["thermostats"][CUISINE]["name"] is None
     assert "name" not in (await bench.stored())["thermostats"][CUISINE]
 
 
@@ -65,14 +66,14 @@ async def test_clearing_the_name_gives_back_the_climate_s_own_name(bench: Bench,
     await set_name(bench, ws_client, PIECES)
     reply = await set_name(bench, ws_client, cleared)
     assert reply["success"], reply
-    assert "name" not in bench.snapshot()["thermostats"][SALON]
+    assert bench.snapshot()["thermostats"][SALON]["name"] is None
     assert "name" not in (await bench.stored())["thermostats"][SALON]
 
 
 @pytest.mark.parametrize("name", [
-    12, {"type": "area"}, [{"type": "room"}], [{"type": "text"}], [{"type": "text", "text": " "}],
+    12, {"type": "room"}, [{"type": "room"}], [{"type": "text"}], [{"type": "text", "text": " "}],
     [{"type": "text", "text": 3}], [{"type": "area", "text": "x"}], ["area"], [{"type": "area"}, None],
-], ids=["number", "a_piece_alone", "unknown_piece", "text_without_text", "blank_text", "text_not_a_string",
+], ids=["number", "an_unknown_piece_alone", "unknown_piece", "text_without_text", "blank_text", "text_not_a_string",
         "extra_key", "piece_not_a_dictionary", "none_in_the_list"])
 async def test_an_invalid_name_is_refused_and_changes_nothing(bench: Bench, ws_client, name):
     await start(bench)
@@ -85,7 +86,8 @@ async def test_an_invalid_name_is_refused_and_changes_nothing(bench: Bench, ws_c
 def test_a_name_is_a_text_or_a_list_of_pieces():
     """The stored data's own check, whatever sends the name."""
     assert schema.thermostat_name(PIECES) == PIECES
-    for name in (12, {"type": "area"}, ("area",)):
+    assert schema.thermostat_name({"type": "entity"}) == {"type": "entity"}  # one piece, as HA gives it
+    for name in (12, {"type": "room"}, ("area",)):
         with pytest.raises(schema.InvalidData):
             schema.thermostat_name(name)
 
@@ -118,7 +120,7 @@ async def test_a_forgotten_thermostat_loses_its_name(bench: Bench, ws_client):
     await set_name(bench, ws_client, "Salon du bas")
     await bench.runtime.registry.forget(SALON)
     await bench.save_weeks({SALON: {"normal": [WEEKDAY] * 7}})
-    assert "name" not in bench.snapshot()["thermostats"][SALON]
+    assert bench.snapshot()["thermostats"][SALON]["name"] is None
 
 
 async def test_a_renamed_thermostat_keeps_its_name(bench: Bench, ws_client):
