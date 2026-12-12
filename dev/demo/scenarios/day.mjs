@@ -19,14 +19,12 @@ await record('day', {
     await click(page.locator(`${CARD} .dchip.today`));
     await pause(1200);
 
-    // The thermostats menu: the living room alone with Only, which closes the menu…
+    // The thermostats menu: the living room alone with Only, and the menu stays open…
     await click(page.locator(`${CARD} [data-act="thermostats-menu"]`));
     await pause(900);
     await click(page.locator(`${CARD} .thermo-menu [data-act="show-only"][data-climate="climate.salon"]`));
     await pause(1600);
     // …then every thermostat again with All
-    await click(page.locator(`${CARD} [data-act="thermostats-menu"]`));
-    await pause(700);
     await click(page.locator(`${CARD} .thermo-menu [data-act="show-all"]`));
     await pause(900);
     await page.keyboard.press('Escape');

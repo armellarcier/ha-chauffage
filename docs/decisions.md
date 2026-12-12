@@ -1449,7 +1449,8 @@ dashboards, automations, scripts and by voice without the card
   - **A schedule moves up or down in the card too**, as in the panel's list. The schedules are a
     list in a menu now, not tabs side by side.
   - ***Only* closes the thermostats menu.** A tick leaves it open, because the user may tick
-    several thermostats. *Only* is a choice made in one tap.
+    several thermostats. *Only* is a choice made in one tap. *Replaced by the owner's decision
+    of 2026-12-12, below.*
   - ***Day* opens on today every time**, not only when the card loads. A tap on today's chip
     makes the *Day* view follow today again past midnight.
   - **The chips of the days show one letter below 420 px of card width.** At 360 px, a short
@@ -1459,6 +1460,13 @@ dashboards, automations, scripts and by voice without the card
   - ***New override…* comes first in the ⋮ of today's row**, in the *Week* and *Day* views. Beta
     testers on a phone and on a wall panel did not find it as the seventh entry, after the copy
     and paste entries. The order changes, not the entries.
+
+  *The owner's decisions, on 2026-12-12:*
+  - ***Only* leaves the thermostats menu open**, as a tick does. The user may tick other
+    thermostats next.
+  - **Unticking *All* shows the first thermostat of the menu alone.** Before, unticking *All*
+    did nothing, and a checkbox that does nothing looks broken. The card never shows an empty
+    week, so one thermostat stays.
 - **The HVAC mode first, then the presets** (#91). The slot popover had one row, *Off*, *Fan
   only* and the presets, and a *Heat · Cool* row under it. The owner tested it on an air
   conditioner: the question "what does the device do?" came after "how warm?", and the presets

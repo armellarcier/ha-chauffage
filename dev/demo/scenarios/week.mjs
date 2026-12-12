@@ -56,13 +56,15 @@ await record('week', {
     await pause(1000);
 
     // The history of Normal, for the living room alone: the last days as they were measured. The
-    // living room is shown alone with Only, in the thermostats menu, which then closes
+    // living room is shown alone with Only, in the thermostats menu, then Escape closes the menu
     await showSchedule('Normal');
     await pause(800);
     await click(page.locator(`${CARD} [data-act="thermostats-menu"]`));
     await pause(700);
     await click(page.locator(`${CARD} .thermo-menu [data-act="show-only"][data-climate="climate.salon"]`));
     await pause(800);
+    await page.keyboard.press('Escape');
+    await pause(400);
     await click(page.locator(`${CARD} [data-act="history"]`));
     await page.locator(`${CARD} svg.history`).first().waitFor();
     await pause(1500);

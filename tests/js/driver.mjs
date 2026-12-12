@@ -244,7 +244,7 @@ export async function tickThermostat(card, climate) {
   await settle();
 }
 
-/** Ticks *All* in the thermostats menu. */
+/** Taps *All* in the thermostats menu: ticks it, or unticks it when every thermostat shows. */
 export async function showAll(card) {
   await openThermostatsMenu(card);
   act(card, 'show-all');

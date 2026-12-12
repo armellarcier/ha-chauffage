@@ -9,6 +9,31 @@ Each entry says whether the release **migrates stored data** and what to do when
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-12
+
+**A shorter header for the schedule card, a view of one day, and a name for each thermostat.**
+This release gathers 0.12.0-beta.1, 0.12.0-beta.2 and 0.12.0-beta.3, below, with the two
+changes listed here. No stored data is migrated.
+
+### Upgrading
+
+**From 0.11.x:** update from HACS, then restart Home Assistant and reload the page. The header
+of the schedule card changed: 0.12.0-beta.1, below, says where each control moved.
+
+**From 0.12.0-beta.1, 0.12.0-beta.2 or 0.12.0-beta.3:** update from HACS, then restart Home
+Assistant and reload the page.
+
+**From 0.10.x:** follow the upgrade steps of 0.11.0, below.
+
+To go back to 0.11.3, reinstall it from HACS. You need no backup. The names you chose stay in
+the stored data, and 0.11.3 does not show them.
+
+### Changed
+
+- **The thermostats menu stays open after *Only*** (#181). You can then tick other thermostats
+  without opening the menu again.
+- **Untick *All* to show the first thermostat alone** (#181). Before, unticking *All* did nothing.
+
 ## [0.12.0-beta.3] - 2026-12-12
 
 **A beta: name each thermostat in the panel** (#200). Install it to try it. The integration and

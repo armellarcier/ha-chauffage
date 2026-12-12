@@ -23,7 +23,7 @@ afficher ses semaines. Un point vert signale le planning actif.
 **Les thermostats.** Ouvrez le menu des thermostats, à côté du menu des plannings. Cochez ou
 décochez un thermostat pour l'afficher ou le masquer. Touchez *Seul* sur la ligne d'un
 thermostat pour n'afficher que lui. Touchez *Tous*, en haut du menu, pour afficher de nouveau
-tous les thermostats.
+tous les thermostats. Décochez *Tous* pour n'afficher que le premier thermostat.
 
 **Une journée pour tous les thermostats.** Touchez *Jour*. La carte montre aujourd'hui, avec une
 ligne par thermostat. Pour voir un autre jour, touchez ce jour dans la ligne des jours, par
