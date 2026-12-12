@@ -11,11 +11,11 @@ Each entry says whether the release **migrates stored data** and what to do when
 
 ### Fixed
 
-- **Changing *Use the thermostat's presets* reaches the thermostats at once** (#156). Before,
+- **Changing *Use the thermostats' presets* reaches the thermostats at once** (#156). Before,
   the thermostats kept the old kind of target until their next slot. For example, a Versatile
   Thermostat stayed on its preset after you turned the option off. Now Chauffage sends every
-  thermostat its slot as soon as you save the option. Changing another option still sends
-  nothing to the thermostats.
+  thermostat its slot as soon as you save the option. A thermostat with an override keeps its
+  override until it ends. Changing another option still sends nothing to the thermostats.
 
 ## [0.12.0] - 2026-12-12
 

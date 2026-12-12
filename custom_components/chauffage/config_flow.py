@@ -147,12 +147,12 @@ class ChauffageOptionsFlow(OptionsFlow):
         return self.async_show_form(step_id="init", data_schema=schema, errors=errors)
 
     async def _save(self, data: dict[str, Any]) -> ConfigFlowResult:
-        """Saves the options. When *Use the thermostat's presets* changes, every thermostat gets
+        """Saves the options. When *Use the thermostats' presets* changes, every thermostat gets
         its slot in the new kind of target at once, as when the HVAC mode control changes (#156)."""
         runtime = self._runtime()
         if runtime is not None and bool(data.get(CONF_USE_PRESETS, DEFAULT_USE_PRESETS)) != runtime.settings.use_presets:
             self.hass.config_entries.async_update_entry(self.config_entry, options=data)
-            await runtime.scheduler.apply(Forced("use of the thermostat presets changed"))
+            await runtime.scheduler.apply(Forced("use of the thermostats' presets changed"))
         return self.async_create_entry(data=data)
 
     def _runtime(self) -> Any:
