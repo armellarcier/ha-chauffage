@@ -9,6 +9,17 @@ Each entry says whether the release **migrates stored data** and what to do when
 
 ## [Unreleased]
 
+### Added
+
+- **The card tells you when a thermostat doesn't follow its schedule** (#118). For example, the
+  card shows "⚠ Expected Comfort · actual Eco" when an automation moved the thermostat away
+  from its slot. Chauffage waits an hour after a command before it warns you, because a battery
+  valve may apply a command late. A Versatile Thermostat with its window open now says "Window
+  open · expected Comfort · actual Off", in place of "Window open · Comfort".
+- **A *Not following its schedule* binary sensor on each thermostat** (#118). It is on while the
+  card shows the warning. Its attributes say what Chauffage expects and what the thermostat
+  does. Use it to be told when a radiator stays off.
+
 ## [0.12.1] - 2026-12-12
 
 **Three fixes: the browser's back button on a thermostat's page, the preset names in the

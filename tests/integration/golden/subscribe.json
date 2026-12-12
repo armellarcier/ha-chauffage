@@ -243,6 +243,7 @@
     "climate.atelier": {
       "control": "switch.atelier_control",
       "next_change": "sensor.atelier_next_change",
+      "not_following": "binary_sensor.atelier_not_following_its_schedule",
       "override": "binary_sensor.atelier_override",
       "override_end": "sensor.atelier_override_end",
       "planned_preset": "sensor.atelier_planned_preset"
@@ -250,6 +251,7 @@
     "climate.bureau": {
       "control": "switch.bureau_control",
       "next_change": "sensor.bureau_next_change",
+      "not_following": "binary_sensor.bureau_not_following_its_schedule",
       "override": "binary_sensor.bureau_override",
       "override_end": "sensor.bureau_override_end",
       "planned_preset": "sensor.bureau_planned_preset"
@@ -257,6 +259,7 @@
     "climate.chambre": {
       "control": "switch.chambre_control",
       "next_change": "sensor.chambre_next_change",
+      "not_following": "binary_sensor.chambre_not_following_its_schedule",
       "override": "binary_sensor.chambre_override",
       "override_end": "sensor.chambre_override_end",
       "planned_preset": "sensor.chambre_planned_preset"
@@ -264,6 +267,7 @@
     "climate.cuisine": {
       "control": "switch.cuisine_control",
       "next_change": "sensor.cuisine_next_change",
+      "not_following": "binary_sensor.cuisine_not_following_its_schedule",
       "override": "binary_sensor.cuisine_override",
       "override_end": "sensor.cuisine_override_end",
       "planned_preset": "sensor.cuisine_planned_preset"
@@ -271,6 +275,7 @@
     "climate.salon": {
       "control": "switch.salon_control",
       "next_change": "sensor.salon_next_change",
+      "not_following": "binary_sensor.salon_not_following_its_schedule",
       "override": "binary_sensor.salon_override",
       "override_end": "sensor.salon_override_end",
       "planned_preset": "sensor.salon_planned_preset"
@@ -278,9 +283,9 @@
   },
   "thermostats": {
     "climate.atelier": {
-      "cause": null,
       "hvac_mode_control": null,
       "name": null,
+      "not_following": null,
       "own_settings": {
         "fan_mode": "auto"
       },
@@ -288,15 +293,14 @@
       "revision": 1
     },
     "climate.bureau": {
-      "cause": null,
       "hvac_mode_control": null,
       "name": null,
+      "not_following": null,
       "own_settings": {},
       "paused": true,
       "revision": 1
     },
     "climate.chambre": {
-      "cause": null,
       "hvac_mode_control": null,
       "name": [
         {
@@ -307,22 +311,35 @@
           "type": "text"
         }
       ],
+      "not_following": null,
       "own_settings": {},
       "paused": false,
       "revision": 1
     },
     "climate.cuisine": {
-      "cause": null,
       "hvac_mode_control": null,
       "name": null,
+      "not_following": {
+        "actual": {
+          "hvac_mode": "heat",
+          "preset_mode": null,
+          "temperature": 19.0
+        },
+        "cause": null,
+        "expected": {
+          "temperature": 17.0
+        },
+        "preset": "eco",
+        "since": "2026-10-12T10:00:00+02:00"
+      },
       "own_settings": {},
       "paused": false,
       "revision": 1
     },
     "climate.salon": {
-      "cause": null,
       "hvac_mode_control": null,
       "name": null,
+      "not_following": null,
       "own_settings": {},
       "paused": false,
       "revision": 1

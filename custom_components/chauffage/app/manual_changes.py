@@ -20,7 +20,6 @@ from ..domain.manual_change import NoChange, Resume, classify
 from ..domain.plan import Realign
 from ..domain.thermostat import Thermostat, ignored
 from ..thermostats.gateway import describe, local_time
-from ..thermostats.reader import cause
 
 if TYPE_CHECKING:
     from .runtime import ChauffageRuntime
@@ -59,6 +58,13 @@ class ManualChanges:
 
     @callback
     def state_changed(self, event: Event[EventStateChangedData]) -> None:
+        self._state_changed(event)
+        # Whether it follows its schedule, once what the change starts (a command sent again, an
+        # override) has begun
+        self._runtime.hass.loop.call_soon(self._runtime.following.refresh, [event.data["entity_id"]])
+
+    @callback
+    def _state_changed(self, event: Event[EventStateChangedData]) -> None:
         old, new = event.data["old_state"], event.data["new_state"]
         self._published(old, new)
         # Paused thermostats are followed for their preset temperatures only
@@ -82,12 +88,10 @@ class ManualChanges:
 
     @callback
     def _published(self, old: State | None, new: State | None) -> None:
-        """What the thermostat publishes and the card shows: the temperatures of its presets,
-        and why it protects itself."""
+        """What the thermostat publishes and the card shows: the temperatures of its presets."""
         runtime = self._runtime
         if not runtime.learner.learn(new) and (runtime.learner.temperatures_of(old) != runtime.learner.temperatures_of(new)
-                                        or runtime.learner.temperatures_of(old, cool=True) != runtime.learner.temperatures_of(new, cool=True)
-                                        or cause(runtime.hass, old) != cause(runtime.hass, new)):
+                                        or runtime.learner.temperatures_of(old, cool=True) != runtime.learner.temperatures_of(new, cool=True)):
             runtime.installation.notify()
 
     @callback

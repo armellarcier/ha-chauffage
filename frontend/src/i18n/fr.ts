@@ -98,6 +98,8 @@ export const fr = {
   offAutoStop: 'Arrêt auto',
   offWindowShort: 'fenêtre ouverte',
   offAutoStopShort: 'arrêt auto',
+  // A thermostat that doesn't follow its schedule (#118): what Chauffage expects, what it does
+  expectedActual: 'prévu {expected} · réel {actual}',
   legendOff: 'Éteint',
   unscheduledNote: 'Chauffage ne programme pas encore {name} : modifiez sa semaine pour le programmer.',
   unscheduledNoteReadOnly: 'Chauffage ne programme pas {name}.',

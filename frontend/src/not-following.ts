@@ -1,0 +1,53 @@
+// A thermostat that doesn't follow its schedule (#118). The integration decides it, and says what
+// Chauffage expects, what the thermostat does and why, when the thermostat says it: the card
+// compares nothing itself.
+import { MANUAL_PRESETS, NO_PRESET_MODES, rangeText } from './common.ts';
+import { modeName } from './hvac.ts';
+import { capitalize } from './i18n/locale.ts';
+import { overrideLabel } from './override.ts';
+import { presetsOf } from './presets.ts';
+
+// Why a thermostat protects itself (a Versatile Thermostat's window or auto start/stop): its text
+const CAUSES = { window: 'offWindow', auto_start_stop: 'offAutoStop' };
+
+// The setpoint a thermostat shows: its range in heat/cool, else its temperature
+function setpointText(actual, loc) {
+  if (actual.hvac_mode === 'heat_cool' && actual.target_temp_low != null && actual.target_temp_high != null) {
+    return rangeText(actual.target_temp_low, actual.target_temp_high, loc);
+  }
+  return actual.temperature != null ? `${loc.number(actual.temperature)} ${loc.unit}` : '';
+}
+
+// What a thermostat does, in a word: its HVAC mode when it takes no preset (off, fan only…), else
+// its own preset, named as the Chauffage preset it gives on this thermostat, else its setpoint
+function actualText(actual, src, climate, loc, presets) {
+  if (NO_PRESET_MODES.includes(actual.hvac_mode)) return modeName(loc, actual.hvac_mode);
+  const own = actual.preset_mode;
+  if (own && !MANUAL_PRESETS.includes(String(own).toLowerCase())) {
+    const targets = src.targets(climate);
+    const preset = presets.find((p) => targets[p.id] && targets[p.id].preset_mode === own);
+    return preset ? preset.name : loc.preset(own);
+  }
+  return setpointText(actual, loc);
+}
+
+// { short, long, cause } texts of a thermostat that doesn't follow its schedule, or null: "⚠ Expected
+// Comfort · actual Eco", or "Window open · expected Comfort · actual Off" when it says why. `short`
+// marks it next to its name.
+export function notFollowingText(src, climate, loc) {
+  const value = src.notFollowing(climate);
+  if (!value) return null;
+  const presets = presetsOf(src, loc);
+  const expected = overrideLabel({ target: value.expected || {}, preset: value.preset }, loc, presets);
+  const actual = value.actual || {};
+  let doing = actualText(actual, src, climate, loc, presets);
+  // The same preset at another setpoint, as a window's frost setpoint: the setpoint says it
+  if (doing === expected) doing = setpointText(actual, loc) || doing;
+  const what = loc.t('expectedActual', { expected, actual: doing });
+  const cause = CAUSES[value.cause];
+  return {
+    short: cause ? loc.t(`${cause}Short`) : '⚠',
+    long: cause ? `${loc.t(cause)} · ${what}` : `⚠ ${capitalize(what)}`,
+    cause: value.cause || null,
+  };
+}

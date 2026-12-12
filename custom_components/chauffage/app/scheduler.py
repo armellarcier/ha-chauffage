@@ -45,19 +45,23 @@ class Scheduler:
             {entity_id: own for entity_id in installation.active if (own := runtime.gateway.own_settings(entity_id))},
         )
 
-    def needs(self, entity_id: str, target: Target, current: Thermostat | None,
-              by_user: bool = False) -> Target | None:
-        """An override's target as it is sent, when the thermostat needs it
-        (ThermostatGateway.needs). The target is completed for the thermostat
-        (Target.completed_for): without an HVAC mode, a thermostat that is off is turned on in
+    def override_target(self, entity_id: str, target: Target, current: Thermostat | None,
+                        by_user: bool = False, plan: Plan | None = None) -> Target:
+        """An override's target as it is sent: completed for the thermostat
+        (Target.completed_for). Without an HVAC mode, a thermostat that is off is turned on in
         the HVAC mode of the slot planned now, as the card does. `by_user`: an override without
         a Chauffage preset (in cool, a temperature the user typed is sent, a preset's heating
         temperature is not)."""
-        plan = self.plan()
+        plan = plan or self.plan()
         slot, _ = plan.slot_at(entity_id, dt_util.now())
         planned = plan.target_of(entity_id, slot, current) or {}
-        to_send = Target(target).completed_for(current, by_user, planned.get("hvac_mode"))
-        return self._runtime.gateway.needs(entity_id, to_send, current)
+        return Target(target).completed_for(current, by_user, planned.get("hvac_mode"))
+
+    def needs(self, entity_id: str, target: Target, current: Thermostat | None,
+              by_user: bool = False) -> Target | None:
+        """An override's target as it is sent (override_target), when the thermostat needs it
+        (ThermostatGateway.needs)."""
+        return self._runtime.gateway.needs(entity_id, self.override_target(entity_id, target, current, by_user), current)
 
     async def apply(self, reason: ApplyReason) -> None:
         """Sends the thermostats their slot (plan.due_targets); the reason, logged with each

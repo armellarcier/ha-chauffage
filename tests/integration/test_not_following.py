@@ -1,0 +1,169 @@
+"""A thermostat that doesn't follow its schedule (#118): the integration says it, to the card and
+through a binary sensor, and sends nothing more because of it."""
+
+import pytest
+from homeassistant.const import EVENT_HOMEASSISTANT_STARTED
+from homeassistant.core import Context, CoreState
+
+from conftest import CTX_AUTOMATION, KINDS, MANUAL_PRESET, PRESET_TEMPERATURES, Bench, every_day
+
+SENSOR = "binary_sensor.salon_not_following_its_schedule"
+SCHEDULES = {"climate.salon": {"normal": every_day(("00:00", "eco"), ("06:30", "comfort"), ("08:30", "eco"))}}
+
+
+@pytest.fixture(params=KINDS)
+def thermostat_kind(request) -> str:
+    return request.param
+
+
+async def start(bench: Bench, hhmm: str = "07:00") -> None:
+    """climate.salon on its slot: comfort from 06:30 to 08:30, eco otherwise."""
+    await bench.go_to("06:00")
+    bench.thermostat("climate.salon", "eco")
+    await bench.setup()
+    await bench.save_weeks(SCHEDULES)
+    await bench.go_to("06:30")
+    await bench.thermostat_applies("climate.salon", "comfort")  # a valve reports the preset it took
+    await bench.go_to(hhmm)
+
+
+def not_following(bench: Bench) -> dict | None:
+    """What the card is told: None while the thermostat follows its schedule."""
+    return bench.snapshot()["thermostats"]["climate.salon"]["not_following"]
+
+
+async def test_a_thermostat_on_its_slot_follows_its_schedule(bench: Bench):
+    await start(bench)
+    assert not_following(bench) is None
+    assert bench.hass.states.get(SENSOR).state == "off"
+
+
+async def test_a_thermostat_changed_by_an_automation_does_not_follow_its_schedule(bench: Bench):
+    """An automation's change is no override: the thermostat shows eco during the comfort slot."""
+    await start(bench)
+    await bench.thermostat_applies("climate.salon", "eco")
+    assert bench.overrides() == {}
+    value = not_following(bench)
+    assert value["preset"] == "comfort"
+    assert value["cause"] is None
+    assert value["actual"]["temperature"] == PRESET_TEMPERATURES["eco"]
+    state = bench.hass.states.get(SENSOR)
+    assert state.state == "on"
+    assert state.attributes["preset"] == "comfort"
+    assert state.attributes["since"] == value["since"]
+    # Back on its slot: it follows its schedule again
+    await bench.thermostat_applies("climate.salon", "comfort")
+    assert not_following(bench) is None
+    assert bench.hass.states.get(SENSOR).state == "off"
+
+
+async def test_nothing_is_sent_because_a_thermostat_does_not_follow_its_schedule(bench: Bench):
+    await start(bench)
+    await bench.thermostat_applies("climate.salon", "eco")
+    bench.applied()
+    await bench.advance(60)
+    assert bench.applied() == {}
+    assert not_following(bench) is not None
+
+
+async def test_a_command_not_applied_yet_is_waited_for_an_hour(bench: Bench):
+    """A battery valve may apply a command an hour late: no warning meanwhile."""
+    await bench.go_to("06:00")
+    bench.thermostat("climate.salon", "eco")
+    await bench.setup()
+    await bench.save_weeks(SCHEDULES)
+    bench.slow.add("climate.salon")
+    await bench.go_to("06:30")
+    await bench.go_to("07:29")
+    assert not_following(bench) is None
+    await bench.go_to("07:31")
+    assert not_following(bench)["preset"] == "comfort"
+
+
+async def test_a_thermostat_follows_its_override_rather_than_its_slot(bench: Bench):
+    await start(bench)
+    await bench.change_on_device("climate.salon", 21)
+    assert bench.overrides()["climate.salon"]["target"] == {"temperature": 21}
+    assert not_following(bench) is None
+    # An automation moves it away from its override
+    bench.thermostat("climate.salon", MANUAL_PRESET[bench.kind], 18, context=CTX_AUTOMATION)
+    await bench.hass.async_block_till_done()
+    value = not_following(bench)
+    assert value["expected"]["temperature"] == 21
+    assert value["actual"]["temperature"] == 18
+
+
+async def test_a_paused_thermostat_has_no_warning(bench: Bench):
+    await start(bench)
+    await bench.thermostat_applies("climate.salon", "eco")
+    await bench.runtime.registry.set_paused("climate.salon", True)
+    await bench.hass.async_block_till_done()
+    assert not_following(bench) is None
+    assert bench.hass.states.get(SENSOR).state == "unavailable"
+
+
+async def test_an_unavailable_thermostat_has_no_warning(bench: Bench):
+    await start(bench)
+    await bench.thermostat_applies("climate.salon", "eco")
+    bench.hass.states.async_set("climate.salon", "unavailable", {}, context=Context())
+    await bench.hass.async_block_till_done()
+    assert not_following(bench) is None
+
+
+async def test_a_thermostat_without_a_slot_now_has_no_warning(bench: Bench):
+    """A schedule without a week for this thermostat: nothing is expected."""
+    await start(bench)
+    await bench.thermostat_applies("climate.salon", "eco")
+    await bench.activate_schedule("Away")
+    await bench.advance(1)
+    assert not_following(bench) is None
+
+
+async def test_a_schedule_activated_gives_no_warning_while_its_commands_are_pending(bench: Bench):
+    """The slots are sent after the schedule is activated: never a warning in between."""
+    await start(bench)
+    bench.slow.add("climate.salon")
+    await bench.save_weeks({"climate.salon": {**SCHEDULES["climate.salon"], "away": every_day(("00:00", "frost"))}})
+    seen = []
+    bench.runtime.installation.add_listener(lambda reason: seen.append(not_following(bench)))
+    await bench.activate_schedule("Away")
+    await bench.advance(1)
+    assert seen and all(value is None for value in seen)
+
+
+async def test_a_vtherm_with_its_window_open_does_not_follow_its_schedule_and_says_why(bench: Bench):
+    """VTherm is read as it was asked: the window is the cause, and the thermostat is off."""
+    bench.needs("vtherm")
+    bench.versatile_thermostat()
+    await start(bench)
+    bench.thermostat("climate.salon", "comfort", state="off", context=Context(),
+                     requested_state={"hvac_mode": "heat", "target_temperature": None, "preset": "comfort"},
+                     specific_states={"hvac_off_reason": "hvac_off_window_detection"})
+    await bench.hass.async_block_till_done()
+    assert bench.overrides() == {}
+    value = not_following(bench)
+    assert value["cause"] == "window"
+    assert value["preset"] == "comfort"
+    assert value["actual"]["hvac_mode"] == "off"
+    assert bench.hass.states.get(SENSOR).attributes["cause"] == "window"
+
+
+async def test_no_warning_before_home_assistant_has_started(bench: Bench):
+    """During the startup, a thermostat may show anything: Chauffage sets it to its slot once Home
+    Assistant has started, and only then says whether it follows its schedule."""
+    await bench.go_to("10:00")
+    bench.hass.set_state(CoreState.starting)
+    bench.thermostat("climate.salon", "comfort")  # Monday 10:00: eco
+    await bench.setup()
+    bench.slow.add("climate.salon")
+    await bench.save_weeks(SCHEDULES)
+    bench.thermostat("climate.salon", "boost", context=CTX_AUTOMATION)
+    await bench.hass.async_block_till_done()
+    await bench.advance(90)
+    assert not_following(bench) is None
+    bench.hass.set_state(CoreState.running)
+    bench.hass.bus.async_fire(EVENT_HOMEASSISTANT_STARTED)
+    await bench.hass.async_block_till_done()
+    assert not_following(bench) is None  # eco sent, not applied yet
+    await bench.advance(61)
+    assert not_following(bench)["preset"] == "eco"

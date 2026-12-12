@@ -488,12 +488,12 @@ async def test_a_vtherm_stopped_by_its_auto_start_stop_is_read_the_same_way(benc
     vtherm(bench, "off", "heat")
     await bench.hass.async_block_till_done()
     assert bench.overrides() == {}
-    assert bench.runtime.read_model.snapshot()["thermostats"]["climate.salon"]["cause"] is None
+    assert (bench.snapshot()["thermostats"]["climate.salon"]["not_following"] or {}).get("cause") is None
     bench.thermostat("climate.salon", "eco", state="off", context=Context(),
                      requested_state={"hvac_mode": "heat", "target_temperature": 17.0, "preset": "eco"},
                      specific_states={"hvac_off_reason": "hvac_off_auto_start_stop"})
     await bench.hass.async_block_till_done()
-    assert bench.runtime.read_model.snapshot()["thermostats"]["climate.salon"]["cause"] == "auto_start_stop"
+    assert (bench.snapshot()["thermostats"]["climate.salon"]["not_following"] or {}).get("cause") == "auto_start_stop"
 
 
 async def test_a_vtherm_turned_off_by_hand_is_an_off_override(bench: Bench):
@@ -513,7 +513,7 @@ async def test_a_vtherm_heating_at_the_frost_setpoint_for_its_window_says_so(ben
                      requested_state={"hvac_mode": "heat", "target_temperature": 17.0, "preset": "eco"},
                      specific_states={"window_manager": {"window_state": "on"}, "hvac_mode_reason": "hvac_off_window_detection"})
     await bench.hass.async_block_till_done()
-    assert bench.runtime.read_model.snapshot()["thermostats"]["climate.salon"]["cause"] == "window"
+    assert (bench.snapshot()["thermostats"]["climate.salon"]["not_following"] or {}).get("cause") == "window"
     assert bench.overrides() == {}
 
 
@@ -525,7 +525,7 @@ async def test_a_vtherm_10_5_heating_at_the_frost_setpoint_for_its_window_says_s
                      requested_state={"hvac_mode": "heat", "target_temperature": 17.0, "preset": "eco"},
                      window_manager={"window_state": "on", "window_action": "window_frost_temp"})
     await bench.hass.async_block_till_done()
-    assert bench.runtime.read_model.snapshot()["thermostats"]["climate.salon"]["cause"] == "window"
+    assert (bench.snapshot()["thermostats"]["climate.salon"]["not_following"] or {}).get("cause") == "window"
     assert bench.overrides() == {}
 
 

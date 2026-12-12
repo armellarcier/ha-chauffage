@@ -91,12 +91,13 @@ describe('the rooms card', () => {
     assert.equal(text(row(later, 'climate.salon').querySelector('.rc-state')), 'Éco → Confort mercredi 06:30');
   });
 
-  test('a thermostat that protects itself says why, starting with a capital', async () => {
+  test('a thermostat that protects itself says why, starting with a capital, and what it does instead of its slot', async () => {
     const data = integrationData({ weeks: WEEKS, planned: PLANNED });
-    data.thermostats['climate.salon'].cause = 'window';
+    data.thermostats['climate.salon'].not_following = { preset: 'eco', expected: { preset_mode: 'eco' },
+      actual: { hvac_mode: 'off', preset_mode: 'eco', temperature: 17 }, cause: 'window', since: '2026-10-12T09:00:00+02:00' };
     const hass = fakeHass({ data });
     const card = await cardFor(hass);
-    assert.equal(text(row(card, 'climate.salon').querySelector('.rc-state')), 'Fenêtre ouverte');
+    assert.equal(text(row(card, 'climate.salon').querySelector('.rc-state')), 'Fenêtre ouverte · prévu Éco · réel Éteint');
     hass.states['climate.salon'] = { ...hass.states['climate.salon'], state: 'off' };
     card.hass = { ...hass, states: { ...hass.states } }; await settle();
     assert.equal(row(card, 'climate.salon').querySelector('[data-mode-button]'), null, 'turned off by its window: no mode button');

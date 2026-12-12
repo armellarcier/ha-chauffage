@@ -135,7 +135,7 @@ class ThermostatGateway:
         if current is None:
             return sent
         # A device preset left on at the target's temperature would still fight the setpoint
-        if not Target(sent).satisfied_by(current) or Target(sent).preset_to_leave(current) is not None:
+        if not Target(sent).followed_by(current):
             return sent
         commands = self.pending(entity_id)
         return sent if commands and commands[-1] != sent else None
@@ -145,6 +145,10 @@ class ThermostatGateway:
     def pending(self, entity_id: str) -> list[dict[str, Any]]:
         """The commands sent to a thermostat that it does not show yet, oldest first."""
         return [c["target"] for c in self._installation.pending.get(entity_id, [])]
+
+    def sent_at(self, entity_id: str) -> list[str]:
+        """When the commands a thermostat does not show yet were sent (ISO dates), oldest first."""
+        return [c["sent"] for c in self._installation.pending.get(entity_id, [])]
 
     def last_pending(self) -> dict[str, dict[str, Any]]:
         """{thermostat: the last command sent to it that it does not show yet}."""

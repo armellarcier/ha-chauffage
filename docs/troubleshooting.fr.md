@@ -36,6 +36,21 @@ Téléchargez les diagnostics : Paramètres → Appareils et services → Chauff
 *Télécharger les diagnostics*. Joignez ce fichier à votre issue. Le fichier contient vos plannings
 et l'état actuel des thermostats.
 
+## La carte dit qu'un thermostat ne suit pas son planning
+
+La carte affiche « ⚠ Prévu Confort · réel Éco » quand le thermostat ne fait pas ce que demandent
+son créneau ou sa dérogation. Le capteur *Ne suit pas son planning* du thermostat s'allume en même
+temps.
+
+Chauffage attend une heure après une commande avant de vous prévenir, car une vanne sur pile peut
+appliquer une commande en retard. Un thermostat qui dit pourquoi il se protège, par exemple un
+Versatile Thermostat dont la fenêtre est ouverte, affiche la raison tout de suite : « Fenêtre
+ouverte · prévu Confort · réel Éteint ».
+
+Chauffage n'envoie rien de plus à cause de cet avertissement. Pour trouver ce qui a changé le
+thermostat, regardez son historique et le journal de bord. Par exemple, une automatisation, un
+verrouillage du thermostat ou une fonction de l'appareil peuvent le changer.
+
 ## Une dérogation démarre alors que personne n'a touché au thermostat
 
 Votre thermostat arrondit sans doute la consigne qu'il reçoit, par exemple au degré près.

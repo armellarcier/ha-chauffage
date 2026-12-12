@@ -8,6 +8,8 @@
   schedule (rule_engine.py);
 - scheduled thermostats: kept whatever the cards show, paused or forgotten on purpose; a repair
   proposes to forget one whose entity is gone, a renamed one is followed (thermostat_registry.py).
+- whether each thermostat follows its schedule, for the card and a binary sensor; nothing is
+  sent because of it (following.py).
 
 The integration calls services with its own contexts: state changes carrying one of them are
 its own (not manual changes).
@@ -32,6 +34,7 @@ from ..history import TemperatureHistory
 from ..store import ChauffageStore
 from ..storage.installation import Installation
 from ..thermostats.gateway import ThermostatGateway
+from .following import Following
 from .learner import Learner
 from .manual_changes import ManualChanges
 from .overrides import OverrideService
@@ -66,6 +69,7 @@ class ChauffageRuntime:
         self.rules = RuleEngine(self)
         self.registry = ThermostatRegistry(self)
         self.read_model = SnapshotBuilder(self)
+        self.following = Following(self)  # whether each thermostat follows its schedule (#118)
         self._unsubs: list[Callable[[], None]] = []
 
     def controls_hvac_mode(self, entity_id: str) -> bool:
@@ -82,6 +86,7 @@ class ChauffageRuntime:
             self._unsubs.append(self.hass.bus.async_listen(reloaded, self.registry.check_planned_preset))
         self._unsubs.append(async_dispatcher_connect(
             self.hass, SIGNAL_CONFIG_ENTRY_CHANGED, self.registry.config_entry_changed))
+        self._unsubs.append(self.installation.add_listener(self.following.data_changed))
         self.manual_changes.track()
         for entity_id in self.installation.active:
             self.learner.learn(self.hass.states.get(entity_id))
@@ -103,6 +108,8 @@ class ChauffageRuntime:
         self.rules.track()
         await self.rules.follow()
         await self.scheduler.apply(Forced("Home Assistant started"))
+        self.following.started = True
+        self.following.refresh()
 
     @callback
     def async_stop(self) -> None:
@@ -114,4 +121,5 @@ class ChauffageRuntime:
 
     async def _tick(self, now: datetime) -> None:
         await self.scheduler.tick(now)
+        self.following.refresh()  # once the slots are sent
         self.installation.notify(TICK)

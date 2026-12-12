@@ -15,7 +15,8 @@
     },
     "binary_sensor": {
       "override": { "default": "mdi:timer-off-outline", "state": { "on": "mdi:timer-cog-outline" } },
-      "override_of": { "default": "mdi:timer-off-outline", "state": { "on": "mdi:timer-cog-outline" } }
+      "override_of": { "default": "mdi:timer-off-outline", "state": { "on": "mdi:timer-cog-outline" } },
+      "not_following": { "default": "mdi:calendar-check", "state": { "on": "mdi:calendar-alert" } }
     },
     "sensor": {
       "planned_preset": { "default": "mdi:calendar-clock" },

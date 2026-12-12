@@ -31,6 +31,7 @@ ouvre la page du thermostat dans le panneau Chauffage.
 | **Dérogation** (capteur binaire) | Allumé tant que le thermostat a une dérogation. |
 | **Fin de dérogation** (capteur, désactivé par défaut) | La fin de la dérogation en cours, sous forme d'horodatage. |
 | **Prochain changement** (capteur) | Le moment où Chauffage changera le thermostat, et ce qu'il enverra. Pour les outils de préchauffage, voir [Outils de préchauffage](preheating.fr.md). |
+| **Ne suit pas son planning** (capteur binaire) | Allumé tant que le thermostat ne fait pas ce que demandent son planning ou sa dérogation. |
 
 Les capteurs sont indisponibles pendant la pause du thermostat.
 
@@ -53,6 +54,18 @@ automatisation, un script ou une entrée de modèle en lit un, une réparation l
   `{"preset_mode": "boost"}`.
 - `preset` : le préréglage Chauffage demandé, s'il y en a un.
 - `end`.
+
+**Attributs du capteur *Ne suit pas son planning*.** Quand le capteur est allumé :
+
+- `preset` : le préréglage Chauffage attendu, s'il y en a un.
+- `expected` : ce que Chauffage envoie au thermostat, par exemple `{"preset_mode": "comfort"}`.
+- `actual` : ce qu'affiche le thermostat, par exemple `{"hvac_mode": "off", "preset_mode":
+  "comfort", "temperature": 20}`.
+- `cause` : pourquoi le thermostat se protège, s'il le dit : `window` ou `auto_start_stop`.
+- `since` : depuis quand le thermostat ne suit plus son planning.
+
+Pour être prévenu quand un radiateur reste éteint, déclenchez une automatisation sur ce capteur,
+par exemple quand il reste allumé 30 minutes.
 
 **Installé avant la 0.6 ?** Le capteur du préréglage prévu garde son ancien identifiant,
 `sensor.<thermostat>_planning` en français.

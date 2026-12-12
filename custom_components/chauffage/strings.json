@@ -88,6 +88,12 @@
         "state_attributes": {
           "target": { "name": "Target" }, "kind": { "name": "Kind" }, "value": { "name": "Value" }, "preset": { "name": "Preset" }, "end": { "name": "End" }
         }
+      },
+      "not_following": {
+        "name": "Not following its schedule",
+        "state_attributes": {
+          "preset": { "name": "Preset" }, "expected": { "name": "Expected" }, "actual": { "name": "Actual" }, "cause": { "name": "Cause" }, "since": { "name": "Since" }
+        }
       }
     },
     "sensor": {

@@ -1,0 +1,36 @@
+"""Whether a thermostat follows its schedule (#118): what it shows, against what Chauffage expects
+(docs/decisions.md, "A thermostat that doesn't follow its schedule")."""
+
+from __future__ import annotations
+
+from collections.abc import Iterable
+from datetime import datetime, timedelta
+from typing import Any
+
+from .target import Target
+from .thermostat import Thermostat, ignored
+from .timeline import parse_datetime
+
+# A battery valve may apply a command an hour late: a command sent since less than that is waited
+# for, and the thermostat is not said to not follow its schedule meanwhile. Not an option
+WAIT_FOR_COMMAND = timedelta(hours=1)
+
+
+def waits_for_command(sent: Iterable[Any], now: datetime) -> bool:
+    """A command not applied yet (the ISO dates of sending) was sent less than an hour ago."""
+    limit = now - WAIT_FOR_COMMAND
+    return any((when := parse_datetime(date)) is not None and when > limit for date in sent)
+
+
+def does_not_follow(expected: Target | None, thermostat: Thermostat | None, cause: str | None,
+                    sent: Iterable[Any], now: datetime) -> bool:
+    """The thermostat doesn't follow its schedule: it doesn't show what Chauffage expects (its
+    override, else its slot: `expected`, as it is sent), and no command to it is waited for. A
+    thermostat that protects itself (`cause`: a VTherm's open window) doesn't follow it either,
+    although it is read as it was asked. Nothing is expected from a thermostat without a slot now,
+    nor from one left alone (unavailable, not ready)."""
+    if expected is None or thermostat is None or ignored(thermostat):
+        return False
+    if cause is not None:
+        return True
+    return not expected.followed_by(thermostat) and not waits_for_command(sent, now)

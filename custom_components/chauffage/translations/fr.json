@@ -88,6 +88,12 @@
         "state_attributes": {
           "target": { "name": "Cible" }, "kind": { "name": "Type" }, "value": { "name": "Valeur" }, "preset": { "name": "Préréglage" }, "end": { "name": "Fin" }
         }
+      },
+      "not_following": {
+        "name": "Ne suit pas son planning",
+        "state_attributes": {
+          "preset": { "name": "Préréglage" }, "expected": { "name": "Attendu" }, "actual": { "name": "Réel" }, "cause": { "name": "Cause" }, "since": { "name": "Depuis" }
+        }
       }
     },
     "sensor": {

@@ -125,6 +125,11 @@ class Target(Mapping[str, Any]):
             return False
         return all(getattr(thermostat, key) == self[key] for key in EQUAL_KEYS if key in self)
 
+    def followed_by(self, thermostat: Thermostat) -> bool:
+        """The thermostat needs nothing to follow the target: it shows every part of it, and no
+        device preset left on would fight the setpoint (preset_to_leave)."""
+        return self.satisfied_by(thermostat) and self.preset_to_leave(thermostat) is None
+
     def same_as(self, other: Mapping[str, Any], thermostat: Thermostat | None = None) -> bool:
         """Two targets that set the thermostat alike (temperatures compared on its step)."""
         if set(self) != set(other):
