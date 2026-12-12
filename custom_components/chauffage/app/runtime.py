@@ -93,18 +93,21 @@ class ChauffageRuntime:
             @callback
             def started(_event: Event) -> None:
                 self._unsubs.remove(unsub)  # a one-time listener is gone once called
-                self.entry.async_create_task(self.hass, self._started(), "chauffage realign")
+                self.entry.async_create_task(self.hass, self._started(home_assistant_starts=True), "chauffage realign")
 
             unsub = self.hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STARTED, started)
             self._unsubs.append(unsub)
 
-    async def _started(self) -> None:
+    async def _started(self, home_assistant_starts: bool = False) -> None:
+        """Home Assistant has started, or Chauffage is set up again (a reload, an options change)."""
         # The rules: their entities are not all there before
         self.registry.check_missing()
         self.registry.check_planned_preset()  # once the automations and scripts are loaded
         self.rules.track()
         await self.rules.follow()
         await self.scheduler.apply(Forced("Home Assistant started"))
+        if not home_assistant_starts:
+            return
         # Home Assistant may restore a state from before the override, after an unclean stop (#154)
         # (one that ended meanwhile ends at the next minute)
         ended = ended_overrides(self.installation.overrides, dt_util.now())

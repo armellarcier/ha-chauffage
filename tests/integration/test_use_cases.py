@@ -12,7 +12,7 @@ from homeassistant.core import Context, CoreState
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import async_fire_time_changed
 
-from conftest import KINDS, MANUAL_PRESET, WEEKDAY, WEEKEND, Bench
+from conftest import CTX_AUTOMATION, KINDS, MANUAL_PRESET, WEEKDAY, WEEKEND, Bench
 from custom_components.chauffage.storage import schema
 from custom_components.chauffage.domain.plan import Plan, Tick, due_targets
 from custom_components.chauffage.domain.thermostat import Thermostat
@@ -223,6 +223,21 @@ async def test_an_override_that_ended_while_home_assistant_was_down_is_not_sent_
     bench.freezer.move_to(dt_util.utcnow() + timedelta(minutes=90))  # down past the override's end
     await restart_now(bench, before.state, dict(before.attributes))
     assert bench.applied() == {}
+
+
+async def test_reloading_chauffage_leaves_a_thermostat_an_automation_moved_from_its_override(bench: Bench):
+    """The overrides are sent again only when Home Assistant starts (#154), not at a reload of
+    Chauffage (an options change)."""
+    if bench.kind == "vtherm":
+        bench.versatile_thermostat("climate.salon")
+    await start(bench, "10:00")
+    await override_to_comfort(bench)
+    bench.thermostat("climate.salon", "eco", is_ready=True, context=CTX_AUTOMATION)
+    await bench.hass.async_block_till_done()
+    assert await bench.hass.config_entries.async_reload(bench.entry.entry_id)
+    await bench.hass.async_block_till_done()
+    assert bench.applied() == {}
+    assert "climate.salon" in bench.overrides()
 
 
 async def test_a_thermostat_still_starting_gets_the_slot_that_started_meanwhile_once_ready(bench: Bench):
