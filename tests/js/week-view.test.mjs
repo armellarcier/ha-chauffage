@@ -183,6 +183,14 @@ afterEach(() => cleanup());
       hass.push({ ...hass.data, thermostats: { ...hass.data.thermostats, 'climate.salon': { paused: false, revision: 7, cause: 'auto_start_stop' } } }); await settle();
       assert.equal(text($(card, '[data-act="show-thermostat"][data-climate="climate.salon"] .live')), 'arrêt auto');
     });
+
+    test('a cause the card has no text for says nothing, not another cause', async () => {
+      // A VTherm's timed preset (#101): the integration says it before the card has its text (#118)
+      const hass = setup({ thermostats: { 'climate.salon': { paused: false, revision: 7, cause: 'timed_preset' } } });
+      hass.entities['climate.salon'].platform = 'versatile_thermostat';
+      const tc = await thermostatCard(hass);
+      assert.doesNotMatch(text($(tc, '.tc-state')), /arrêt auto/i);
+    });
   });
 }
 

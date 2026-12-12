@@ -35,6 +35,12 @@ Le réglage vaut pour tous les thermostats. Vous pouvez aussi changer ce réglag
 de l'appareil Chauffage. Par exemple, une automatisation peut choisir *Jusqu'au prochain
 créneau* pendant les vacances.
 
+**Un préréglage temporisé d'un Versatile Thermostat n'est pas une dérogation.** Par exemple,
+vous lancez un boost de 30 minutes depuis la carte de VTherm. Chauffage laisse le thermostat
+tranquille pendant le boost. À la fin du boost, le thermostat retrouve son créneau, ou la
+dérogation qu'il avait avant. Pour arrêter un boost plus tôt, annulez-le depuis la carte de
+VTherm.
+
 ## Garder un changement plus longtemps
 
 Pour prolonger une dérogation d'un seul geste, touchez *+30 min*, *+1 h* ou *+2 h* sous la

@@ -207,9 +207,8 @@ export const endMovedBy = (end, min) => new Date(parseDate(end).getTime() + min 
 // integration says it (#91): { short, long } texts, or null. `requested`: the name of the preset
 // it restarts on, after the cause. Also while the window keeps it heating at its frost setpoint
 export function causeText(src, climate, loc, requested?) {
-  const cause = src.cause(climate);
-  if (!cause) return null;
-  const key = cause === 'window' ? 'offWindow' : 'offAutoStop';
+  const key = { window: 'offWindow', auto_start_stop: 'offAutoStop' }[src.cause(climate)];
+  if (!key) return null; // a cause without a text yet, as a VTherm's timed preset (#101)
   return { short: loc.t(`${key}Short`), long: requested ? `${loc.t(key)} · ${requested}` : loc.t(key) };
 }
 

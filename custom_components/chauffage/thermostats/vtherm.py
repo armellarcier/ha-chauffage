@@ -3,9 +3,13 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from datetime import datetime
 from typing import Any
 
+from homeassistant.core import State
+
 from ..domain.thermostat import is_manual_preset, preset_value, temperature_value
+from ..domain.timeline import parse_datetime
 from .generic import GenericReader
 
 # VTherm's central mode in which it refuses every preset but frost (CENTRAL_MODE_FROST_PROTECTION)
@@ -44,8 +48,26 @@ class VThermReader(GenericReader):
 
     def ready(self, attributes: Mapping[str, Any]) -> bool:
         """VTherm 9 and later also say when they are not ready (is_ready). In central frost
-        protection, a VTherm refuses every preset but frost, without an error (#103)."""
+        protection, a VTherm refuses every preset but frost, without an error (#103). During a
+        timed preset, it keeps that preset whatever it is sent (#101)."""
+        if timed_preset(attributes) is not None:
+            return False
         specific = attributes.get("specific_states")
         if isinstance(specific, Mapping) and specific.get("last_central_mode") == CENTRAL_FROST_PROTECTION:
             return False
         return attributes.get("is_ready") is not False and super().ready(attributes)
+
+    def cause(self, state: State) -> str | None:
+        """As any thermostat, and "timed_preset" during a timed preset: Chauffage leaves the
+        VTherm alone then (#101)."""
+        return "timed_preset" if timed_preset(state.attributes) is not None else super().cause(state)
+
+
+def timed_preset(attributes: Mapping[str, Any]) -> tuple[str | None, datetime] | None:
+    """VTherm's timed preset while it lasts, as its preset and its end: the VTherm card's boost,
+    versatile_thermostat.set_timed_preset, or VTherm's manual override with a duration
+    (timed_preset_manager, VTherm 8.4.2 and later). VTherm keeps it until its end, then puts
+    back the preset it had before (#101)."""
+    manager = attributes.get("timed_preset_manager")
+    end = parse_datetime(manager.get("end_time")) if isinstance(manager, Mapping) and manager.get("is_active") else None
+    return (preset_value(manager.get("preset")), end) if end is not None else None
