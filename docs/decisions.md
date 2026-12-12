@@ -1132,6 +1132,16 @@ dashboards, automations, scripts and by voice without the card
   command sent, override and change seen on a thermostat is logged at INFO with why, off by
   default like any INFO log. The diagnostics download holds the stored data, `pending` commands
   included, rather than an attribute recorded on every command.
+  - *Claude's proposal, to be confirmed by the owner (#155):* **the logbook names a preset
+    changed by hand with Chauffage's preset**, "Boost" rather than the thermostat's `boost`. The
+    override of a change by hand holds no Chauffage preset, since a preset changes what the
+    override does. So, for any override without a Chauffage preset, the logbook looks for the
+    Chauffage preset whose target on this thermostat is that `preset_mode`. The logbook looks
+    when it is read, as it already does for a preset's name: a past line follows a preset
+    renamed or a thermostat mapped again since. When two Chauffage presets give the same
+    `preset_mode`, the first one in the presets' order names it. When none does, the logbook
+    keeps the thermostat's `preset_mode`. A preset changed by hand in cool is matched on the
+    heating `preset_mode` only: a known limit, without a real case yet.
 - **Services with a response for structured data** (`get_schedules`, `get_week`) instead of
   more entities. `get_week` answers as Home Assistant's `schedule.get_schedule` does: by entity,
   then by day name, each slot with its start and end.
