@@ -4,7 +4,8 @@ import { live } from 'lit/directives/live.js';
 import { dataSource } from './client/snapshot.ts';
 import { commands } from './client/commands.ts';
 import { client } from './client/chauffage-client.ts';
-import { OVERRIDE_DURATION_MAX, OVERRIDE_DURATION_MIN, OVERRIDE_DURATION_STEP, errorText, isAdmin, thermostatName } from './common.ts';
+import { OVERRIDE_DURATION_MAX, OVERRIDE_DURATION_MIN, OVERRIDE_DURATION_STEP, errorText, haAtLeast, isAdmin } from './common.ts';
+import { thermostatName } from './names.ts';
 import { MDI } from './editors.ts';
 import { durationField, linksByKeyboard, listenTimeFields, roundDurationText, timeFieldDone } from './fields.ts';
 import { FIELD_BOX } from './hvac.ts';
@@ -27,6 +28,13 @@ export const INTEGRATION_PAGE = '/config/integrations/integration/chauffage';
 // browser). It links to the overrides page of the docs, in the user's language
 export const LS_NEW_OFF = 'chauffage-panel:new-off';
 export const seenNewOff = () => { try { localStorage.setItem(LS_NEW_OFF, 'seen'); } catch (e) { /* ignore */ } };
+// The notice of the names (#200), told once to existing users (this browser)
+export const LS_NEW_NAME = 'chauffage-panel:thermostat-names';
+export const seenNewName = () => { try { localStorage.setItem(LS_NEW_NAME, 'seen'); } catch (e) { /* ignore */ } };
+export const DOC_NAMES = {
+  en: 'https://github.com/armellarcier/ha-chauffage/blob/main/docs/panel.md#name-a-thermostat',
+  fr: 'https://github.com/armellarcier/ha-chauffage/blob/main/docs/panel.fr.md#nommer-un-thermostat',
+};
 export const DOC_OFF_BY_HAND = {
   en: 'https://github.com/armellarcier/ha-chauffage/blob/main/docs/overrides.md#turn-a-thermostat-off-by-hand',
   fr: 'https://github.com/armellarcier/ha-chauffage/blob/main/docs/overrides.fr.md#%C3%A9teindre-un-thermostat-%C3%A0-la-main',
@@ -119,6 +127,11 @@ const SETTINGS_CSS = `
   .access-settings .saved { color:var(--success-color, #43a047); font-size:14px; }
   .off-end-title { margin:14px 0 4px; font-size:14px; font-weight:500; }
   .override-settings { margin-top:16px; }
+  .name-settings { margin-top:8px; }
+  .name-all { display:flex; justify-content:flex-end; margin-top:8px; }
+  .name-all .btn { min-height:40px; padding:0 16px; border:1px solid var(--divider-color); border-radius:20px;
+    background:none; color:var(--primary-color); font:inherit; font-weight:500; cursor:pointer; }
+  .name-all .btn:disabled { opacity:.5; cursor:default; }
   .hvac-settings h3 { margin:12px 0 4px; font-size:16px; font-weight:500; }
   .hvac-settings .note { margin:4px 0 8px; font-size:13px; line-height:1.4; color:var(--secondary-text-color); }
   ${HVAC_ASK_STYLE}
@@ -162,6 +175,14 @@ export class ChauffageSettingsDialog extends LitElement {
   _hvacError: string | null = null;
   // The settings of one thermostat (#159): its entity id, else the house's settings
   _thermostat: string | null = null;
+  // The thermostat's name (#200): the name typed, shown until it is sent and given back
+  // (undefined: none), the one waiting for the typing to stop, and the integration's refusal
+  _nameDraft: any = undefined;
+  _namePending: { climate: string, name: any } | null = null;
+  _nameTimer: any;
+  _nameError: string | null = null;
+  _nameAllAsk: { renamed: string[] } | null = null;
+  _nameAllBusy = false;
   _stopLeave: (() => void) | null = null;
   _unlisten: (() => void) | null = null;
   // Its own history entry (without Home Assistant's dialog manager): Back closes it
@@ -220,11 +241,14 @@ export class ChauffageSettingsDialog extends LitElement {
     this._moreInfo = !!(params && (params as any).moreInfo); // opened from the more-info block
     this._popped = false;
     // Opened from the notice of the access level: scrolled to its section, once filled (updated)
-    this._scrollTo = ({ access: '.access-settings', hvac: '.hvac-settings' } as any)[params && (params as any).section] || null;
+    this._scrollTo = ({ access: '.access-settings', hvac: '.hvac-settings', name: '.name-settings' } as any)[params && (params as any).section] || null;
     this._thermostat = (params && (params as any).thermostat) || null;
     this._hvacAsk = null;
     this._hvacError = null;
     this._hvacBusy = false;
+    this._nameDraft = undefined;
+    this._nameError = null;
+    this._nameAllAsk = null;
     seenNewSetting(this.hass);
     this._unlisten = client.listen(() => this.requestUpdate());
     // Home Assistant's own dialog when the page has it, else the browser's. Home Assistant's
@@ -257,6 +281,7 @@ export class ChauffageSettingsDialog extends LitElement {
   _closed() {
     if (!this._open) return;
     this._open = false;
+    this._sendName(); // a name typed just before closing
     window.removeEventListener('keydown', this._onEscape, true);
     if (this._unlisten) this._unlisten();
     this._unlisten = null;
@@ -337,7 +362,7 @@ export class ChauffageSettingsDialog extends LitElement {
 
   _body() {
     const src = dataSource(this.hass);
-    if (this._thermostat) return html`<div class="body">${this._hvacSettings(src)}</div>`;
+    if (this._thermostat) return html`<div class="body">${this._nameSettings(src)}${this._hvacSettings(src)}</div>`;
     // Control the HVAC mode first (the owner's decision, #159)
     return html`<div class="body">${this._hvacSettings(src)}${this._overrideSettings(src)}${this._accessSettings(src)}${this._foot()}</div>`;
   }
@@ -395,6 +420,101 @@ export class ChauffageSettingsDialog extends LitElement {
     return html`<label for="override-duration">${loc.t('overrideDurationTitle')}</label>
       ${durationField({ id: 'override-duration', 'data-override-duration': true }, minutes, loc,
         { step: OVERRIDE_DURATION_STEP, min: OVERRIDE_DURATION_MIN, max: OVERRIDE_DURATION_MAX, disabled })}`;
+  }
+
+  // The thermostat's name (#200), shown everywhere a card gives it none. Home Assistant's own
+  // name field from 2025.11: a text, or pieces such as the area and the entity, made from the
+  // climate. A text field before. Empty: the climate's own name
+  _nameSettings(src) {
+    const t = this._t;
+    const climate = this._thermostat;
+    const name = this._nameDraft !== undefined ? this._nameDraft : src.chosenName(climate);
+    const pieces = haAtLeast(this.hass, 2025, 11);
+    const schema = pieces
+      ? [{ name: 'name', selector: { entity_name: {} }, context: { entity: 'entity' } }]
+      : [{ name: 'name', selector: { text: {} } }];
+    const data = pieces ? { entity: climate, ...(name != null ? { name } : {}) } : { entity: climate, name: typeof name === 'string' ? name : '' };
+    const own = (this.hass.states[climate] && this.hass.states[climate].attributes.friendly_name) || climate;
+    return html`<section class="name-settings">
+        <ha-form .hass=${this.hass} .schema=${schema} .data=${data} .disabled=${!src.editable}
+          .computeLabel=${() => t('thermostatNameLabel')}
+          .computeHelper=${() => (pieces ? undefined : t('editorNameDefault', { name: own }))}
+          @value-changed=${this._nameChanged}></ha-form>
+        ${this._nameAllTemplate(src, name)}
+        ${this._nameError ? html`<div class="error" role="alert">${this._nameError}</div>` : nothing}</section>`;
+  }
+
+  // Pieces chosen: copied to every scheduled thermostat in one go. The thermostats whose own
+  // chosen name would change are listed first, and the copy waits for a confirmation
+  _nameAllTemplate(src, name) {
+    const t = this._t;
+    // A text, even in pieces, would name every thermostat the same
+    const isPieces = name && typeof name === 'object' && [].concat(name).some((p) => p.type !== 'text');
+    if (!src.editable || !isPieces) return nothing;
+    const ask = this._nameAllAsk;
+    if (!ask) {
+      return html`<div class="name-all"><button class="btn" data-name-all ?disabled=${this._nameAllBusy}
+          @click=${() => this._askNameOfAll(src, name)}>${t('nameApplyAll')}</button></div>`;
+    }
+    return html`<div class="hvac-ask" role="group" aria-label=${t('nameApplyAll')}>
+        <p class="hvac-ask-title">${t('nameApplyAsk')}</p>
+        <ul class="hvac-changes">${ask.renamed.map((c) => html`<li>${thermostatName(this.hass, c)} → ${thermostatName(this.hass, c, name)}</li>`)}</ul>
+        <div class="hvac-ask-btns"><button class="btn" ?disabled=${this._nameAllBusy} @click=${() => { this._nameAllAsk = null; this.requestUpdate(); }}>${t('cancel')}</button>
+        <button class="btn primary" data-name-all-confirm ?disabled=${this._nameAllBusy} @click=${() => this._nameOfAll(name)}>${t('nameApplyConfirm')}</button></div></div>`;
+  }
+
+  _askNameOfAll(src, name) {
+    const same = (a) => JSON.stringify(a) === JSON.stringify(name);
+    const renamed = Object.keys(src.weeks())
+      .filter((c) => c !== this._thermostat && src.chosenName(c) != null && !same(src.chosenName(c)));
+    if (!renamed.length) return this._nameOfAll(name);
+    this._nameAllAsk = { renamed };
+    this.requestUpdate();
+    return undefined;
+  }
+
+  async _nameOfAll(name) {
+    await this._sendName(); // this thermostat's own name first, if typed just now
+    this._nameAllBusy = true;
+    this._nameError = null;
+    this.requestUpdate();
+    try {
+      await commands(this.hass).setNameOfAll(name);
+      this._nameAllAsk = null;
+    } catch (err) {
+      this._nameError = errorText(this._t, err);
+    }
+    this._nameAllBusy = false;
+    this.requestUpdate();
+  }
+
+  // A name typed: sent once the typing stops for a second, or when the dialog closes
+  _nameChanged(e) {
+    e.stopPropagation();
+    const value = e.detail.value && e.detail.value.name;
+    const name = value == null || value === '' || (Array.isArray(value) && !value.length) ? null : value;
+    this._nameDraft = name;
+    this._nameError = null;
+    this._namePending = { climate: this._thermostat, name };
+    clearTimeout(this._nameTimer);
+    this._nameTimer = setTimeout(() => this._sendName(), 1000);
+    this.requestUpdate();
+  }
+
+  async _sendName() {
+    clearTimeout(this._nameTimer);
+    const pending = this._namePending;
+    if (!pending) return;
+    this._namePending = null;
+    try {
+      await commands(this.hass).setName(pending.climate, pending.name);
+    } catch (err) {
+      this._nameError = errorText(this._t, err);
+      // Refused: the integration's name again, unless another one was typed meanwhile. Kept,
+      // the field keeps what is typed, spaces around it included
+      if (!this._namePending) this._nameDraft = undefined;
+    }
+    this.requestUpdate();
   }
 
   // The section *Control the HVAC mode* (#159), of the house or of one thermostat, and the question asked

@@ -36,8 +36,32 @@ week to another schedule, and show the thermostat's *History*.
 With the access level *Plan*, *Edit its week* opens the dashboard that holds the thermostat's
 schedule card, not the panel.
 
-The ⚙ of the page opens the thermostat's setting *Control the HVAC mode*: whether Chauffage
-turns this thermostat on and off. See [Turn rooms on and off yourself](overrides.md#turn-rooms-on-and-off-yourself).
+The ⚙ of the page opens the thermostat's settings: its [name](#name-a-thermostat), and *Control
+the HVAC mode*, whether Chauffage turns this thermostat on and off. See
+[Turn rooms on and off yourself](overrides.md#turn-rooms-on-and-off-yourself).
+
+## Name a thermostat
+
+Chauffage shows each thermostat with the thermostat's own name in Home Assistant. To show
+another name in the panel and in every card, give the thermostat a name in Chauffage:
+
+1. In the *Thermostats* tab, open the thermostat's ⋮ menu, then *Rename*. You can also open
+   the thermostat's page, then its ⚙.
+2. Type the name in *Name*.
+
+From Home Assistant 2025.11, the *Name* field also builds a name from pieces, for example the
+area and then the entity. The name then follows the area when you rename the area.
+
+**Name every thermostat the same way.** Once the name is made of pieces, click *Apply to all
+thermostats*. Every thermostat gets the same pieces, for example its own area and then its own
+entity. If some thermostats already have a name of their own, Chauffage lists them first. Each thermostat keeps the name
+as its own: you can still rename one thermostat afterwards.
+
+To show the thermostat's own name again, empty the field.
+
+**A card can show another name.** The `name` of a thermostat in a card comes first, in that card
+only. For example, a card of the bedrooms can show *Upstairs* where the panel shows
+*Upstairs bedroom*.
 
 Each page has its own address, for example `/chauffage/thermostats/climate.living_room`. You can
 link to a page from a dashboard or a notification.

@@ -111,6 +111,9 @@ export function makeSnapshot(hass, raw, available: boolean) {
     ownHvacModeControl,
     controlsHvacMode: (climate) => ownHvacModeControl(climate) ?? (!d || d.hvac_mode_control !== false),
     scheduled: () => Object.keys((d && d.thermostats) || {}),
+    // The name chosen in the panel for a thermostat (#200): a text, the pieces of HA's
+    // entity_name selector (the area, the entity…), or null
+    chosenName: (climate) => (d && d.thermostats && d.thermostats[climate] && d.thermostats[climate].name) || null,
     renamed: () => (d && d.renamed) || {},
     // Saves against the revision of each thermostat sent (null: not scheduled when loaded)
     revisionOf: (climate) => (d && d.thermostats && d.thermostats[climate] ? d.thermostats[climate].revision : null),

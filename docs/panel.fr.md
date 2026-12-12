@@ -39,9 +39,34 @@ vous pouvez copier une semaine vers un autre planning, et afficher l'*Historique
 Avec le niveau d'accès *Programmer*, *Modifier sa semaine* ouvre le tableau de bord qui contient
 la carte des plannings du thermostat, et non le panneau.
 
-Le bouton ⚙ de la page ouvre le réglage *Contrôler le mode HVAC* du thermostat : il dit si
+Le bouton ⚙ de la page ouvre les réglages du thermostat. Vous y changez son
+[nom](#nommer-un-thermostat). Vous y choisissez aussi *Contrôler le mode HVAC*, qui dit si
 Chauffage allume et éteint ce thermostat.
 Voir [Allumer et éteindre les pièces vous-même](overrides.fr.md#allumer-et-éteindre-les-pièces-vous-même).
+
+## Nommer un thermostat
+
+Chauffage affiche chaque thermostat avec le nom que Home Assistant lui donne. Pour afficher un
+autre nom dans le panneau et dans toutes les cartes, nommez le thermostat dans Chauffage :
+
+1. Dans l'onglet *Thermostats*, ouvrez le menu ⋮ du thermostat, puis *Renommer*. Vous pouvez
+   aussi ouvrir la page du thermostat, puis son bouton ⚙.
+2. Tapez le nom dans *Nom*.
+
+À partir de Home Assistant 2025.11, le champ *Nom* compose aussi un nom à partir de morceaux,
+par exemple la pièce puis l'entité. Si vous renommez la pièce, le nom suit.
+
+**Nommer tous les thermostats de la même façon.** Une fois le nom composé de morceaux, cliquez
+sur *Appliquer à tous les thermostats*. Chaque thermostat reçoit les mêmes morceaux, par exemple
+sa propre pièce puis sa propre entité. Si des thermostats ont déjà un nom choisi, Chauffage
+les liste d'abord. Chaque thermostat garde ce nom comme le sien : vous pouvez encore en renommer un seul
+ensuite.
+
+Pour revenir au nom du thermostat dans Home Assistant, videz le champ.
+
+**Une carte peut afficher un autre nom.** Le `name` d'un thermostat dans une carte passe en
+premier, dans cette carte seulement. Par exemple, une carte des chambres peut afficher *Étage*
+là où le panneau affiche *Chambre de l'étage*.
 
 Chaque page a sa propre adresse, par exemple `/chauffage/thermostats/climate.salon`. Vous pouvez
 mettre un lien vers une page dans un tableau de bord ou une notification.

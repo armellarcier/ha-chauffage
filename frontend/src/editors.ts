@@ -1,6 +1,7 @@
 import { LitElement, html, nothing, unsafeCSS } from 'lit';
 import { keyed } from 'lit/directives/keyed.js';
-import { haAtLeast, thermostatName } from './common.ts';
+import { haAtLeast } from './common.ts';
+import { thermostatName } from './names.ts';
 import { dataSource, renamedTo } from './client/snapshot.ts';
 import { makeLocale } from './i18n/locale.ts';
 

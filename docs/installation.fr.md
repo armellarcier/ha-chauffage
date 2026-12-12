@@ -34,6 +34,10 @@ cliquez sur *Programmer 3 thermostats*. Voir [Le panneau Chauffage](panel.fr.md)
 Ajoutez la carte à un tableau de bord : *Ajouter une carte* → **Plannings de chauffe**. Dans
 l'éditeur visuel de la carte, choisissez les thermostats et leurs noms.
 
+Le nom d'un thermostat dans une carte est facultatif. Sans nom, la carte affiche le nom choisi
+dans le panneau, ou sinon le nom du thermostat dans Home Assistant. Voir
+[Nommer un thermostat](panel.fr.md#nommer-un-thermostat).
+
 Vous pouvez aussi écrire la carte en YAML :
 
 ```yaml

@@ -41,6 +41,9 @@ def commands(bench: Bench) -> dict[str, tuple[str, dict]]:
         "try the rules": ("set_up", {"type": "chauffage/rules/preview", "rules": []}),
         "change the settings of overrides": ("set_up", {"type": "chauffage/settings/set", "manual_override_end": "next_slot"}),
         "forget a thermostat": ("set_up", {"type": "chauffage/thermostat/forget", "entity_id": "climate.salon"}),
+        "name a thermostat": ("set_up", {"type": "chauffage/thermostat/name/set", "entity_id": "climate.salon",
+                                         "name": "Salon"}),
+        "name every thermostat": ("set_up", {"type": "chauffage/thermostat/name/set", "name": [{"type": "area"}]}),
     }
 
 
@@ -54,7 +57,8 @@ async def send(bench: Bench, ws_client, message: dict, user: str = "household") 
 @pytest.mark.parametrize("change", ["set an override", "pause a thermostat", "activate a schedule",
                                     "edit the weeks", "manage the schedules", "schedule another thermostat",
                                     "set the presets", "set a thermostat's presets", "write the rules",
-                                    "try the rules", "change the settings of overrides", "forget a thermostat"])
+                                    "try the rules", "change the settings of overrides", "forget a thermostat",
+                                    "name a thermostat", "name every thermostat"])
 async def test_a_user_who_is_not_an_admin_changes_what_the_access_level_allows(bench: Bench, ws_client, access_level, change):
     await start(bench, access_level)
     needed, message = commands(bench)[change]
@@ -82,7 +86,8 @@ async def test_the_access_level_is_use_by_default_as_before(bench: Bench, ws_cli
 
 
 @pytest.mark.parametrize("change", ["activate a schedule", "edit the weeks", "set a thermostat's presets",
-                                    "manage the schedules", "write the rules", "change the settings of overrides"])
+                                    "manage the schedules", "write the rules", "change the settings of overrides",
+                                    "name a thermostat", "name every thermostat"])
 async def test_an_access_level_never_goes_beyond_home_assistant_s_permissions(bench: Bench, ws_client, change):
     """A read-only user may control no thermostat: whatever the access level, nothing changes from
     the cards."""
