@@ -117,33 +117,6 @@ async def test_an_override_from_a_service_and_its_removal_are_logged(bench: Benc
     assert sent([command]) == ["override ended (service), eco of schedule normal"]
 
 
-def timed_boost(until: str | None) -> dict:
-    """VTherm's timed_preset_manager: a boost until `until`, or none (#101)."""
-    return {"timed_preset_manager": {"is_active": until is not None, "preset": "boost" if until else None,
-                                     "end_time": f"2026-10-12T{until}:00+02:00" if until else None}}
-
-
-async def test_the_end_of_a_vtherm_timed_preset_and_its_cancel_are_logged(bench: Bench, log):
-    bench.needs("vtherm")
-    bench.versatile_thermostat("climate.salon")
-    await start(bench, "10:00")
-    bench.hass.services.async_register("versatile_thermostat", "cancel_timed_preset", lambda call: None)
-    bench.thermostat("climate.salon", "boost", context=CTX_USER, **timed_boost("10:30"))
-    await bench.hass.async_block_till_done()
-    log()
-    bench.thermostat("climate.salon", "comfort", context=Context(), **timed_boost(None))
-    await bench.hass.async_block_till_done()
-    ended, command = log()
-    assert ended == "climate.salon: override ended (expired): preset_mode boost"
-    assert sent([command]) == ["timed preset ended, eco of schedule normal"]
-    bench.thermostat("climate.salon", "boost", context=CTX_USER, **timed_boost("10:30"))
-    await bench.hass.async_block_till_done()
-    log()
-    await service(bench, "clear_override", entity_id="climate.salon")
-    assert "climate.salon: timed preset cancelled (override ended (service))" in log()
-
-
-
 async def test_an_off_override_ended_by_the_hvac_mode_control_is_logged(bench: Bench, log):
     """Turning *Control the HVAC mode* off ends an off override (#159): it has nothing left."""
     await start(bench, "10:00")
@@ -342,8 +315,6 @@ async def test_the_logbook_says_why_a_change_by_hand_ends_then(bench: Bench):
         == "override started: 22 °C until Monday 12:00 (changed by hand, until the next slot)"
     assert described(bench, "chauffage_override_started", **change, ends_at="no_next_slot")["message"] \
         == "override started: 22 °C until Monday 12:00 (changed by hand, no slot ahead)"
-    assert described(bench, "chauffage_override_started", **change, ends_at="timed_preset")["message"] \
-        == "override started: 22 °C until Monday 12:00 (changed by hand, until the end of the timed preset)"
     ended = {"entity_id": "climate.salon", "reason": "expired", "start": "2026-10-12T10:00:00+02:00",
              "end": "2026-10-12T11:30:00+02:00"}
     assert described(bench, "chauffage_override_ended", **ended, ends_at="duration")["message"] \
@@ -352,8 +323,6 @@ async def test_the_logbook_says_why_a_change_by_hand_ends_then(bench: Bench):
         == "override ended at the next slot"
     assert described(bench, "chauffage_override_ended", **ended, ends_at="no_next_slot")["message"] \
         == "override ended after a week, no slot ahead"
-    assert described(bench, "chauffage_override_ended", **ended, ends_at="timed_preset")["message"] \
-        == "override ended with the timed preset"
     # Removed before its end: the reason of the removal, not of the end
     assert described(bench, "chauffage_override_ended", **ended | {"reason": "card"}, ends_at="next_slot")["message"] \
         == "override ended (from the card)"

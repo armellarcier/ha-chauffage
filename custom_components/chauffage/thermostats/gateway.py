@@ -24,7 +24,7 @@ from ..domain.timeline import parse_datetime
 from ..domain.target import EQUAL_KEYS, Target
 from ..domain.thermostat import Thermostat, ignored, preset_value
 from ..storage.installation import Installation
-from .reader import VTHERM, read
+from .reader import read
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -128,19 +128,6 @@ class ThermostatGateway:
             else:
                 _LOGGER.warning("%s: could not leave its preset %s, the setpoint is sent anyway", entity_id, kept)
         return await self.reproduce(entity_id, hvac_mode, attributes)
-
-    async def cancel_timed_preset(self, entity_id: str, why: str) -> None:
-        """Cancels a VTherm's timed preset, with the integration's own context: while it lasts,
-        VTherm keeps it whatever preset it is sent (#101). VTherm then puts back the preset it had
-        before, and the thermostat is realigned (ManualChanges). Logged with `why`."""
-        context = Context()
-        self._own_contexts.append(context.id)
-        _LOGGER.info("%s: timed preset cancelled (%s)", entity_id, why)
-        try:
-            await self.hass.services.async_call(VTHERM, "cancel_timed_preset", {"entity_id": entity_id},
-                                                blocking=True, context=context)
-        except Exception as err:  # noqa: BLE001 — the slot is sent anyway
-            _LOGGER.warning("%s: cancelling its timed preset failed: %s", entity_id, err)
 
     def needs(self, entity_id: str, sent: Mapping[str, Any], current: Thermostat | None) -> Mapping[str, Any] | None:
         """`sent`, the target to send, when the thermostat needs it: the thermostat does not

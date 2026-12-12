@@ -789,40 +789,8 @@ future contributor might question.
     override, and a slot change while the window is open applies once it closes. The other
     changes VTherm makes by itself are only read in VTherm's code, not tested.
   - **The timed preset.** VTherm writes a timed preset into `requested_state` since its
-    version 9.3.3. Chauffage sees it as a preset picked by a user. Its end left a stale
-    override: #101, see "VTherm's timed preset is followed".
-- **VTherm's timed preset is followed** (the owner, 2026-12-12, #101, from the approach of #197
-  by @arno0392). VTherm keeps a timed preset until its own end, whatever it is sent meanwhile.
-  At the end, VTherm puts back the preset it had before the timed preset started, not the one
-  it was sent meanwhile. So Chauffage follows the timed preset instead of fighting it:
-  - **Its override ends with it.** A change by hand that is the timed preset ends at VTherm's
-    end (`ends_at: timed_preset`), not after the override duration. The card shows the real
-    end.
-  - **Its end realigns the thermostat.** When the timed preset ends, expired or cancelled, the
-    override that ends with it ends. Then the thermostat gets its override or its slot again.
-    This holds for a timed preset that an automation started too, so a slot sent during the
-    timed preset is sent again.
-  - ***Resume the schedule* cancels it**, with `versatile_thermostat.cancel_timed_preset`, as a
-    command of Chauffage. Otherwise the slot would apply only at the end of the timed preset.
-    The cancel is the one command outside `send()`, because it sets no target (the owner,
-    2026-12-12). It goes through the gateway, `cancel_timed_preset()`, with Chauffage's own
-    context and its reason logged.
-  - **A VTherm unavailable during a timed preset** publishes no timed preset. That is not its
-    end, so the override stays (review of #210).
-  - **Where Chauffage reads it.** The VTherm reader reads `timed_preset_manager` (VTherm 8.4.2
-    and later). Another thermostat has no timed preset. Chauffage deduces nothing from a change
-    without a user: an earlier proposal of #101 did, and the timed preset manager replaces it.
-  - **Known limit: VTherm's manual override duration.** With this option, VTherm turns a
-    setpoint into a timed preset `none`, also a setpoint that Chauffage sends. At its end, VTherm
-    puts back the previous preset, and Chauffage sends the temperature slot again, once per
-    duration. With Chauffage, leave the manual override duration at 0: Chauffage's overrides do
-    the same job.
-  - **Known limit: a timed preset extended in VTherm** (the owner, 2026-12-12). For example, a
-    30-minute boost restarted for 60 minutes: the override still ends after 30 minutes, and the
-    card shows no override while the boost goes on.
-  - **Known limit: an override set from the card during a timed preset** (the owner,
-    2026-12-12). Chauffage doesn't cancel the timed preset, so VTherm keeps it. The override
-    applies when the timed preset ends, as Chauffage then realigns the thermostat.
+    version 9.3.3. Chauffage sees it as a preset picked by a user. Its end leaves a stale
+    override: #101.
 - **No special case for Versatile Thermostat's safety mode**: VTherm keeps the requested preset
   and returns to it by itself, so the usual rules are right (v0.2.0-beta.3 removed a special
   case that overwrote a user's choice).

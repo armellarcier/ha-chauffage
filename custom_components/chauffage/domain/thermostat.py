@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from datetime import datetime
 from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any
@@ -16,15 +15,6 @@ DEFAULT_STEP = 0.5
 # thermostat on from them. Not auto: a valve in auto takes a setpoint, and keeps auto
 IDLE = (OFF, FAN_ONLY, DRY)
 SETPOINTS = ("temperature", "target_temp_low", "target_temp_high")
-
-
-@dataclass(frozen=True)
-class TimedPreset:
-    """A preset the thermostat holds by itself until its own end, then leaves for the preset it
-    had before: VTherm's timed preset, or its manual override with a duration (#101)."""
-
-    preset: str | None
-    end: datetime
 
 
 @dataclass(frozen=True)
@@ -59,8 +49,6 @@ class Thermostat:
     hvac_control: bool = True
     # It keeps the setpoint asked while off, and starts again on it (Versatile Thermostat, #74)
     keeps_setpoint_while_off: bool = False
-    # The preset it holds by itself until its own end, while it lasts (Versatile Thermostat, #101)
-    timed_preset: TimedPreset | None = None
 
 
 def ignored(thermostat: Thermostat) -> bool:

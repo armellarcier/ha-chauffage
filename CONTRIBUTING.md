@@ -630,9 +630,8 @@ point here.
 - **Convert Enums to plain values.** Data read from thermostats may hold Enums, for example a ZHA
   `preset_mode`. Convert them with `.value` before you store them or put them in an attribute.
 - **Say why Chauffage does something to a thermostat** (#49):
-  - Send every command through the gateway (`thermostats/gateway.py`), with its reason: `send()`
-    for a target, `cancel_timed_preset()` for VTherm's timed preset. The gateway logs the
-    command at INFO.
+  - Send every command through `gateway.send()` (`thermostats/gateway.py`), with its reason.
+    `gateway.send()` logs the command at INFO.
   - Start and end every override through `overrides.keep()` and `overrides.drop()`
     (`app/overrides.py`), with its source or its reason. These functions log the override, fire
     the event, and describe it in the logbook.

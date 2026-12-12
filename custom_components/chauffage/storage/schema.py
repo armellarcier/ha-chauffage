@@ -65,14 +65,12 @@ The stored data, as plain JSON-compatible dictionaries:
                                           "preset": "comfort" (optional), "start": ISO datetime,
                                           "end": ISO datetime,
                                           "ends_at": "duration" | "next_slot" |
-                                                    "no_next_slot" | "timed_preset"
-                                                    (optional)}}: the target
+                                                    "no_next_slot" (optional)}}: the target
                      is what the thermostat is set to; "preset", the Chauffage preset picked
                      (card, service), which the target means on this thermostat (none for a change
                      by hand); "ends_at", the rule that chose the end when Chauffage computed
                      it: after the override duration, at the next slot, or a week later as no
-                     slot changes its target, or with a VTherm timed preset (none once a person
-                     picks the end, nor before #83)
+                     slot changes its target (none once a person picks the end, nor before #83)
     pending:         {climate entity id: [{"target": {"temperature": 20.0} | {"preset_mode": "comfort"},
                                            "sent": ISO datetime}, …]}: commands sent that the
                      thermostat does not show yet, oldest first (a battery valve applies them
@@ -106,13 +104,12 @@ from ..const import (
     OFF,
     PRESET_NAMES,
     SLOT_HVAC_MODES,
-    TIMED_PRESET,
 )
 from ..domain.preset import Preset
 from ..domain.slot import Day, Slot, Week
 from ..domain.target import Target
 
-OVERRIDE_ENDS = (DURATION, NEXT_SLOT, NO_NEXT_SLOT, TIMED_PRESET)  # the rules that choose the end of an override
+OVERRIDE_ENDS = (DURATION, NEXT_SLOT, NO_NEXT_SLOT)  # the rules that choose the end of an override
 HHMM = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
 DEFAULT_DAY = [["00:00", "eco"]]
 COLOR = re.compile(r"^#[0-9a-fA-F]{6}$")

@@ -5,10 +5,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
-from homeassistant.core import State
-
-from ..domain.thermostat import TimedPreset, is_manual_preset, preset_value, temperature_value
-from ..domain.timeline import parse_datetime
+from ..domain.thermostat import is_manual_preset, preset_value, temperature_value
 from .generic import GenericReader
 
 # VTherm's central mode in which it refuses every preset but frost (CENTRAL_MODE_FROST_PROTECTION)
@@ -52,12 +49,3 @@ class VThermReader(GenericReader):
         if isinstance(specific, Mapping) and specific.get("last_central_mode") == CENTRAL_FROST_PROTECTION:
             return False
         return attributes.get("is_ready") is not False and super().ready(attributes)
-
-    def timed_preset(self, state: State) -> TimedPreset | None:
-        """VTherm's timed preset (versatile_thermostat.set_timed_preset, the VTherm card) or its
-        manual override with a duration, while it lasts, from timed_preset_manager (VTherm 8.4.2
-        and later). VTherm keeps it whatever preset it is asked meanwhile, and at its end puts
-        back the preset it had before it started (#101)."""
-        manager = state.attributes.get("timed_preset_manager")
-        end = parse_datetime(manager.get("end_time")) if isinstance(manager, Mapping) and manager.get("is_active") else None
-        return TimedPreset(preset_value(manager.get("preset")), end) if end is not None else None

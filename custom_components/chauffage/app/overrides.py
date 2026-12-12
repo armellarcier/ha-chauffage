@@ -28,7 +28,6 @@ from ..const import (
     MIN_MANUAL_OVERRIDE,
     NEXT_SLOT,
     NO_NEXT_SLOT,
-    TIMED_PRESET,
 )
 from ..domain.plan import Resumed
 from ..thermostats.gateway import describe
@@ -89,12 +88,7 @@ class OverrideService:
             if not self.drop(entity_id, source, context):
                 return
             runtime.installation.changed()
-            why = f"override ended ({source})"
-            current = runtime.gateway.read(runtime.hass.states.get(entity_id))
-            if current is not None and current.timed_preset is not None:
-                # A VTherm keeps its timed preset whatever it is sent: the slot needs it cancelled
-                await runtime.gateway.cancel_timed_preset(entity_id, why)
-            await runtime.scheduler.apply(Resumed(entity_id, why))
+            await runtime.scheduler.apply(Resumed(entity_id, f"override ended ({source})"))
             return
         override = schema.override(override)
         if "hvac_mode" in override["target"] and not runtime.controls_hvac_mode(entity_id):
@@ -205,12 +199,8 @@ class OverrideService:
         but at the latest after the duration (NEXT_SLOT_WITHIN_DURATION), or at that slot
         however far (NEXT_SLOT: a week later without one). A slot starting less than
         MIN_MANUAL_OVERRIDE minutes after the change does not count. Computed once, now: a
-        schedule activated or a setting changed later does not move the end. A change that is
-        the thermostat's timed preset ends with it, at its own end (TIMED_PRESET, #101)."""
+        schedule activated or a setting changed later does not move the end."""
         off = target.get("hvac_mode") == OFF
-        timed = current.timed_preset if current is not None else None
-        if timed is not None and not off and target.get("preset_mode", timed.preset) == timed.preset:
-            return self.new(target, end=dt_util.as_local(timed.end)) | {"ends_at": TIMED_PRESET}
         setting = self._runtime.settings.off_override_end if off else self._runtime.settings.manual_override_end
         unbounded = setting == NEXT_SLOT
         override = self.new(target, MAX_MANUAL_OVERRIDE if unbounded else None)

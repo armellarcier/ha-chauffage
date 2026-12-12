@@ -105,16 +105,3 @@ def test_a_vtherm_is_read_in_the_hvac_mode_it_was_asked_only_if_it_offers_it():
     assert VTHERM.asked(valve) == (None, "eco", 17.0)
     back_to_heat = valve | {"requested_state": {"hvac_mode": "heat", "target_temperature": None, "preset": "eco"}}
     assert VTHERM.asked(back_to_heat) == ("heat", "eco", 17.0)
-
-
-def test_a_vtherm_s_timed_preset_is_read_from_its_manager():
-    """VTherm publishes its timed preset in timed_preset_manager (#101): its preset and its end
-    while it lasts. Another thermostat has none, whatever it publishes."""
-    active = {"timed_preset_manager": {"is_active": True, "preset": "boost", "original_preset": "eco",
-                                       "end_time": "2026-10-12T21:30:00+02:00"}}
-    timed = VTHERM.timed_preset(State("climate.salon", "heat", active))
-    assert (timed.preset, timed.end.isoformat()) == ("boost", "2026-10-12T21:30:00+02:00")
-    over = {"timed_preset_manager": {"is_active": False, "preset": None, "end_time": None}}
-    assert VTHERM.timed_preset(State("climate.salon", "heat", over)) is None
-    assert VTHERM.timed_preset(State("climate.salon", "heat", {})) is None
-    assert GENERIC.timed_preset(State("climate.salon", "heat", active)) is None

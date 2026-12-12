@@ -15,7 +15,6 @@ from homeassistant.core import Event, EventStateChangedData, State, callback
 from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.util import dt as dt_util
 
-from ..const import TIMED_PRESET
 from ..domain.target import SETPOINT_TARGET_KEYS
 from ..domain.manual_change import NoChange, Resume, classify
 from ..domain.plan import Realign
@@ -72,9 +71,6 @@ class ManualChanges:
         if ignored(before) and not ignored(after):
             self._back_online(old, new, before)
             return
-        if before.timed_preset is not None and after.timed_preset is None and not ignored(after):
-            self._timed_preset_ended(new)
-            return
         context = new.context
         # Changes made by the schedule, or by any automation / script, are not overrides
         if runtime.gateway.is_own(context) or context.parent_id is not None:
@@ -102,19 +98,6 @@ class ManualChanges:
         why = f"back from {old.state}" if back else "thermostat ready"
         runtime = self._runtime
         runtime.entry.async_create_task(runtime.hass, runtime.scheduler.realign(new.entity_id, why), "chauffage catch up")
-
-    @callback
-    def _timed_preset_ended(self, new: State) -> None:
-        """A VTherm's timed preset ended, expired or cancelled, whoever started it (#101). VTherm
-        put back the preset it had before, over what Chauffage sent meanwhile. The override that
-        ends with the timed preset ends, and the thermostat gets its override or its slot."""
-        runtime = self._runtime
-        override = runtime.installation.overrides.get(new.entity_id)
-        if override is not None and override.get("ends_at") == TIMED_PRESET:
-            runtime.overrides.drop(new.entity_id, "expired", new.context)
-            runtime.installation.changed()
-        runtime.entry.async_create_task(runtime.hass, runtime.scheduler.realign(new.entity_id, "timed preset ended"),
-                                        "chauffage timed preset ended")
 
     @callback
     def _applied_late(self, new: State, applied: dict[str, Any]) -> None:
