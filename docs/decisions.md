@@ -190,6 +190,12 @@ future contributor might question.
 - **Thermostats unavailable or overridden are left alone**; one coming back is realigned at
   once. A command that was not delivered is sent again every minute. Commands are spaced out
   (Zigbee networks).
+- **Only when Home Assistant starts, a thermostat that does not show its override gets it
+  again** (#154). After an unclean stop, Home Assistant may restore a state from before the
+  override. A thermostat that shows its override gets nothing, and an override that ended
+  during the stop ends at the next minute. A reload of Chauffage, for example after a thermostat
+  is renamed, sends no override: an automation may have moved the thermostat away from it on
+  purpose.
 - **The schedule decides whether a thermostat is off** (#91, #96, #77). Before, a thermostat
   turned off was left alone: some integrations turn heating back on when they get a setpoint
   (Tado, evohome, Netatmo), and turned off was the only way to say "no heating". So a thermostat
