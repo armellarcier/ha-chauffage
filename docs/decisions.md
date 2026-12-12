@@ -800,6 +800,14 @@ future contributor might question.
     - **Known limit.** `last_changed` moves only when the HVAC mode changes. A thermostat that
       becomes not ready in the same HVAC mode, for example a VTherm whose `is_ready` turns false
       while it heats, gets the warning at once.
+  - **Known limit: a setpoint changed by hand on a thermostat that keeps its preset** (decided by
+    the owner on 2026-12-12). On some thermostats, a preset does not change the setpoint. An
+    example is Home Assistant's `daikin` integration: its presets only turn econo, powerful or
+    holiday on and off, and its setpoint is written apart. A setpoint changed by hand there keeps
+    the preset. The override holds the setpoint only, and the comparison wants the preset left
+    (`preset_to_leave`), so the thermostat shows the warning at once, for example "Expected 21 °C
+    · actual Eco". It is the same blind spot as #158. Not checked on a real Daikin. No rule is
+    added until a real case.
   - *Claude's proposals, to be confirmed by the owner:*
     - **A new warning appears only once Chauffage has sent what it had to.** The check, at the
       minute and when the thermostat's state changes, waits for the scheduler's lock, behind
