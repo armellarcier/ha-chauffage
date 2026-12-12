@@ -22,6 +22,8 @@ export function commands(hass) {
     // `source`: 'panel' from the panel, told in the logbook; none from a card
     setOverride: (climate, override, source?) => call({ type: 'chauffage/override/set', entity_id: climate, override, ...(source ? { source } : {}) }),
     setPaused: (climate, paused) => call({ type: 'chauffage/thermostat/set', entity_id: climate, paused }),
+    // The name chosen for a thermostat (#200): a text, entity_name pieces, or null to clear it
+    setName: (climate, name) => call({ type: 'chauffage/thermostat/name/set', entity_id: climate, name }),
     forget: (climate) => call({ type: 'chauffage/thermostat/forget', entity_id: climate }),
     // The settings of overrides, in the integration's options: { manual_override_end?, override_duration? }
     setSettings: (settings) => call({ type: 'chauffage/settings/set', ...settings }),

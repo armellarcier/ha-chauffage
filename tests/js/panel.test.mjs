@@ -482,9 +482,11 @@ describe('the Chauffage panel', () => {
     });
 
     test('the panel sorts the thermostats by the name it shows, made by Home Assistant from 2025.10 (#187)', async () => {
-      const hass = setup();
+      const data = integrationData({ weeks: WEEKS });
+      for (const climate of ['climate.salon', 'climate.bureau']) data.thermostats[climate].name = [{ type: 'area' }, { type: 'entity' }];
+      const hass = setup({ data });
       const shownAs = { Bureau: 'Zone bureau', Salon: 'Atelier salon' };
-      hass.formatEntityName = (state) => shownAs[state.attributes.friendly_name];
+      hass.formatEntityName = (state, name) => (name ? shownAs[state.attributes.friendly_name] : state.attributes.friendly_name);
       const [frame] = cards(await panel(hass, '/presets'));
       await settle();
       assert.deepEqual($$(frame, 'tr[data-climate]').map((tr) => tr.dataset.climate), ['climate.salon', 'climate.bureau']);

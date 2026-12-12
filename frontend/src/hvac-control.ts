@@ -1,7 +1,8 @@
 import { html, nothing } from 'lit';
 import { commands } from './client/commands.ts';
 import { dataSource } from './client/snapshot.ts';
-import { errorText, thermostatName, toMin } from './common.ts';
+import { errorText, toMin } from './common.ts';
+import { thermostatName } from './names.ts';
 import { modeName } from './hvac.ts';
 import { makeLocale } from './i18n/locale.ts';
 import { presetOf } from './presets.ts';

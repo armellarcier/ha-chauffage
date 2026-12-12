@@ -1232,6 +1232,19 @@ dashboards, automations, scripts and by voice without the card
   2025.10, the field in 2025.11) and the card supports 2025.1: it checks for them (the function
   on `hass`, the version for the field, which is loaded lazily and cannot be detected) and,
   before, offers a text field and shows a text name or the thermostat's own one.
+  **Amended by #200 (the owner's decision)**: without a `name`, the card called
+  `hass.formatEntityName(state)` with no pieces, and Home Assistant glued the device's name before
+  the entity's ("Vanne Camille Camille" for a climate named "Camille"). Now each thermostat can
+  get a name in the panel (the ⚙ of its page), with the same value as the cards' `name`. Every
+  view names a thermostat in one order: the card's `name` for that thermostat in that card, else
+  the name chosen in the panel, else the climate's `friendly_name`. The card never calls
+  `formatEntityName` without pieces. Pieces are made from the climate entity, not from
+  Chauffage's own *scheduled thermostat* device, so that an area or a device renamed in Home
+  Assistant follows. Before Home Assistant 2025.10, pieces that Home Assistant cannot make fall
+  to the next name. No global setting and no grouping by area: one name per thermostat is
+  enough for #200, and the order stays the same in the panel and the cards. The name field is
+  sent once the typing stops for a second, or when the dialog closes, so that a name is not sent
+  at each key (Claude's choice).
 - **`language` is only set in YAML**: the card follows the user's profile (language and
   formats), like every HA card, none of which offers that option. It also forces the more-info
   block of every card. It stays readable for the configurations that use it.

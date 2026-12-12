@@ -141,6 +141,7 @@ export const en = {
   pageSettings: 'Settings',
   readMore: 'Read more',
   settingsTitle: 'Chauffage settings',
+  thermostatNameLabel: 'Name',
   otherOptions: 'Other Chauffage options',
   overridesTitle: 'Overrides',
   overrideEndTitle: 'End of overrides',

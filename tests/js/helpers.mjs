@@ -170,6 +170,15 @@ export function fakeHass({ data, weeks, overrides, schedule, paused, planned, lo
         const revisions = Object.fromEntries(Object.keys(msg.weeks).map((c) => [c, ((msg.revisions || {})[c] ?? 0) + 1]));
         return { revision: globalRevision, revisions };
       }
+      if (msg.type === 'chauffage/thermostat/name/set' && data) {
+        // Like the integration: the name kept (none for null), and sent to the cards
+        const thermostats = { ...data.thermostats };
+        const { name, ...rest } = thermostats[msg.entity_id] || {};
+        thermostats[msg.entity_id] = msg.name == null ? rest : { ...rest, name: msg.name };
+        data = { ...data, thermostats, revision: data.revision + 1 };
+        if (listener) listener(data);
+        return null;
+      }
       if (msg.type === 'chauffage/schedules/set') {
         // Like the integration: kept ids keep their names, new schedules get an id from their name
         const names = Object.fromEntries((data || integrationData()).schedules.map((s) => [s.id, s.name]));
