@@ -70,6 +70,15 @@ describe('a thermostat that does not follow its schedule', () => {
     assert.equal(mark(card), 'hors-gel central');
   });
 
+  test('a VTherm in a timed preset says so, and until when', async () => {
+    const hass = setup({ thermostats: notFollowing({ preset: 'eco', expected: { preset_mode: 'eco' }, cause: 'timed_preset',
+      until: '2026-10-12T23:00:00.412345+02:00', actual: { hvac_mode: 'heat', preset_mode: 'boost', temperature: 22 } }) });
+    assert.equal(text($(await thermostatCard(hass), '.tc-state')), 'Temporaire jusqu\'à 23:00 · prévu Éco · réel Boost');
+    const card = await cardOf(hass, { show: ['climate.salon', 'climate.atelier'] });
+    await openThermostatsMenu(card);
+    assert.equal(mark(card), 'temporaire');
+  });
+
   test('an air conditioner in another HVAC mode: the HVAC modes say the difference', async () => {
     const hass = setup({ thermostats: notFollowing({ preset: 'comfort', expected: { hvac_mode: 'cool', preset_mode: 'comfort' },
       actual: { hvac_mode: 'heat', preset_mode: 'comfort', temperature: 25 } }) });

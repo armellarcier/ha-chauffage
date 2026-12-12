@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from datetime import datetime
 from typing import Any
 
 from homeassistant.core import State
 
 from ..domain.thermostat import is_manual_preset, preset_value, temperature_value
+from ..domain.timeline import parse_datetime
 from .generic import GenericReader
 
 # VTherm's central mode in which it refuses every preset but frost (CENTRAL_MODE_FROST_PROTECTION)
@@ -59,6 +61,12 @@ class VThermReader(GenericReader):
         if in_central_frost(state.attributes):
             return "central_frost"
         return super().cause(state) or ("timed_preset" if in_timed_preset(state.attributes) else None)
+
+    def until(self, state: State) -> datetime | None:
+        """The end of its timed preset, while the timed preset is the cause (#101)."""
+        if self.cause(state) != "timed_preset":
+            return None
+        return parse_datetime(state.attributes["timed_preset_manager"].get("end_time"))
 
 
 def in_central_frost(attributes: Mapping[str, Any]) -> bool:

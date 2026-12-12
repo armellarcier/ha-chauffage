@@ -34,9 +34,9 @@ the Chauffage device. For example, an automation can choose *Until the next slot
 holidays.
 
 **A timed preset of a Versatile Thermostat is not an override.** For example, you start a
-30-minute boost from the VTherm card. Chauffage leaves the thermostat alone during the boost.
-When the boost ends, the thermostat gets its slot, or the override it had before. To stop a
-boost early, cancel it from the VTherm card.
+30-minute boost from the VTherm card. Chauffage leaves the thermostat alone during the boost,
+and the card says until when. When the boost ends, the thermostat gets its slot, or the
+override it had before. To stop a boost early, cancel it from the VTherm card.
 
 ## Keep a change longer
 

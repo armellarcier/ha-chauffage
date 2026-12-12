@@ -37,9 +37,9 @@ créneau* pendant les vacances.
 
 **Un préréglage temporisé d'un Versatile Thermostat n'est pas une dérogation.** Par exemple,
 vous lancez un boost de 30 minutes depuis la carte de VTherm. Chauffage laisse le thermostat
-tranquille pendant le boost. À la fin du boost, le thermostat retrouve son créneau, ou la
-dérogation qu'il avait avant. Pour arrêter un boost plus tôt, annulez-le depuis la carte de
-VTherm.
+tranquille pendant le boost, et la carte dit jusqu'à quand. À la fin du boost, le thermostat
+retrouve son créneau, ou la dérogation qu'il avait avant. Pour arrêter un boost plus tôt,
+annulez-le depuis la carte de VTherm.
 
 ## Garder un changement plus longtemps
 
