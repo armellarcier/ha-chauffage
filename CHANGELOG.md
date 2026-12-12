@@ -18,6 +18,10 @@ Each entry says whether the release **migrates stored data** and what to do when
   preset it had before the boost, and the room could keep it until the next slot. *Resume the
   schedule* now also cancels the timed preset. No stored data is migrated. Thanks to @arno0392,
   whose #197 found these cases and the fix.
+- **An override comes back after an unclean restart (#154).** If Home Assistant stops without a
+  clean shutdown, a thermostat can come back with its state from before the override. When Home
+  Assistant starts, Chauffage now sends the override again to such a thermostat. A thermostat
+  that still shows its override gets nothing. Reloading Chauffage sends no override again.
 - **A VTherm gets its slot when its central mode leaves frost protection** (#103). In central
   frost protection, Versatile Thermostat refuses every preset but *frost*, without an error. A
   slot that started then was lost: back in *Auto*, the VTherm went back to its old preset until
