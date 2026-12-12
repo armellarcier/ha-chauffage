@@ -26,8 +26,13 @@ thermostat, dans l'onglet *Préréglages* du panneau.
 
 **Le préréglage propre d'un thermostat peut garder l'ancienne consigne.** Sur une Daikin, par
 exemple, *eco* et *boost* ne règlent pas de température. Le *Boost* de Chauffage garde alors la
-consigne qu'avait l'appareil, et pas 22 °C. Pour avoir 22 °C, saisissez une température dans la
-case de ce thermostat, dans l'onglet *Préréglages*.
+consigne qu'avait l'appareil, et pas 22 °C. La carte peut aussi afficher cette ancienne consigne
+comme la température du *Boost* sur ce thermostat.
+
+Pour avoir 22 °C, saisissez une température dans la case de ce thermostat, dans l'onglet
+*Préréglages*. Chauffage envoie alors 22 °C au lieu du préréglage `boost` du thermostat, et la
+carte affiche 22 °C. Sur une climatisation qui climatise aussi, saisissez la température en clim
+dans la même case.
 
 **Un préréglage ne sert que dans les modes HVAC où il a une température.** Un thermostat peut
 utiliser un préréglage en *Chauffe* si le préréglage a une température en chauffe, et en *Clim*

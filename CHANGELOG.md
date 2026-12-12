@@ -18,6 +18,34 @@ Each entry says whether the release **migrates stored data** and what to do when
   protection. When the central mode changes, Chauffage sends the VTherm its slot or its
   override.
 
+## [0.12.1] - 2026-12-12
+
+**Three fixes: the browser's back button on a thermostat's page, the preset names in the
+logbook, and the option *Use the thermostats' presets*.** No stored data is migrated.
+
+### Upgrading
+
+**From 0.12.0:** update from HACS, then restart Home Assistant and reload the page.
+
+**From 0.11.x:** follow the upgrade steps of 0.12.0, below.
+
+To go back to 0.12.0, reinstall it from HACS. You need no backup.
+
+### Fixed
+
+- **The browser's back button on a thermostat's page with weeks not saved yet asks first** (#153).
+  The save bar asks you to stay, leave without saving, or save and leave, as for the links of the
+  page. Before, the page stayed without asking, and *Save* then failed with "not a climate
+  entity".
+- **The logbook names Chauffage's preset when you change a thermostat's preset by hand** (#155).
+  For example, the logbook says "Boost", the name of your Chauffage preset, rather than the
+  thermostat's own `boost`. An override from the card or a service already did.
+- **Changing *Use the thermostats' presets* reaches the thermostats at once** (#156). Before,
+  the thermostats kept the old kind of target until their next slot. For example, a Versatile
+  Thermostat stayed on its preset after you turned the option off. Now Chauffage sends every
+  thermostat its slot as soon as you save the option. A thermostat with an override keeps its
+  override until it ends. Changing another option still sends nothing to the thermostats.
+
 ## [0.12.0] - 2026-12-12
 
 **A shorter header for the schedule card, a view of one day, and a name for each thermostat.**
