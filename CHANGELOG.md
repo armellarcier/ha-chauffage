@@ -18,6 +18,11 @@ Each entry says whether the release **migrates stored data** and what to do when
 - **The logbook names Chauffage's preset when you change a thermostat's preset by hand** (#155).
   For example, the logbook says "Boost", the name of your Chauffage preset, rather than the
   thermostat's own `boost`. An override from the card or a service already did.
+- **Changing *Use the thermostats' presets* reaches the thermostats at once** (#156). Before,
+  the thermostats kept the old kind of target until their next slot. For example, a Versatile
+  Thermostat stayed on its preset after you turned the option off. Now Chauffage sends every
+  thermostat its slot as soon as you save the option. A thermostat with an override keeps its
+  override until it ends. Changing another option still sends nothing to the thermostats.
 
 ## [0.12.0] - 2026-12-12
 
