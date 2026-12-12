@@ -31,6 +31,10 @@ thermostats Chauffage controls, for example three. Then click *Schedule 3 thermo
 Add the card to a dashboard: *Add card* → **Heating schedules**. In the card's visual editor,
 choose the thermostats and their names.
 
+A thermostat's name in a card is optional. Without a name, the card shows the name chosen in the
+panel, or else the thermostat's own name in Home Assistant. See
+[Name a thermostat](panel.md#name-a-thermostat).
+
 You can also write the card in YAML:
 
 ```yaml
