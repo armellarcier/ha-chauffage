@@ -214,6 +214,17 @@ async def test_an_override_the_thermostat_still_holds_after_a_restart_is_not_sen
     assert "climate.salon" in bench.overrides()
 
 
+async def test_an_override_that_ended_while_home_assistant_was_down_is_not_sent_again(bench: Bench):
+    if bench.kind == "vtherm":
+        bench.versatile_thermostat("climate.salon")
+    await start(bench, "10:00")
+    before = bench.hass.states.get("climate.salon")  # eco, the slot
+    await override_to_comfort(bench)
+    bench.freezer.move_to(dt_util.utcnow() + timedelta(minutes=90))  # down past the override's end
+    await restart_now(bench, before.state, dict(before.attributes))
+    assert bench.applied() == {}
+
+
 async def test_a_thermostat_still_starting_gets_the_slot_that_started_meanwhile_once_ready(bench: Bench):
     """Its override expired and a new slot started while it was starting: it gets the new slot."""
     await restart(bench, "heat", {"friendly_name": "Salon"})

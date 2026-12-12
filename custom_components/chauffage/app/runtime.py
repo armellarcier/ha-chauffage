@@ -15,6 +15,7 @@ its own (not manual changes).
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Callable
 from datetime import datetime
 from typing import Any
@@ -25,9 +26,10 @@ from homeassistant.core import CoreState, Event, HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.event import async_track_time_change
+from homeassistant.util import dt as dt_util
 
 from ..const import TICK
-from ..domain.plan import Forced
+from ..domain.plan import Forced, ended_overrides
 from ..history import TemperatureHistory
 from ..store import ChauffageStore
 from ..storage.installation import Installation
@@ -104,7 +106,12 @@ class ChauffageRuntime:
         await self.rules.follow()
         await self.scheduler.apply(Forced("Home Assistant started"))
         # Home Assistant may restore a state from before the override, after an unclean stop (#154)
-        for entity_id in [e for e in self.installation.active if e in self.installation.overrides]:
+        # (one that ended meanwhile ends at the next minute)
+        ended = ended_overrides(self.installation.overrides, dt_util.now())
+        overridden = [e for e in self.installation.active if e in self.installation.overrides and e not in ended]
+        for i, entity_id in enumerate(overridden):
+            if i:
+                await asyncio.sleep(self.pause)  # commands spaced out (Zigbee networks)
             await self.scheduler.realign(entity_id, "Home Assistant started")
 
     @callback

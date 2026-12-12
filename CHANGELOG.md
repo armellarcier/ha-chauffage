@@ -15,7 +15,6 @@ Each entry says whether the release **migrates stored data** and what to do when
   The save bar asks you to stay, leave without saving, or save and leave, as for the links of the
   page. Before, the page stayed without asking, and *Save* then failed with "not a climate
   entity".
-
 - **An override comes back after an unclean restart (#154).** If Home Assistant stops without a
   clean shutdown, a thermostat can come back with its state from before the override. At start,
   Chauffage now sends the override again to such a thermostat. A thermostat that still shows its
