@@ -136,3 +136,38 @@ async def test_a_renamed_thermostat_keeps_its_name(bench: Bench, ws_client):
     bench.thermostat("climate.sejour", "eco")
     await bench.hass.async_block_till_done()
     assert name_of(bench, "climate.sejour") == PIECES
+
+
+async def name_every_thermostat(bench: Bench, ws_client, name) -> dict:
+    client = await ws_client(bench.hass)
+    await client.send_json_auto_id({"type": "chauffage/thermostat/name/set", "name": name})
+    reply = await client.receive_json()
+    await bench.hass.async_block_till_done()
+    return reply
+
+
+async def test_a_name_is_copied_to_every_thermostat(bench: Bench, ws_client):
+    """Apply to all thermostats: the same pieces for every scheduled thermostat, in one change."""
+    await start(bench)
+    await set_name(bench, ws_client, "Salon du bas")
+    reply = await name_every_thermostat(bench, ws_client, PIECES)
+    assert reply["success"], reply
+    assert name_of(bench, SALON) == name_of(bench, CUISINE) == PIECES
+    stored = (await bench.stored())["thermostats"]
+    assert stored[SALON]["name"] == stored[CUISINE]["name"] == PIECES
+
+
+async def test_a_copied_name_stays_each_thermostat_s_own(bench: Bench, ws_client):
+    """A copy, not a rule: a thermostat renamed afterwards changes alone."""
+    await start(bench)
+    await name_every_thermostat(bench, ws_client, PIECES)
+    await set_name(bench, ws_client, "Salon du bas")
+    assert name_of(bench, SALON) == "Salon du bas"
+    assert name_of(bench, CUISINE) == PIECES
+
+
+async def test_an_invalid_name_is_copied_to_no_thermostat(bench: Bench, ws_client):
+    await start(bench)
+    reply = await name_every_thermostat(bench, ws_client, [{"type": "room"}])
+    assert reply["error"]["code"] == "invalid_format", reply
+    assert name_of(bench, SALON) is None and name_of(bench, CUISINE) is None

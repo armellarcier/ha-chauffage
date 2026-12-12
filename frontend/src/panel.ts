@@ -12,7 +12,7 @@ import { linksByKeyboard, roundDurationText } from './fields.ts';
 import { hvacIconTemplate, slotModesOf } from './hvac.ts';
 import { makeLocale } from './i18n/locale.ts';
 import { deviceNamedLink, navigate, openDevice, openMoreInfo, openPanel, panelName, panelPath, placements, placesTemplate, thermostatDevices } from './links.ts';
-import { DOC_OFF_BY_HAND, LS_NEW_ACCESS, LS_NEW_OFF, LS_NEW_SETTING, openSettings, seenNewOff, seenNewSetting } from './settings-dialog.ts';
+import { DOC_NAMES, DOC_OFF_BY_HAND, LS_NEW_ACCESS, LS_NEW_NAME, LS_NEW_OFF, LS_NEW_SETTING, openSettings, seenNewName, seenNewOff, seenNewSetting } from './settings-dialog.ts';
 import { BADGE_STYLE, LINK_STYLE } from './styles.ts';
 import { VERSION } from './version.ts';
 
@@ -105,8 +105,9 @@ const PANEL_CSS = `
   .next-head { display:flex; align-items:center; gap:8px; }
   .next-head h2 { flex:1; margin:8px 0; }
   .next-steps ul { margin:4px 0; padding-left:20px; line-height:1.6; }
-  .notice.new-off { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; }
-  .notice.new-off > span:first-child { flex:1 1 200px; }
+  .notice.new-off, .notice.new-name { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; }
+  .notice.new-off > span:first-child, .notice.new-name > span:first-child { flex:1 1 200px; }
+  .notice .inline-icon { --mdc-icon-size:16px; vertical-align:text-bottom; }
   .notice-btns { display:flex; flex-wrap:wrap; gap:8px; margin-left:auto; }
   .next-steps li > div { margin:4px 0 8px; }
   .crumbs { display:flex; align-items:baseline; gap:8px; min-width:0; }
@@ -501,8 +502,10 @@ export class ChauffagePanel extends LitElement {
     let shown = false;
     let notice = false;
     let setting = false;
+    let names = false;
     try {
       shown = localStorage.getItem(LS_NEXT_STEPS) === 'pending';
+      names = localStorage.getItem(LS_NEW_NAME) !== 'seen';
       notice = localStorage.getItem(LS_NEW_OFF) !== 'seen';
       // Admins are told of the access level (#99), in place of the settings of overrides
       setting = localStorage.getItem(src.admin ? LS_NEW_ACCESS : LS_NEW_SETTING) !== 'seen';
@@ -518,7 +521,13 @@ export class ChauffagePanel extends LitElement {
     // The new off notice names the setting that keeps a thermostat off (#159), and opens it for who
     // may change the settings
     const [before, after] = t('newOffNotice', { setting: '\u0001' }).split('\u0001');
-    return html`${notice ? html`<div class="notice new-off"><span>${before}<em>${t('hvacControlTitle')}</em>${after}
+    const lang = makeLocale(this.hass).lang;
+    // The names (#200): told once, with the way to rename a thermostat (its ⋮ menu)
+    const [nameBefore, nameAfter] = t('newNameNotice', { menu: '\u0001' }).split('\u0001');
+    const namesNotice = names ? html`<div class="notice new-name"><span>${nameBefore}<ha-icon class="inline-icon" icon="mdi:dots-vertical"></ha-icon>${nameAfter}
+            <a href=${DOC_NAMES[lang] || DOC_NAMES.en} target="_blank" rel="noopener">${t('readMore')}</a></span>
+            <span class="notice-btns"><button class="btn" data-close-new-name>${t('nextClose')}</button></span></div>` : nothing;
+    return html`${namesNotice}${notice ?html`<div class="notice new-off"><span>${before}<em>${t('hvacControlTitle')}</em>${after}
             <a href=${DOC_OFF_BY_HAND[makeLocale(this.hass).lang] || DOC_OFF_BY_HAND.en} target="_blank" rel="noopener">${t('readMore')}</a></span>
             <span class="notice-btns">${src.editable ? html`<button class="btn" data-open-settings="hvac">${t('pageSettings')}</button>` : nothing}
             <button class="btn" data-close-notice>${t('nextClose')}</button></span></div>` : nothing}${
@@ -675,7 +684,7 @@ export class ChauffagePanel extends LitElement {
       this.requestUpdate();
       return undefined;
     }
-    const el = e.target.closest('[data-page-menu], [data-forget], [data-forget-confirm], [data-forget-cancel], [data-leave-stay], [data-leave-discard], [data-leave-save], [data-sheet-save], [data-sheet-cancel], [data-copy-menu], [data-copy-to], [data-week-hvac], [data-more-info], [data-navigate], [data-device], [data-pause], [data-group-days], [data-history], [data-start], [data-close-next], [data-close-notice], [data-close-new-setting], [data-open-settings], [data-thermostat-settings]');
+    const el = e.target.closest('[data-page-menu], [data-forget], [data-forget-confirm], [data-forget-cancel], [data-leave-stay], [data-leave-discard], [data-leave-save], [data-sheet-save], [data-sheet-cancel], [data-copy-menu], [data-copy-to], [data-week-hvac], [data-more-info], [data-navigate], [data-device], [data-pause], [data-group-days], [data-history], [data-start], [data-close-next], [data-close-notice], [data-close-new-name], [data-close-new-setting], [data-open-settings], [data-thermostat-settings]');
     if (!el || !this.renderRoot.contains(el)) return undefined;
     e.preventDefault();
     const ds = el.dataset;
@@ -773,6 +782,10 @@ export class ChauffagePanel extends LitElement {
         seenNewOff();
         return undefined;
       }
+      if ('closeNewName' in ds) {
+        seenNewName();
+        return undefined;
+      }
       if ('closeNewSetting' in ds) {
         seenNewSetting(this.hass);
         return undefined;
@@ -788,6 +801,7 @@ export class ChauffagePanel extends LitElement {
         if (!climates.length) return undefined;
         try { localStorage.setItem(LS_NEXT_STEPS, 'pending'); } catch (err) { /* ignore */ }
         seenNewOff(); // a new user has nothing to upgrade from
+        seenNewName();
         seenNewSetting(this.hass); // the next steps say it
         await commands(this.hass).saveWeeks(Object.fromEntries(climates.map((c) => [c, {}])),
           Object.fromEntries(climates.map((c) => [c, null])));

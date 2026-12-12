@@ -24,6 +24,8 @@ export function commands(hass) {
     setPaused: (climate, paused) => call({ type: 'chauffage/thermostat/set', entity_id: climate, paused }),
     // The name chosen for a thermostat (#200): a text, entity_name pieces, or null to clear it
     setName: (climate, name) => call({ type: 'chauffage/thermostat/name/set', entity_id: climate, name }),
+    // The same name copied to every scheduled thermostat (#200)
+    setNameOfAll: (name) => call({ type: 'chauffage/thermostat/name/set', name }),
     forget: (climate) => call({ type: 'chauffage/thermostat/forget', entity_id: climate }),
     // The settings of overrides, in the integration's options: { manual_override_end?, override_duration? }
     setSettings: (settings) => call({ type: 'chauffage/settings/set', ...settings }),

@@ -241,3 +241,85 @@ describe('choosing a name in the thermostat\'s settings', () => {
     assert.ok($(manager.dialog('chauffage-settings-dialog'), '.name-settings ha-form'));
   });
 });
+
+describe('naming every thermostat at once', () => {
+  beforeEach(() => mock.timers.enable({ apis: ['setTimeout'] }));
+  afterEach(() => mock.timers.reset());
+
+  const calls = (hass) => hass.events.filter((m) => m.type === 'chauffage/thermostat/name/set');
+  const dialog = async (hass, climate = 'climate.salon') => {
+    const el = document.createElement('chauffage-settings-dialog');
+    document.body.appendChild(el);
+    el.hass = hass;
+    el.showDialog({ thermostat: climate });
+    await settle();
+    return el;
+  };
+
+  test('Appliquer à tous les thermostats is offered for a name made of pieces, not for a text', async () => {
+    const text_ = await dialog(withFormat(fakeHass({ data: named({ 'climate.salon': 'Séjour' }) })));
+    assert.equal($(text_, '[data-name-all]'), null);
+    cleanup();
+    const pieces = await dialog(withFormat(fakeHass({ data: named({ 'climate.salon': PIECES }) })));
+    assert.equal(text($(pieces, '[data-name-all]')), 'Appliquer à tous les thermostats');
+  });
+
+  test('without another name chosen, the pieces are copied to every thermostat at once', async () => {
+    const hass = withFormat(fakeHass({ data: named({ 'climate.salon': PIECES }) }));
+    const el = await dialog(hass);
+    $(el, '[data-name-all]').click(); await settle(); await settle();
+    assert.deepEqual(calls(hass), [{ type: 'chauffage/thermostat/name/set', name: PIECES }]);
+    assert.equal($(el, '.hvac-ask'), null);
+  });
+
+  test('the thermostats whose chosen name would change are listed first; Annuler changes nothing, Appliquer copies', async () => {
+    const hass = withFormat(fakeHass({ data: named({ 'climate.salon': PIECES, 'climate.bureau': 'Labo' }) }));
+    const el = await dialog(hass);
+    $(el, '[data-name-all]').click(); await settle();
+    assert.match(text($(el, '.hvac-ask')), /Ces thermostats changent de nom :.*Labo → Étage Bureau/);
+    assert.equal(calls(hass).length, 0);
+    [...el.renderRoot.querySelectorAll('.hvac-ask .btn')].find((b) => text(b) === 'Annuler').click(); await settle();
+    assert.equal($(el, '.hvac-ask'), null);
+    assert.equal(calls(hass).length, 0);
+    $(el, '[data-name-all]').click(); await settle();
+    $(el, '[data-name-all-confirm]').click(); await settle(); await settle();
+    assert.deepEqual(calls(hass), [{ type: 'chauffage/thermostat/name/set', name: PIECES }]);
+    assert.equal($(el, '.hvac-ask'), null);
+  });
+
+  test('a user who may not set up Chauffage is not offered to name every thermostat', async () => {
+    const hass = withFormat(fakeHass({ data: { ...named({ 'climate.salon': PIECES }), access_level: 'plan' } }));
+    hass.user = { is_admin: false };
+    const el = await dialog(hass);
+    assert.equal($(el, '[data-name-all]'), null);
+  });
+});
+
+describe('renaming from the Thermostats tab', () => {
+  test('a row\'s ⋮ menu has Renommer, which opens the thermostat\'s settings at its name', async () => {
+    const hass = fakeHass({ data: named({}) });
+    const manager = fakeDialogManager(hass);
+    hass.panels = { chauffage: { url_path: 'chauffage', title: 'Chauffage' } };
+    window.history.replaceState(null, '', '/chauffage/thermostats');
+    const el = document.createElement('chauffage-panel');
+    document.body.appendChild(el);
+    el.hass = hass;
+    el.panel = hass.panels.chauffage;
+    el.route = { prefix: '/chauffage', path: '/thermostats' };
+    await drawn(el); await settle(); await settle();
+    const view = $(el, 'chauffage-view-frame');
+    const inner = (root, sel) => {
+      for (const n of [root, ...root.shadowRoot.querySelectorAll('*')]) {
+        const found = n.shadowRoot && n.shadowRoot.querySelector(sel);
+        if (found) return found;
+      }
+      return null;
+    };
+    inner(view, '[data-act="thermostat-more"][data-climate="climate.salon"]').click(); await settle();
+    const rename = inner(view, '.th-menu [data-act="thermostat-rename"]');
+    assert.equal(text(rename), 'Renommer');
+    rename.click(); await settle(); await settle();
+    assert.deepEqual(manager.shown.map((d) => [d.dialogTag, d.dialogParams.section, d.dialogParams.thermostat]),
+      [['chauffage-settings-dialog', 'name', 'climate.salon']]);
+  });
+});

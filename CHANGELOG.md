@@ -11,10 +11,11 @@ Each entry says whether the release **migrates stored data** and what to do when
 
 ### Added
 
-- **Name a thermostat in the panel** (#200). Open the thermostat's page, then its ⚙, and type a
-  name. The panel and every card show this name. From Home Assistant 2025.11, the name can also
-  be made of pieces, for example the area and then the entity. A card's own `name` for a
-  thermostat still comes first, in that card. See
+- **Name a thermostat in the panel** (#200). In the *Thermostats* tab, open the thermostat's ⋮
+  menu, then *Rename*, and type a name. The panel and every card show this name. From Home
+  Assistant 2025.11, the name can also be made of pieces, for example the area and then the
+  entity. *Apply to all thermostats* gives every thermostat the same pieces. A card's own `name`
+  for a thermostat still comes first, in that card. See
   [Name a thermostat](docs/panel.md#name-a-thermostat).
 
 ### Fixed

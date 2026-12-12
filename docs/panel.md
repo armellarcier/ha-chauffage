@@ -45,11 +45,17 @@ the HVAC mode*, whether Chauffage turns this thermostat on and off. See
 Chauffage shows each thermostat with the thermostat's own name in Home Assistant. To show
 another name in the panel and in every card, give the thermostat a name in Chauffage:
 
-1. Open the thermostat's page, then its ⚙.
+1. In the *Thermostats* tab, open the thermostat's ⋮ menu, then *Rename*. You can also open
+   the thermostat's page, then its ⚙.
 2. Type the name in *Name*.
 
 From Home Assistant 2025.11, the *Name* field also builds a name from pieces, for example the
 area and then the entity. The name then follows the area when you rename the area.
+
+**Name every thermostat the same way.** Once the name is made of pieces, click *Apply to all
+thermostats*. Every thermostat gets the same pieces, for example its own area and then its own
+entity. Chauffage first lists the thermostats whose name changes. Each thermostat keeps the name
+as its own: you can still rename one thermostat afterwards.
 
 To show the thermostat's own name again, empty the field.
 

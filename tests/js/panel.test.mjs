@@ -392,6 +392,38 @@ describe('the Chauffage panel', () => {
     });
   });
 
+  describe('telling existing users about the names (#200)', () => {
+    test('the Thermostats tab says once that a thermostat can be named, from its ⋮ menu, with a link to the docs in the user\'s language', async () => {
+      const el = await panel(setup(), '/thermostats');
+      assert.match(text($(el, '.notice.new-name')), /^Nouveau : donnez à chaque thermostat le nom que vous voulez, par exemple sa pièce puis son nom\. Ouvrez son menu\s*, puis Renommer\./);
+      assert.equal($(el, '.new-name ha-icon').getAttribute('icon'), 'mdi:dots-vertical');
+      assert.match($(el, '.new-name a').href, /\/docs\/panel\.fr\.md#nommer-un-thermostat$/);
+      el.remove();
+      const en = await panel(setup({ locale: { language: 'en' } }), '/thermostats');
+      assert.match($(en, '.new-name a').href, /\/docs\/panel\.md#name-a-thermostat$/);
+    });
+
+    test('closed, it stays closed on this browser, and the other notices stay', async () => {
+      const el = await panel(setup(), '/thermostats');
+      $(el, '.new-name [data-close-new-name]').click(); await settle();
+      assert.equal($(el, '.new-name'), null);
+      assert.ok($(el, '.new-off'));
+      el.remove();
+      assert.equal($(await panel(setup(), '/thermostats'), '.new-name'), null);
+    });
+
+    test('a new user gets the next steps instead', async () => {
+      const hass = setup({ weeks: {} });
+      const el = await panel(hass, '/thermostats');
+      const box = $(el, '.welcome input[data-pick="climate.salon"]');
+      box.checked = true;
+      box.dispatchEvent(new Event('change', { bubbles: true })); await settle();
+      $(el, '[data-start]').click(); await settle();
+      hass.push(integrationData({ weeks: { 'climate.salon': { Normal: WEEK } } })); await settle();
+      assert.equal($(el, '.new-name'), null);
+    });
+  });
+
   describe('telling existing users about the new setting (#83)', () => {
     test('the Thermostats tab says once: new, choose how long a setpoint changed by hand lasts; its link opens the settings', async () => {
       // A user with Set up, who is not an admin: an admin is told of the access level instead (#99)

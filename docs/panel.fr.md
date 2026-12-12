@@ -49,11 +49,18 @@ Voir [Allumer et éteindre les pièces vous-même](overrides.fr.md#allumer-et-é
 Chauffage affiche chaque thermostat avec le nom que Home Assistant lui donne. Pour afficher un
 autre nom dans le panneau et dans toutes les cartes, nommez le thermostat dans Chauffage :
 
-1. Ouvrez la page du thermostat, puis son bouton ⚙.
+1. Dans l'onglet *Thermostats*, ouvrez le menu ⋮ du thermostat, puis *Renommer*. Vous pouvez
+   aussi ouvrir la page du thermostat, puis son bouton ⚙.
 2. Tapez le nom dans *Nom*.
 
 À partir de Home Assistant 2025.11, le champ *Nom* compose aussi un nom à partir de morceaux,
 par exemple la pièce puis l'entité. Si vous renommez la pièce, le nom suit.
+
+**Nommer tous les thermostats de la même façon.** Une fois le nom composé de morceaux, cliquez
+sur *Appliquer à tous les thermostats*. Chaque thermostat reçoit les mêmes morceaux, par exemple
+sa propre pièce puis sa propre entité. Chauffage liste d'abord les thermostats qui changent de
+nom. Chaque thermostat garde ce nom comme le sien : vous pouvez encore en renommer un seul
+ensuite.
 
 Pour revenir au nom du thermostat dans Home Assistant, videz le champ.
 

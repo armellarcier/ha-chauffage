@@ -172,9 +172,12 @@ export function fakeHass({ data, weeks, overrides, schedule, paused, planned, lo
       }
       if (msg.type === 'chauffage/thermostat/name/set' && data) {
         // Like the integration: the name kept (none for null), and sent to the cards
+        // Without a thermostat: the name copied to every scheduled thermostat
         const thermostats = { ...data.thermostats };
-        const { name, ...rest } = thermostats[msg.entity_id] || {};
-        thermostats[msg.entity_id] = msg.name == null ? rest : { ...rest, name: msg.name };
+        for (const climate of msg.entity_id ? [msg.entity_id] : Object.keys(thermostats)) {
+          const { name, ...rest } = thermostats[climate] || {};
+          thermostats[climate] = msg.name == null ? rest : { ...rest, name: msg.name };
+        }
         data = { ...data, thermostats };
         if (listener) listener(data);
         return null;

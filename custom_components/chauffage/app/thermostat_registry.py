@@ -62,12 +62,15 @@ class ThermostatRegistry:
             self._runtime.learner.learn(self._runtime.hass.states.get(entity_id))
             await self._runtime.scheduler.apply(Realign(frozenset({entity_id}), "resumed after a pause"))
 
-    async def set_name(self, entity_id: str, raw: Any) -> None:
+    async def set_name(self, entity_id: str | None, raw: Any) -> None:
         """The name chosen in the panel (#200), shown by the cards that give the thermostat none.
-        None, a blank text or no piece: the climate's own name again."""
-        if entity_id not in self._runtime.installation.scheduled:
+        None, a blank text or no piece: the climate's own name again. No thermostat: the same
+        name copied to every scheduled thermostat, which each keep it as their own."""
+        if entity_id is not None and entity_id not in self._runtime.installation.scheduled:
             raise InvalidData(f"not scheduled: {entity_id}")
-        self._runtime.installation.set_name(entity_id, schema.thermostat_name(raw))
+        name = schema.thermostat_name(raw)
+        for climate in ([entity_id] if entity_id is not None else list(self._runtime.installation.scheduled)):
+            self._runtime.installation.set_name(climate, name)
         self._runtime.installation.changed()
 
     async def forget(self, entity_id: str) -> None:

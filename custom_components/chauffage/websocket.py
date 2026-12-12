@@ -43,7 +43,8 @@ chauffage/thermostat/set     {entity_id, paused}: pause (kept, not controlled) o
 chauffage/thermostat/name/set {entity_id, name}: the name of a scheduled thermostat, chosen in
                              the panel (#200): a text, or pieces as Home Assistant's
                              `entity_name` selector gives them; null, "" or [] clears it.
-                             `thermostats` gives it as `name`, null without one
+                             `thermostats` gives it as `name`, null without one. Without
+                             entity_id, the name is copied to every scheduled thermostat
 chauffage/thermostat/forget  {entity_id}: no longer scheduled, its data dropped
 chauffage/settings/set       {manual_override_end?, off_override_end?, override_duration?, access_level?}: the settings
                              of overrides, in the integration's options (as the options flow and
@@ -350,14 +351,14 @@ async def ws_set_thermostat(hass: HomeAssistant, connection: websocket_api.Activ
 
 @websocket_api.websocket_command({
     vol.Required("type"): "chauffage/thermostat/name/set",
-    vol.Required("entity_id"): str,
+    vol.Optional("entity_id"): str,
     vol.Required("name"): vol.Any(None, str, dict, list),
 })
-@require_access(_thermostat(SET_UP))
+@require_access(lambda runtime, msg: (_thermostat if "entity_id" in msg else _every_thermostat)(SET_UP)(runtime, msg))
 @websocket_api.async_response
 async def ws_set_thermostat_name(hass: HomeAssistant, connection: websocket_api.ActiveConnection,
                                  msg: dict[str, Any]) -> None:
-    await _run(hass, connection, msg, lambda runtime: runtime.registry.set_name(msg["entity_id"], msg["name"]))
+    await _run(hass, connection, msg, lambda runtime: runtime.registry.set_name(msg.get("entity_id"), msg["name"]))
 
 
 @websocket_api.websocket_command({vol.Required("type"): "chauffage/thermostat/forget", vol.Required("entity_id"): str})
