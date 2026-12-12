@@ -87,8 +87,8 @@ class SnapshotBuilder:
             "schedules": self._runtime.installation.schedules,
             "active_schedule": self._runtime.installation.active_schedule,
             "presets": self._runtime.installation.presets,
-            # cause: why a VTherm protects itself ("window", "auto_start_stop"), None otherwise: the
-            # card shows no mode button then, paused or not
+            # cause: why a VTherm protects itself or is left alone ("window", "central_frost"…), None
+            # otherwise: the card shows no mode button on it while it is off, paused or not
             # not_following: None while it follows its schedule, else what it does instead and why
             # (#118, Following.of): the card does not compare it with its slot itself
             # own_settings: the fan and the vanes it gets back from a slot that sets none

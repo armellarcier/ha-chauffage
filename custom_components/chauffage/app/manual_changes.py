@@ -60,10 +60,9 @@ class ManualChanges:
     @callback
     def state_changed(self, event: Event[EventStateChangedData]) -> None:
         self._state_changed(event)
-        # Whether it follows its schedule, once what the change starts (a command sent again) is sent
-        runtime = self._runtime
-        runtime.entry.async_create_task(runtime.hass, runtime.following.check([event.data["entity_id"]]),
-                                        "chauffage following")
+        # Whether it still follows its schedule: a warning is updated or ended now, and a new one
+        # waits for the check of the minute, once the commands on their way are sent (#118)
+        self._runtime.following.refresh([event.data["entity_id"]])
 
     @callback
     def _state_changed(self, event: Event[EventStateChangedData]) -> None:

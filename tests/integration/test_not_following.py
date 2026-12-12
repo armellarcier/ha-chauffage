@@ -56,6 +56,7 @@ async def test_a_thermostat_changed_by_an_automation_does_not_follow_its_schedul
     await start(bench)
     await bench.thermostat_applies("climate.salon", "eco")
     assert bench.overrides() == {}
+    await bench.advance(1)  # a new warning comes with the check of the minute
     value = not_following(bench)
     assert value["preset"] == "comfort"
     assert value["cause"] is None
@@ -101,6 +102,7 @@ async def test_a_thermostat_follows_its_override_rather_than_its_slot(bench: Ben
     # An automation moves it away from its override
     bench.thermostat("climate.salon", MANUAL_PRESET[bench.kind], 18, context=CTX_AUTOMATION)
     await bench.hass.async_block_till_done()
+    await bench.advance(1)  # a new warning comes with the check of the minute
     value = not_following(bench)
     assert value["expected"]["temperature"] == 21
     assert value["actual"]["temperature"] == 18
@@ -189,6 +191,7 @@ async def test_a_vtherm_with_its_window_open_does_not_follow_its_schedule_and_sa
                      specific_states={"hvac_off_reason": "hvac_off_window_detection"})
     await bench.hass.async_block_till_done()
     assert bench.overrides() == {}
+    await bench.advance(1)  # a new warning comes with the check of the minute
     value = not_following(bench)
     assert value["cause"] == "window"
     assert value["preset"] == "comfort"
@@ -247,6 +250,7 @@ async def test_a_vtherm_in_central_frost_protection_does_not_follow_its_schedule
                      specific_states={"is_on": True, "last_central_mode": "Frost protection"},
                      requested_state={"hvac_mode": "heat", "preset": "comfort", "target_temperature": None})
     await bench.hass.async_block_till_done()
+    await bench.advance(1)  # a new warning comes with the check of the minute
     value = not_following(bench)
     assert value["cause"] == "central_frost"
     assert value["actual"]["preset_mode"] == "frost"
@@ -294,4 +298,54 @@ async def test_a_vtherm_with_its_window_open_during_an_off_slot_follows_its_sche
                      specific_states={"hvac_off_reason": "hvac_off_window_detection"})
     await bench.hass.async_block_till_done()
     await bench.advance(1)
+    assert not_following(bench) is None
+
+
+async def test_a_thermostat_reporting_while_a_schedule_is_activated_gives_no_warning(bench: Bench):
+    """The thermostat reports (its temperature) while a rule activates a schedule: no warning
+    before the schedule's slots are sent."""
+    await start(bench)
+    bench.slow.add("climate.salon")
+    await bench.save_weeks({"climate.salon": {**SCHEDULES["climate.salon"], "away": every_day(("00:00", "frost"))}})
+    seen = watch(bench)
+    lock = bench.runtime.scheduler.lock
+    await lock.acquire()  # the slots of the minute are being sent
+    bench.thermostat("climate.salon", "comfort", current_temperature=19.5, context=Context())
+    await asyncio.sleep(0)
+    activated = bench.hass.async_create_task(bench.hass.services.async_call(
+        "select", "select_option", {"entity_id": bench.schedule_entity, "option": "Away"}, blocking=True))
+    await asyncio.sleep(0)
+    lock.release()
+    await activated
+    await bench.hass.async_block_till_done(wait_background_tasks=True)
+    assert "on" not in seen
+
+
+async def test_an_override_set_while_the_slots_are_sent_is_sent(bench: Bench):
+    """The thermostat changes while the override waits for the slots of the minute: the override
+    is compared with what it shows then, and sent."""
+    await start(bench)
+    lock = bench.runtime.scheduler.lock
+    await lock.acquire()  # the slots of the minute are being sent
+    task = bench.hass.async_create_task(bench.runtime.overrides.set(
+        "climate.salon", bench.runtime.overrides.new({"temperature": 20.0}, minutes=60), source="card"))
+    await asyncio.sleep(0)
+    bench.thermostat("climate.salon", "eco", context=CTX_AUTOMATION)  # the minute sent eco meanwhile
+    await asyncio.sleep(0)
+    bench.temperature_calls.clear()
+    bench.calls.clear()
+    lock.release()
+    await task
+    await bench.hass.async_block_till_done()
+    assert bench.calls  # the override went out
+
+
+async def test_a_thermostat_turned_off_without_setpoint_when_its_hvac_mode_is_not_controlled_has_no_warning(bench: Bench):
+    """Some thermostats show no setpoint while off: left alone on purpose, not "not ready"."""
+    await start(bench)
+    await bench.runtime.schedules.set_hvac_mode_control(False, "climate.salon")
+    await bench.hass.async_block_till_done()
+    bench.hass.states.async_set("climate.salon", "off", {"hvac_modes": ["off", "heat"]}, context=Context())
+    await bench.hass.async_block_till_done()
+    await bench.advance(61)
     assert not_following(bench) is None

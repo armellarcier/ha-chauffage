@@ -9,7 +9,7 @@ from typing import Any
 
 from ..const import OFF
 from .target import Target
-from .thermostat import IGNORED_STATES, Thermostat, ignored
+from .thermostat import IGNORED_STATES, Thermostat, ignored, left_alone_on_purpose
 from .timeline import parse_datetime
 
 # A battery valve may apply a command an hour late: a command sent since less than that is waited
@@ -25,13 +25,13 @@ def waits_for_command(sent: Iterable[Any], now: datetime) -> bool:
     return any((when := parse_datetime(date)) is not None and when > limit for date in sent)
 
 
-def not_ready_cause(thermostat: Thermostat, since: datetime | None, now: datetime) -> str | None:
+def not_ready_cause(thermostat: Thermostat, since: datetime, now: datetime) -> str | None:
     """Why Chauffage leaves a thermostat alone, once it has been so for an hour (`since`: when its
     state last changed): "unavailable" (unavailable or unknown) or "not_ready" (it shows no known
     state yet, or says it is not ready). None before an hour, as at Home Assistant's start, and
     for a thermostat left alone on purpose (turned off when Chauffage doesn't control its HVAC
     mode)."""
-    if since is None or since > now - WAIT_FOR_COMMAND:
+    if since > now - WAIT_FOR_COMMAND or left_alone_on_purpose(thermostat):
         return None
     if thermostat.state in IGNORED_STATES:
         return "unavailable"

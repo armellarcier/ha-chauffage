@@ -44,7 +44,7 @@ temps.
 
 Chauffage attend une heure après une commande avant de vous prévenir, car une vanne sur pile peut
 appliquer une commande en retard. Un thermostat qui dit pourquoi il se protège, par exemple un
-Versatile Thermostat dont la fenêtre est ouverte, affiche la raison tout de suite : « Fenêtre
+Versatile Thermostat dont la fenêtre est ouverte, affiche la raison dans la minute : « Fenêtre
 ouverte · prévu Confort · réel Éteint ».
 
 Un thermostat indisponible ou pas prêt depuis une heure affiche aussi l'avertissement, par exemple

@@ -74,6 +74,10 @@ describe('a thermostat that does not follow its schedule', () => {
     const hass = setup({ thermostats: notFollowing({ preset: 'comfort', expected: { hvac_mode: 'cool', preset_mode: 'comfort' },
       actual: { hvac_mode: 'heat', preset_mode: 'comfort', temperature: 25 } }) });
     assert.equal(text($(await thermostatCard(hass), '.tc-state')), '⚠ Prévu Clim · Confort · réel Chauffe');
+    // Off: its HVAC mode says it, not as another HVAC mode to run in
+    const off = setup({ thermostats: notFollowing({ preset: 'comfort', expected: { hvac_mode: 'heat', preset_mode: 'comfort' }, cause: 'window',
+      actual: { hvac_mode: 'off', preset_mode: 'comfort', temperature: 20 } }) });
+    assert.equal(text($(await thermostatCard(off), '.tc-state')), 'Fenêtre ouverte · prévu Confort · réel Éteint');
   });
 
   test('a thermostat left alone for an hour says why, and what is expected', async () => {

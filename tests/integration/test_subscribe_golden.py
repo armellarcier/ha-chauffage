@@ -56,6 +56,7 @@ async def a_rich_house(bench: Bench) -> None:
     bench.hass.states.async_set("climate.cuisine", "heat", {**bench.hass.states.get("climate.cuisine").attributes,
                                                             "temperature": 19.0}, context=CTX_AUTOMATION)
     await bench.hass.async_block_till_done()
+    await bench.advance(1)  # a new warning comes with the check of the minute
 
 
 async def test_the_card_receives_the_same_message(bench: Bench, ws_client):

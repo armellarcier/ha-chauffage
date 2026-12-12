@@ -48,7 +48,8 @@ export function notFollowingText(src, climate, loc) {
   // Another HVAC mode than the one expected: the HVAC modes say the difference, "Cool · Comfort"
   // against "Heat"
   const mode = value.expected && value.expected.hvac_mode;
-  if (mode && actual.hvac_mode && mode !== actual.hvac_mode && !NO_PRESET_MODES.includes(mode)) {
+  if (mode && actual.hvac_mode && mode !== actual.hvac_mode && !NO_PRESET_MODES.includes(mode)
+    && !NO_PRESET_MODES.includes(actual.hvac_mode)) {
     expected = `${modeName(loc, mode)} · ${expected}`;
     doing = modeName(loc, actual.hvac_mode);
   }

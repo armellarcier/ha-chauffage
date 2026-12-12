@@ -42,7 +42,7 @@ time.
 
 Chauffage waits an hour after a command before it warns you, because a battery valve may apply
 a command late. A thermostat that says why it protects itself, for example a Versatile
-Thermostat with its window open, shows the reason at once: "Window open · expected Comfort ·
+Thermostat with its window open, shows the reason within a minute: "Window open · expected Comfort ·
 actual Off".
 
 A thermostat that has been unavailable or not ready for an hour also shows the warning, for example

@@ -82,8 +82,6 @@ class OverrideService:
         runtime = self._runtime
         if entity_id not in runtime.installation.scheduled:
             raise schema.InvalidData(f"not scheduled: {entity_id}")
-        if override is not None and runtime.installation.is_paused(entity_id):
-            raise ThermostatPaused(f"paused: {entity_id}")
         if override is None:
             if not self.drop(entity_id, source, context):
                 return
@@ -93,6 +91,18 @@ class OverrideService:
         override = schema.override(override)
         if "hvac_mode" in override["target"] and not runtime.controls_hvac_mode(entity_id):
             raise schema.InvalidData(f"{entity_id}: Chauffage does not control its HVAC mode")
+        # Under the scheduler's lock, as its own commands: the thermostat is read once the slots
+        # on their way are sent, and the override is kept before the check of the minute (#118)
+        async with runtime.scheduler.lock:
+            await self._set_value(entity_id, override, source, resend, context)
+        runtime.installation.changed()
+
+    async def _set_value(self, entity_id: str, override: dict[str, Any], source: str, resend: bool,
+                         context: Context | None) -> None:
+        """A new override or a new end, sent and kept (set), under the scheduler's lock."""
+        runtime = self._runtime
+        if runtime.installation.is_paused(entity_id):
+            raise ThermostatPaused(f"paused: {entity_id}")
         current = runtime.gateway.read(runtime.hass.states.get(entity_id))
         target = override["target"] = dict(Target(override["target"]).fitted_to(current))
         before = self._overrides.get(entity_id)
@@ -110,16 +120,12 @@ class OverrideService:
             override.pop("ends_at", None)
         new_value = before is None or before["target"] != target
         left_alone = current is not None and ignored(current)  # sent when it is back
-        # Under the scheduler's lock, as its own commands: the thermostat may show the override
-        # before it is kept, and is not said to not follow its schedule meanwhile (#118)
-        async with runtime.scheduler.lock:
-            to_send = None
-            if (new_value or resend) and not left_alone:
-                to_send = runtime.scheduler.needs(entity_id, target, current, by_user=not override.get("preset"))
-            if to_send is not None and not await runtime.gateway.send(entity_id, to_send, f"override set by {source}"):
-                raise ThermostatFailed(entity_id)
-            self.keep(entity_id, override, source, context)
-        runtime.installation.changed()
+        to_send = None
+        if (new_value or resend) and not left_alone:
+            to_send = runtime.scheduler.needs(entity_id, target, current, by_user=not override.get("preset"))
+        if to_send is not None and not await runtime.gateway.send(entity_id, to_send, f"override set by {source}"):
+            raise ThermostatFailed(entity_id)
+        self.keep(entity_id, override, source, context)
 
     def refuse_lone_temperature(self, entity_id: str, override: Any) -> None:
         """Refuses a new override to a single temperature in heat/cool, on a thermostat that

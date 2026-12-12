@@ -790,12 +790,12 @@ future contributor might question.
   - **Chauffage sends nothing because of the warning.** The three resend mechanisms stay the
     only ones.
   - **A thermostat left alone for an hour has the warning** (decided by the owner on
-    2026-12-12). Unavailable or not ready without a known cause, for example a VTherm whose
-    `is_ready` is false, a thermostat counts as one with its own cause, `unavailable` or
-    `not_ready`, once it has been so for an hour. Under an hour, no warning: Home Assistant's
-    start makes no noise, as with the hour of a pending command. The hour counts from the
-    state's `last_changed`, with no stored state. The card says "Unavailable · expected Comfort",
-    without what the thermostat shows. A thermostat turned off when Chauffage doesn't control its
+    2026-12-12). A thermostat can be unavailable, or not ready without a known cause, for example
+    a VTherm whose `is_ready` is false. After an hour in this state, it has its own cause,
+    `unavailable` or `not_ready`. Under an hour, it has no warning, so Home Assistant's start
+    makes no noise. This is the same hour as for a pending command. The hour counts from the
+    state's `last_changed`, with no stored state. The card says "Unavailable · expected
+    Comfort", without what the thermostat shows. A thermostat turned off when Chauffage doesn't control its
     HVAC mode is left alone on purpose: no warning.
     - **Known limit.** `last_changed` moves only when the HVAC mode changes. A thermostat that
       becomes not ready in the same HVAC mode, for example a VTherm whose `is_ready` turns false
@@ -809,11 +809,12 @@ future contributor might question.
     · actual Eco". It is the same blind spot as #158. Not checked on a real Daikin. No rule is
     added until a real case.
   - *Claude's proposals, to be confirmed by the owner:*
-    - **A new warning appears only once Chauffage has sent what it had to.** The check, at the
-      minute and when the thermostat's state changes, waits for the scheduler's lock, behind
-      the commands on their way: the slots of the minute, a schedule activated meanwhile, an
-      override being set (sent under the same lock). A change of the data only updates or ends
-      a warning. Otherwise the warning would flash between the change and its commands.
+    - **A new warning appears only at the check of the minute.** This check waits for the
+      scheduler's lock, so it comes after the commands on their way. For example, the slots of
+      the minute, a schedule activated meanwhile, or an override being set, which is sent under
+      the same lock. A change of the thermostat's state or of the data only updates or ends a
+      warning. Otherwise the warning would flash between a change and its commands. The price is
+      a warning up to a minute late.
     - **No warning before Chauffage has set the thermostats at Home Assistant's start**, its
       overrides sent again included (#154). During the startup, a thermostat may show anything.
     - **A paused thermostat has no warning**, and its sensor is unavailable, like its other
