@@ -7,7 +7,7 @@ body:
       value: |
         Thanks for your report! You can write in English or in French.
 
-        Before you start, read [Troubleshooting](https://github.com/armellarcier/ha-chauffage/blob/main/docs/troubleshooting.md). The answer may already be there, and the page shows where to find what we ask below.
+        Before you start, read [Troubleshooting](https://github.com/armellarcier/ha-chauffage/blob/main/docs/troubleshooting.md) ([en français](https://github.com/armellarcier/ha-chauffage/blob/main/docs/troubleshooting.fr.md)). The answer may already be there, and the page shows where to find what we ask below.
 
   - type: textarea
     id: what-happened
@@ -32,8 +32,8 @@ body:
     id: chauffage-version
     attributes:
       label: Chauffage version
-      description: HACS → Chauffage, or Settings → Devices & services → Chauffage.
-      placeholder: 0.11.2
+      description: Open HACS → Chauffage.
+      placeholder: 0.12.0
     validations:
       required: true
 
@@ -41,8 +41,8 @@ body:
     id: ha-version
     attributes:
       label: Home Assistant version
-      description: Settings → About.
-      placeholder: 2026.12.1
+      description: Open Settings → About.
+      placeholder: 2026.12.0
     validations:
       required: true
 
@@ -52,11 +52,11 @@ body:
       label: The thermostat
       description: |
         Give the integration that provides the thermostat, and its version. For a Versatile Thermostat, also give its type, for example *over_climate*, and the device under it.
+
+        For a bug of the card or the panel, give your browser and your device instead.
       placeholder: |
         Versatile Thermostat 10.5.2, over_climate, on a Sonoff TRVZB valve (ZHA).
         The thermostat added to Chauffage: climate.bedroom
-    validations:
-      required: true
 
   - type: textarea
     id: attributes

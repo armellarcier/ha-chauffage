@@ -13,7 +13,7 @@ body:
       label: What you want to do
       description: Start from your home and your habits, not from a solution.
       placeholder: |
-        We work from home on Wednesdays. I'd like the office to follow the weekday schedule on those days only.
+        We work from home on Wednesdays. I'd like the office to stay warm on those days only.
     validations:
       required: true
 
