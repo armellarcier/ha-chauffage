@@ -9,6 +9,19 @@ Each entry says whether the release **migrates stored data** and what to do when
 
 ## [Unreleased]
 
+## [0.12.1] - 2026-12-12
+
+**Three fixes: the browser's back button on a thermostat's page, the preset names in the
+logbook, and the option *Use the thermostats' presets*.** No stored data is migrated.
+
+### Upgrading
+
+**From 0.12.0:** update from HACS, then restart Home Assistant and reload the page.
+
+**From 0.11.x:** follow the upgrade steps of 0.12.0, below.
+
+To go back to 0.12.0, reinstall it from HACS. You need no backup.
+
 ### Fixed
 
 - **The browser's back button on a thermostat's page with weeks not saved yet asks first** (#153).
