@@ -888,50 +888,86 @@ describe('the Chauffage panel', () => {
         assert.equal(window.location.pathname, '/chauffage/thermostats');
       });
 
-      // The browser's back button (#153): the address is already the list's, and Home Assistant
-      // gives the panel the list's route. Home Assistant follows each address the panel sets,
-      // unless `late`: its route then stays the list's.
-      const back = async (el, late = false) => {
-        const follow = () => { if (!late) el.route = { prefix: '/chauffage', path: window.location.pathname.replace('/chauffage', '') }; };
+      // Home Assistant follows each address the panel sets, a moment later, as its router does.
+      // `late`: it has not followed yet, and the panel's route stays as it was.
+      let follow = null;
+      afterEach(() => { window.removeEventListener('location-changed', follow); follow = null; });
+      const followAddresses = (el, late = false) => {
+        follow = () => setTimeout(() => {
+          if (!late) el.route = { prefix: '/chauffage', path: window.location.pathname.replace('/chauffage', '') };
+        });
         window.addEventListener('location-changed', follow);
+      };
+      const followed = async (el) => {
+        for (let i = 0; i < 5; i += 1) { await settle(); await tick(); }
+        await drawn(el);
+      };
+      // The browser's back button (#153): the address is already the list's, and Home Assistant
+      // gives the panel the list's route
+      const back = async (el, late = false) => {
+        followAddresses(el, late);
         window.history.replaceState(null, '', '/chauffage/thermostats');
         el.route = { prefix: '/chauffage', path: '/thermostats' };
-        await settle(); await drawn(el);
-        return () => window.removeEventListener('location-changed', follow);
+        await followed(el);
       };
 
       test('the browser\'s back button asks too, and the sheet keeps its address (#153)', async () => {
         const el = await edited(setup());
-        const stop = await back(el);
+        await back(el);
         assert.match(text($(el, '.sheet-savebar')), /pas enregistrées/);
         assert.equal(window.location.pathname, '/chauffage/thermostats/climate.salon');
         assert.equal(text($(el, '.crumbs [data-fill="crumb"]')), 'Salon');
-        stop();
       });
 
       test('after the browser\'s back button, Stay then Save saves the week of this thermostat (#153)', async () => {
         const hass = setup();
         const el = await edited(hass);
-        const stop = await back(el, true);
+        await back(el, true);
         $(el, '.sheet-savebar [data-leave-stay]').click(); await settle();
         $(el, '.sheet-savebar [data-sheet-save]').click(); await settle();
         await tick();
         const sent = hass.events.filter((m) => m.type === 'chauffage/weeks/save');
         assert.deepEqual(sent.map((m) => Object.keys(m.weeks)), [['climate.salon']]);
         assert.equal($(el, '.sheet-savebar .error'), null);
-        stop();
       });
 
       test('after the browser\'s back button, Leave drops the edits and shows the list (#153)', async () => {
         const hass = setup();
         const el = await edited(hass);
-        const stop = await back(el);
-        $(el, '.sheet-savebar [data-leave-discard]').click(); await settle(); await drawn(el);
+        await back(el);
+        $(el, '.sheet-savebar [data-leave-discard]').click(); await followed(el);
         assert.equal(window.location.pathname, '/chauffage/thermostats');
         assert.equal($(el, '.sheet-savebar'), null);
         assert.equal($(el, '.crumbs'), null);
         assert.equal(saves(hass), 0);
-        stop();
+      });
+
+      test('a thermostat renamed in Home Assistant is not a way out: its new address shows, without asking', async () => {
+        const hass = setup();
+        const el = await edited(hass);
+        followAddresses(el);
+        const data = integrationData({ weeks: { 'climate.sejour': WEEKS['climate.salon'], 'climate.bureau': WEEKS['climate.bureau'] } });
+        data.renamed = { 'climate.salon': 'climate.sejour' };
+        const states = { ...hass.states, 'climate.sejour': hass.states['climate.salon'] };
+        delete states['climate.salon'];
+        hass.states = states;
+        hass.push(data);
+        el.hass = { ...hass };
+        await followed(el);
+        assert.equal(window.location.pathname, '/chauffage/thermostats/climate.sejour');
+        assert.equal($(el, '.sheet-savebar.leaving'), null);
+      });
+
+      test('forgetting the thermostat drops its weeks not saved yet, and shows the list', async () => {
+        const hass = setup();
+        const el = await edited(hass);
+        followAddresses(el);
+        $(el, '.toolbar [data-page-menu]').click(); await settle();
+        $(el, '.page-menu [data-forget]').click(); await settle();
+        $(el, '.page-menu [data-forget-confirm]').click(); await followed(el);
+        assert.equal(window.location.pathname, '/chauffage/thermostats');
+        assert.equal($(el, '.sheet-savebar'), null);
+        assert.equal(saves(hass), 0);
       });
 
       test('closing or reloading the browser\'s page asks too', async () => {

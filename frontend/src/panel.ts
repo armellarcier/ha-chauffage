@@ -311,9 +311,11 @@ export class ChauffagePanel extends LitElement {
     const key = JSON.stringify([route, notice, src.schedules(), Object.keys(src.weeks()).sort()]);
     if ((!this._page || key !== this._page.key) && !this._dirtyWeeks().length) this._build(key, route, src, notice);
     // The address left the sheet while weeks are not saved yet, by the browser's back button
-    // (#153): the sheet takes its address back, and its save bar asks first, as for its links
+    // (#153): the sheet takes its address back, and its save bar asks first, as for its links.
+    // The thermostat renamed in Home Assistant is the same thermostat: its new address stays
     const built = this._page.route;
-    if (this._dirtyWeeks().length && changed.has('route') && JSON.stringify(route) !== JSON.stringify(built)) {
+    if (this._dirtyWeeks().length && changed.has('route') && JSON.stringify(route) !== JSON.stringify(built)
+      && route.id !== renamedTo(this.hass, src, built.id)) {
       const to = window.location.pathname + window.location.search;
       navigate(panelPath(`${built.list}/${encodeURIComponent(built.id)}`));
       this._leave = () => navigate(to);
@@ -718,6 +720,7 @@ export class ChauffagePanel extends LitElement {
       if ('forgetConfirm' in ds) {
         this._pageMenu = false;
         await commands(this.hass).forget(route.id);
+        this._discardSheet(); // its weeks are gone: nothing left to save
         return openPanel('thermostats');
       }
       if ('sheetSave' in ds) return await this._saveSheet(route.id);
