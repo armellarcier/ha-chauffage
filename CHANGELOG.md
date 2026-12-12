@@ -9,6 +9,21 @@ Each entry says whether the release **migrates stored data** and what to do when
 
 ## [Unreleased]
 
+## [0.12.0-beta.3] - 2026-12-12
+
+**A beta: name each thermostat in the panel** (#200). Install it to try it. The integration and
+the card change. No stored data is migrated.
+
+### Upgrading
+
+**From 0.12.0-beta.2, 0.12.0-beta.1 or 0.11.x:** update from HACS, with beta versions enabled,
+then restart Home Assistant and reload the page.
+
+**From 0.10.x:** follow the upgrade steps of 0.11.0, below.
+
+To go back to 0.11.3, reinstall it from HACS. You need no backup. The names you chose stay in
+the stored data, and 0.11.3 does not show them.
+
 ### Added
 
 - **Name a thermostat in the panel** (#200). In the *Thermostats* tab, open the thermostat's ⋮
