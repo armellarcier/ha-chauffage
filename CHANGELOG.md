@@ -14,7 +14,7 @@ Each entry says whether the release **migrates stored data** and what to do when
 - **An override comes back after an unclean restart (#154).** If Home Assistant stops without a
   clean shutdown, a thermostat can come back with its state from before the override. When Home
   Assistant starts, Chauffage now sends the override again to such a thermostat. A thermostat
-  that still shows its override gets nothing. Reloading Chauffage sends nothing.
+  that still shows its override gets nothing. Reloading Chauffage sends no override again.
 
 ## [0.12.1] - 2026-12-12
 

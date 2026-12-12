@@ -227,7 +227,7 @@ async def test_an_override_that_ended_while_home_assistant_was_down_is_not_sent_
 
 async def test_reloading_chauffage_leaves_a_thermostat_an_automation_moved_from_its_override(bench: Bench):
     """The overrides are sent again only when Home Assistant starts (#154), not at a reload of
-    Chauffage (an options change)."""
+    Chauffage (the Reload button, a thermostat renamed)."""
     if bench.kind == "vtherm":
         bench.versatile_thermostat("climate.salon")
     await start(bench, "10:00")
