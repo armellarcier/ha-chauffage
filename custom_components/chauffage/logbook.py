@@ -107,9 +107,9 @@ def async_describe_events(
         return f"{number(value)} {hass.config.units.temperature_unit}"
 
     def preset_name(entity_id: str | None, preset_mode: Any) -> str:
-        """The name of the Chauffage preset that sets this preset_mode on the thermostat, for a
-        preset changed by hand (#155): the first one in the presets' order. Otherwise the
-        thermostat's preset_mode as it is."""
+        """The name of the Chauffage preset that sets this preset_mode on the thermostat, for an
+        override without a Chauffage preset, such as a preset changed by hand (#155): the first
+        one in the presets' order. Otherwise the thermostat's preset_mode as it is."""
         current = runtime()
         if current and entity_id:
             presets = current.installation.presets_by_id
