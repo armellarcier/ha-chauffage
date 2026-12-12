@@ -9,6 +9,13 @@ Each entry says whether the release **migrates stored data** and what to do when
 
 ## [Unreleased]
 
+### Fixed
+
+- **The browser's back button on a thermostat's page with weeks not saved yet asks first** (#153).
+  The save bar asks you to stay, leave without saving, or save and leave, as for the links of the
+  page. Before, the page stayed without asking, and *Save* then failed with "not a climate
+  entity".
+
 ## [0.12.0] - 2026-12-12
 
 **A shorter header for the schedule card, a view of one day, and a name for each thermostat.**

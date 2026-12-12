@@ -888,6 +888,52 @@ describe('the Chauffage panel', () => {
         assert.equal(window.location.pathname, '/chauffage/thermostats');
       });
 
+      // The browser's back button (#153): the address is already the list's, and Home Assistant
+      // gives the panel the list's route. Home Assistant follows each address the panel sets,
+      // unless `late`: its route then stays the list's.
+      const back = async (el, late = false) => {
+        const follow = () => { if (!late) el.route = { prefix: '/chauffage', path: window.location.pathname.replace('/chauffage', '') }; };
+        window.addEventListener('location-changed', follow);
+        window.history.replaceState(null, '', '/chauffage/thermostats');
+        el.route = { prefix: '/chauffage', path: '/thermostats' };
+        await settle(); await drawn(el);
+        return () => window.removeEventListener('location-changed', follow);
+      };
+
+      test('the browser\'s back button asks too, and the sheet keeps its address (#153)', async () => {
+        const el = await edited(setup());
+        const stop = await back(el);
+        assert.match(text($(el, '.sheet-savebar')), /pas enregistrées/);
+        assert.equal(window.location.pathname, '/chauffage/thermostats/climate.salon');
+        assert.equal(text($(el, '.crumbs [data-fill="crumb"]')), 'Salon');
+        stop();
+      });
+
+      test('after the browser\'s back button, Stay then Save saves the week of this thermostat (#153)', async () => {
+        const hass = setup();
+        const el = await edited(hass);
+        const stop = await back(el, true);
+        $(el, '.sheet-savebar [data-leave-stay]').click(); await settle();
+        $(el, '.sheet-savebar [data-sheet-save]').click(); await settle();
+        await tick();
+        const sent = hass.events.filter((m) => m.type === 'chauffage/weeks/save');
+        assert.deepEqual(sent.map((m) => Object.keys(m.weeks)), [['climate.salon']]);
+        assert.equal($(el, '.sheet-savebar .error'), null);
+        stop();
+      });
+
+      test('after the browser\'s back button, Leave drops the edits and shows the list (#153)', async () => {
+        const hass = setup();
+        const el = await edited(hass);
+        const stop = await back(el);
+        $(el, '.sheet-savebar [data-leave-discard]').click(); await settle(); await drawn(el);
+        assert.equal(window.location.pathname, '/chauffage/thermostats');
+        assert.equal($(el, '.sheet-savebar'), null);
+        assert.equal($(el, '.crumbs'), null);
+        assert.equal(saves(hass), 0);
+        stop();
+      });
+
       test('closing or reloading the browser\'s page asks too', async () => {
         const el = await edited(setup());
         const event = new window.Event('beforeunload', { cancelable: true });
