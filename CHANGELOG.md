@@ -9,6 +9,12 @@ Each entry says whether the release **migrates stored data** and what to do when
 
 ## [Unreleased]
 
+### Fixed
+
+- **A paused thermostat no longer shows as a problem** in Home Assistant's *Maintenance*
+  dashboard. While you pause a thermostat, its *Not following its schedule* sensor is off, not
+  unavailable (#218).
+
 ## [0.12.2] - 2026-12-13
 
 **The card tells you when a thermostat doesn't follow its schedule, and three fixes for

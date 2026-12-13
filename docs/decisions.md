@@ -844,8 +844,9 @@ future contributor might question.
       a warning up to a minute late.
     - **No warning before Chauffage has set the thermostats at Home Assistant's start**, its
       overrides sent again included (#154). During the startup, a thermostat may show anything.
-    - **A paused thermostat has no warning**, and its sensor is unavailable, like its other
-      sensors: Chauffage doesn't control it.
+    - **While a thermostat is paused, the sensors of what Chauffage will do are unavailable, and
+      *Not following its schedule* is off.** Chauffage will do nothing to it and asks nothing of
+      it (#218).
     - **The card keeps `cause` for every thermostat**, paused or not, apart from the warning: the
       rooms card shows no mode button on a thermostat off to protect itself.
     - **A thermostat left alone for a known cause has the warning, with the cause.** A VTherm in
@@ -1062,8 +1063,10 @@ future contributor might question.
   in the panel found 5 controlled. The integration also refuses to schedule a climate that has
   neither a state nor a registry entry.
 - **Paused: still scheduled, not controlled.** A paused thermostat keeps everything; Chauffage
-  sends it nothing, does not turn manual changes into overrides and drops its current override; its
-  sensors are unavailable. Resuming realigns it at once. Paused is not *off*: off is the
+  sends it nothing, does not turn manual changes into overrides and drops its current override.
+  **While a thermostat is paused, the sensors of what Chauffage will do are unavailable, and *Not
+  following its schedule* is off.** Chauffage will do nothing to it and asks nothing of it (#218).
+  Resuming realigns it at once. Paused is not *off*: off is the
   thermostat turned off by someone, which Chauffage already respects; paused is Chauffage not
   controlling it, whatever the thermostat does (a room run by hand for a few days, the end of the
   heating season, a test). **Forgetting** it is another action, which drops its data.
@@ -1181,8 +1184,10 @@ dashboards, automations, scripts and by voice without the card
   dashboard. The *Override end* sensor stays disabled by default: "Unknown" most of the time
   looks like an error; kept for those who want the end as a state. Installations from before
   enable *Planned preset* once (config entry 1.2), unless the user disabled it.
-- **On a paused thermostat the sensors are unavailable**, Home Assistant's convention for a
-  value that has no meaning.
+- **On a paused thermostat the sensors of what Chauffage will do are unavailable**, Home
+  Assistant's convention for a value that has no meaning. *Not following its schedule* is off
+  instead (#218): Home Assistant's *Maintenance* dashboard lists an unavailable problem sensor
+  as an error.
 - **A *Next change* sensor for preheating tools** (#82). Chauffage decides what happens to a
   thermostat, and when. The preheating tool decides how early to start.
   - **An entity, not a service.** A tool reacts when the entity changes. A service has to be
