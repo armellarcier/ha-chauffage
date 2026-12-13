@@ -3,7 +3,19 @@ import { fakeHass, createCard, cleanup, typeTime, pressKey } from './helpers.mjs
 import { test, describe, afterEach, beforeEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { day, settle, showSchedule, text } from './driver.mjs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { I18N, makeLocale } from '../../frontend/src/index.ts';
+
+// The card's texts: the "card" section of one file per language (#68)
+const I18N_DIR = new URL('../../custom_components/chauffage/i18n/', import.meta.url);
+const files = readdirSync(I18N_DIR).filter((f) => f.endsWith('.json'));
+const cardTexts = (file) => JSON.parse(readFileSync(new URL(file, I18N_DIR), 'utf8')).card;
+
+// A language the tests add for a while, then remove: a partial translation, a regional one
+const withLanguage = async (lang, texts, run) => {
+  I18N[lang] = texts;
+  try { await run(); } finally { delete I18N[lang]; }
+};
 
 const user = (locale, extra = {}) => ({ locale: { time_format: 'language', number_format: 'language', first_weekday: 'language', ...locale }, ...extra });
 
@@ -12,16 +24,35 @@ const keyPaths = (obj, prefix = '') => Object.entries(obj).flatMap(([k, v]) =>
   (v && typeof v === 'object' && !Array.isArray(v) ? keyPaths(v, `${prefix}${k}.`) : [`${prefix}${k}`]));
 
 describe('translations', () => {
-  test('English and French have exactly the same keys', async () => {
-    assert.deepEqual(keyPaths(I18N.fr).sort(), keyPaths(I18N.en).sort());
+  test('every file of custom_components/chauffage/i18n/ is a language of the card, with its texts', async () => {
+    assert.deepEqual(files.map((f) => f.replace(/\.json$/, '')).sort(), Object.keys(I18N).sort());
+    for (const file of files) assert.deepEqual(I18N[file.replace(/\.json$/, '')], cardTexts(file), file);
   });
 
-  test('placeholders are the same in both languages', async () => {
+  test('every language has exactly the keys of English', async () => {
+    for (const lang of Object.keys(I18N)) assert.deepEqual(keyPaths(I18N[lang]).sort(), keyPaths(I18N.en).sort(), lang);
+  });
+
+  test('placeholders are the same in every language', async () => {
     const placeholders = (s) => (String(s).match(/\{\w+\}/g) || []).sort();
-    for (const key of keyPaths(I18N.en)) {
-      const get = (lang) => key.split('.').reduce((o, k) => o[k], I18N[lang]);
-      assert.deepEqual(placeholders(get('fr')), placeholders(get('en')), key);
+    for (const lang of Object.keys(I18N)) {
+      for (const key of keyPaths(I18N.en)) {
+        const get = (l) => key.split('.').reduce((o, k) => o[k], I18N[l]);
+        assert.deepEqual(placeholders(get(lang)), placeholders(get('en')), `${lang}: ${key}`);
+      }
     }
+  });
+
+  test('a text missing from a language is shown in English, in a list of words too', async () => {
+    await withLanguage('de', { save: 'Speichern', presets: { eco: 'Eco' } }, () => {
+      const de = makeLocale(user({ language: 'de' }));
+      assert.equal(de.lang, 'de');
+      assert.equal(de.t('save'), 'Speichern');
+      assert.equal(de.t('cancel'), 'Cancel');
+      assert.equal(de.preset('eco'), 'Eco');
+      assert.equal(de.preset('frost'), 'Frost protection');
+      assert.equal(de.hvacMode('cool'), 'Cool');
+    });
   });
 });
 
@@ -31,6 +62,15 @@ describe('language', () => {
     assert.equal(makeLocale(user({ language: 'en-GB' })).lang, 'en');
     assert.equal(makeLocale(user({ language: 'de' })).lang, 'en');
     assert.equal(makeLocale(null).lang, 'en');
+  });
+
+  test('the exact language first, then its base language, then English (RFC 4647 lookup)', async () => {
+    await withLanguage('pt', { save: 'Guardar' }, () => withLanguage('pt-br', { save: 'Salvar' }, () => {
+      assert.equal(makeLocale(user({ language: 'pt-BR' })).lang, 'pt-br');
+      assert.equal(makeLocale(user({ language: 'pt-PT' })).lang, 'pt');
+      assert.equal(makeLocale(user({ language: 'pt' })).t('save'), 'Guardar');
+      assert.equal(makeLocale(user({ language: 'zh-Hant-TW' })).lang, 'en');
+    }));
   });
 
   test('the card can force a language', async () => {

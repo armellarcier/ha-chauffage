@@ -2370,6 +2370,32 @@ A review of every surface, before the merge into `main`, settled these choices.
   carry a mark, for example "Bureau (Chauffage)"?
 - **The integration's name.** If the name changes, the `/chauffage/...` addresses need redirects.
 
+## Translations (#68)
+
+- **One file per language for the texts Home Assistant does not translate**, in
+  `custom_components/chauffage/i18n/<language>.json` (2026-12). Its `card` section holds the
+  card's texts. A translator edits this file and `translations/<language>.json`, and no code.
+  The file is in `custom_components/chauffage/` because the release ZIP holds only that folder:
+  the integration can read its own sections there, and esbuild bundles the `card` section into
+  the card.
+- **The card's texts are bundled, not fetched**. A language adds a few kilobytes, the card works
+  without one more request, and the tests import the files directly. Fetching the user's file
+  becomes worth it with many languages.
+- **The language follows the "lookup" of RFC 4647**: the exact language of the profile
+  (`pt-br`), then shorter and shorter (`pt`), then English. A file is named after its language
+  tag, in lowercase. A new language needs no change to `resolveLanguage`.
+- **A text missing from a language is shown in English**, as Home Assistant does, in a list of
+  words too (`presets`, `hvacModes`). The tests still ask every language of the repository to
+  have every key and the same placeholders as English, so that a missing text shows in CI.
+- **A new language is still one line of code**, its `import` in `frontend/src/i18n/index.ts`.
+  Neither esbuild nor Node can import every file of a folder at once without making the
+  language load later. `i18n.test.mjs` fails when a file of `i18n/` is not a language of the
+  card.
+- **The card's `language` option stays**: existing dashboards use it.
+- **Plurals in the ICU syntax, with `intl-messageformat`, in the card only**. They come with the
+  first language that needs them (Russian: `one`, `few`, `many`). hassfest refuses ICU plurals in
+  `strings.json` and `translations/*.json`.
+
 ## Process
 
 - **A prototype records its decisions and use cases as it goes**, and nothing is committed

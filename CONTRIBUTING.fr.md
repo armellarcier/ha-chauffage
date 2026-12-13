@@ -570,7 +570,8 @@ bêta sur une vraie installation avant la version finale.
 La carte parle anglais et français. La carte suit le profil de l'utilisateur Home Assistant
 (`hass.locale`) :
 
-- la **langue** : le français pour toute langue `fr*`, et l'anglais sinon ;
+- la **langue** : la langue exacte du profil si la carte la connaît (`pt-br`), sinon sa langue
+  de base (`pt`), sinon l'anglais ;
 - le **format de l'heure** (12 ou 24 heures), le **format des nombres** (le séparateur décimal)
   et le **premier jour de la semaine** ;
 - l'unité de température de la configuration de Home Assistant.
@@ -579,10 +580,13 @@ L'option `language` de la carte permet d'imposer une langue.
 
 ### Les textes de la carte
 
-- Écrivez les textes dans `frontend/src/i18n/`, un fichier par langue, par exemple `fr.ts`.
-  Chaque fichier contient un objet, avec des clés en anglais et des variables `{placeholder}`.
-- Donnez à chaque langue exactement les mêmes clés et les mêmes variables.
-  `tests/js/i18n.test.mjs` le vérifie.
+- Écrivez les textes dans la section `card` de
+  `custom_components/chauffage/i18n/<langue>.json`, un fichier par langue, par exemple
+  `fr.json`. Les clés sont en anglais, avec des variables `{placeholder}`. esbuild intègre ces
+  textes à la carte.
+- Donnez à chaque langue exactement les mêmes clés et les mêmes variables que `en.json`.
+  `tests/js/i18n.test.mjs` le vérifie. À l'usage, un texte absent d'une langue s'affiche en
+  anglais.
 - N'écrivez jamais un format à la main. Les heures, les noms des jours et les nombres viennent
   des API `Intl` du navigateur, selon `hass.locale` (voir `makeLocale`).
 - Ne traduisez pas les noms des plannings et des préréglages, par exemple `Normal` ou `Confort`.
@@ -598,10 +602,10 @@ les services, les réparations et les erreurs.
 
 ### Ajouter une langue
 
-1. Copiez `frontend/src/i18n/en.ts` dans un fichier au nom de la langue, et traduisez ses textes.
-2. Ajoutez la langue à `I18N`, dans `frontend/src/i18n/index.ts`.
-3. Complétez `resolveLanguage`, dans `frontend/src/i18n/locale.ts`.
-4. Lancez `scripts/test.sh js`.
+1. Copiez `custom_components/chauffage/i18n/en.json` dans un fichier qui porte l'étiquette de
+   la langue, en minuscules, par exemple `de.json` ou `pt-br.json`. Traduisez ses textes.
+2. Importez le fichier dans `frontend/src/i18n/index.ts`, et ajoutez-le à `I18N`.
+3. Lancez `scripts/test.sh js`.
 
 ## Les tests d'abord
 
