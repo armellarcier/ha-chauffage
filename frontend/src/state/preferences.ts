@@ -1,18 +1,24 @@
 import { LS_CLIP, LS_GROUP, LS_HISTORY, LS_KEY, LS_VIEW } from '../common.ts';
 
-// What the user chose on this device, kept in the browser's storage and shared by every card of
-// the page. Without the browser's storage, nothing is kept: each read gives the default.
+// What the user chose on this device, kept in browser storage and shared by every card.
+// undefined means storage is unavailable; null means no value.
 
-function read(key: string): string | null {
-  try { return localStorage.getItem(key); } catch (e) { return null; }
+function read(key: string): string | null | undefined {
+  try { return localStorage.getItem(key); } catch { return undefined; }
 }
 
 function write(key: string, value: string) {
   try { localStorage.setItem(key, value); } catch (e) { /* not kept */ }
 }
 
+function remove(key: string) {
+  try { localStorage.removeItem(key); } catch (e) { /* not kept */ }
+}
+
 function readJson(key: string): any {
-  try { return JSON.parse(localStorage.getItem(key)); } catch (e) { return null; }
+  const raw = read(key);
+  if (raw == null) return raw;
+  try { return JSON.parse(raw); } catch { return null; }
 }
 
 // The thermostats shown last, or null
@@ -34,9 +40,11 @@ export const saveGroupPreference = (grouped: boolean) => write(LS_GROUP, grouped
 export const viewPreference = (): 'week' | 'day' => (read(LS_VIEW) === 'day' ? 'day' : 'week');
 export const saveViewPreference = (view: 'week' | 'day') => write(LS_VIEW, view);
 
-// The day copied last: { segs, label, src }, or null
+// The day copied last: { segs, label, src }, undefined, or null
 export function storedClip(): any {
   const c = readJson(LS_CLIP);
+  if (c === undefined) return undefined;
   return c && Array.isArray(c.segs) && c.segs.length ? c : null;
 }
 export const storeClip = (clip) => write(LS_CLIP, JSON.stringify(clip));
+export const clearStoredClip = () => remove(LS_CLIP);

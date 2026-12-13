@@ -1,7 +1,7 @@
 import { NEW_DAY } from '../common.ts';
 import { parseDay, serializeDay } from '../slots.ts';
 import type { Snapshot } from '../client/snapshot.ts';
-import { storeClip, storedClip } from './preferences.ts';
+import { clearStoredClip, storeClip, storedClip } from './preferences.ts';
 
 // The weeks a card edits, until they are saved: the slots of each day, by thermostat and
 // schedule, and the revisions they were loaded at. No DOM: the card draws it.
@@ -113,11 +113,17 @@ export class WeekDraft {
   // when used, so that a card drawn before the copy, such as another week of a thermostat's sheet
   // in the panel, can paste it. Without the browser's storage, this card's own copy.
   get clip() {
-    return storedClip() || this.ownClip || null;
+    const stored = storedClip();
+    return stored === undefined ? this.ownClip : stored;
   }
 
   copy(clip) {
     this.ownClip = clip;
     storeClip(clip);
+  }
+
+  clearClip() {
+    this.ownClip = null;
+    clearStoredClip();
   }
 }

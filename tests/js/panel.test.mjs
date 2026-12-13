@@ -2,7 +2,7 @@
 // per page (docs/decisions.md, "Chauffage panel and devices"). Dashboard cards link to it.
 import { fakeHass, createCard, cleanup, integrationData, fakeDialogManager, WEEKDAY, WEEKEND } from './helpers.mjs';
 import { ChauffagePanel, leaveMoreInfo, ICONS, reloadPage, VERSION } from '../../frontend/src/index.ts';
-import { copyDay, cutSlot, day, drawn, openMenu, redraw, settle } from './driver.mjs';
+import { act, control, copyDay, cutSlot, day, drawn, openMenu, redraw, settle } from './driver.mjs';
 import { historyAsked, scheduleShown, thermostats, unsavedWeeks, watchReloads, wholeWeek } from './driver.mjs';
 import { test, describe, beforeEach, afterEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
@@ -721,6 +721,25 @@ describe('the Chauffage panel', () => {
       await copyDay(holiday, 'climate.salon', 0);
       for (const card of [normal, away, holiday]) await redraw(card);
       assert.deepEqual([normal, away, holiday].map((c) => $$(c, '.bar.clipsrc').length), [0, 0, 1]);
+    });
+
+    test('clearing the copied day does not bring back an older copy kept by another card', async () => {
+      const el = await panel(setup(), '/thermostats/climate.salon');
+      $(el, '[data-group-days]').click(); await settle();
+      const [normal, away] = weeks(el);
+      await copyDay(normal, 'climate.salon', 0);
+      await copyDay(away, 'climate.salon', 2);
+      await redraw(normal);
+      assert.equal($$(normal, '.bar.clipsrc').length, 0);
+      assert.equal($$(away, '.bar.clipsrc[data-day="2"]').length, 1);
+      openMenu(away, 'climate.salon', 2); await settle();
+      act(away, 'clear-clip', { climate: 'climate.salon', day: 2 }); await settle();
+      await redraw(normal);
+      assert.equal($$(normal, '.bar.clipsrc').length, 0);
+      assert.equal($$(away, '.bar.clipsrc').length, 0);
+      assert.equal(localStorage.getItem('chauffage-programme-card:clip'), null);
+      openMenu(normal, 'climate.salon', 0); await settle();
+      assert.equal(control(normal, 'paste-day', { climate: 'climate.salon', day: 0 }).disabled, true);
     });
 
     test('copying a week to another schedule asks to save the target, never the source', async () => {

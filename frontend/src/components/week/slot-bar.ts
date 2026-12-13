@@ -139,10 +139,6 @@ export function slotBar(card: ChauffageProgrammeCard, climate: string, stored, d
   const unscheduled = card._unscheduled(climate) ? ' unscheduled' : '';
   const paused = card._source().paused(climate);
   const now = showNow && !paused ? html`<div class="now" style=${`left:${pct(nowMin())}%`}></div>` : nothing;
-  // The day copied last stands out, in whatever card it was copied (the copy is shared)
-  const clip = card._draft.clip;
-  const cs = clip && clip.src;
-  const isSrc = cs && cs.climate === climate && cs.schedule === card._schedule && days.includes(cs.day);
   const zoomed = card._isZoomed(climate, d) ? ' zoom' : '';
-  return html`<div class=${`bar${isSrc ? ' clipsrc' : ''}${editable ? '' : ' ro'}${zoomed}${paused ? ' paused' : ''}${unscheduled}`} data-climate=${climate} data-day=${d}>${segs.map(seg)}${handles}${history(card, climate, d)}${override(card, climate, days)}${now}</div>`;
+  return html`<div class=${`bar${card._isCopiedDay(climate, d) ? ' clipsrc' : ''}${editable ? '' : ' ro'}${zoomed}${paused ? ' paused' : ''}${unscheduled}`} data-climate=${climate} data-day=${d}>${segs.map(seg)}${handles}${history(card, climate, d)}${override(card, climate, days)}${now}</div>`;
 }

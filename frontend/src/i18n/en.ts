@@ -13,6 +13,7 @@ export const en = {
   openThermostat: 'Open the thermostat',
   copyPaste: 'Copy / paste…',
   copyDay: 'Copy the day',
+  clearCopiedDay: 'Clear copied day',
   paste: 'Paste',
   copyToWeekdays: 'Copy to Mon–Fri',
   copyToWeekend: 'Copy to Sat–Sun',
