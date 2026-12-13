@@ -753,14 +753,14 @@ export class ChauffageProgrammeCard extends LitElement {
   _renamedNotes() {
     const src = this._source();
     return this._configured.map((t) => [t.entity, renamedTo(this._hass, src, t.entity)]).filter(([, to]) => to)
-      .map(([former, entity]) => html`<div class="paused-note renamed-note"><span>${this._loc.t('renamedNote', { former, entity })}</span></div>`);
+      .map(([former, entity]) => html`<div class="note renamed-note"><span>${this._loc.t('renamedNote', { former, entity })}</span></div>`);
   }
 
   // A notice per paused thermostat shown, with a button to resume it (anyone who may control the
   // thermostat, as with its Control switch)
   _pausedNotes() {
     const src = this._source();
-    return this._shown.filter((climate) => src.paused(climate)).map((climate) => html`<div class="paused-note">
+    return this._shown.filter((climate) => src.paused(climate)).map((climate) => html`<div class="note paused-note">
         <span>${withLink(this._loc.t('pausedNote', { name: LINK_TOKEN }), this._moreInfoLink(climate))}</span>
         <button class="btn" data-act="resume" data-climate=${climate} @click=${() => this._setPaused(climate, false)}>${this._loc.t('resumeShort')}</button>
       </div>`);
@@ -773,7 +773,7 @@ export class ChauffageProgrammeCard extends LitElement {
     if (!src.ready) return nothing;
     // Scheduling a thermostat is setting up (canSetUp): with Plan, its week stays read-only
     const key = src.editable ? 'unscheduledNote' : 'unscheduledNoteReadOnly';
-    return this._shown.filter((climate) => this._unscheduled(climate)).map((climate) => html`<div class="paused-note unscheduled-note">
+    return this._shown.filter((climate) => this._unscheduled(climate)).map((climate) => html`<div class="note unscheduled-note">
         <span>${withLink(this._loc.t(key, { name: LINK_TOKEN }), this._moreInfoLink(climate))}</span></div>`);
   }
 
@@ -1397,7 +1397,7 @@ export class ChauffageProgrammeCard extends LitElement {
       ? html`<span class="mi-link" role="link" tabindex="0" data-navigate=${panelPath(`schedules/${active}`)}>${this._source().scheduleName(active)}</span>`
       : html`<span class="mi-link" role="link" tabindex="0" data-show-schedule=${active} @click=${() => this._showSchedule(active)}>${this._source().scheduleName(active)}</span>`;
     const current = active ? withLink(t('activeScheduleBar', { schedule: LINK_TOKEN }), html`<strong>${name}</strong>`) : t('noActiveSchedule');
-    return html`<div class="schedule-bar">
+    return html`<div class="note schedule-bar">
       <span>${current}</span>
       <button class="btn small" data-act="activate-schedule" @click=${() => activateSchedule(this._scheduleMenuHost(), this._schedule)}>${t('activate', { schedule: this._source().scheduleName(this._schedule) })}</button>
     </div>`;

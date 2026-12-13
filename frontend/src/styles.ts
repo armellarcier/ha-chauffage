@@ -61,9 +61,10 @@ export const STYLE = `
     padding:6px 12px; cursor:pointer; font-size:.88em; }
   .off-note { margin:6px 0; padding:6px 10px; border-radius:8px; font-size:.9em;
     background:rgba(255,152,0,.15); color:var(--primary-text-color); }
-  .paused-note { display:flex; align-items:center; flex-wrap:wrap; gap:6px 10px; margin-top:8px; padding:6px 10px;
+  .note { display:flex; align-items:center; flex-wrap:wrap; gap:6px 10px; margin:8px 0; padding:6px 10px;
     border-radius:8px; background:rgba(127,127,127,.12); color:var(--secondary-text-color); font-size:.9em; }
-  .paused-note span { flex:1 1 180px; }
+  .note > span { flex:1 1 180px; }
+  .note strong { color:var(--primary-text-color); }
   .bar.paused .seg, .bar.unscheduled .seg { opacity:.45; }
   .th-hint { color:var(--secondary-text-color); font-size:.9em; margin:12px 8px 8px; }
   /* The list is a card of its own, as on the integration's page: the first and the last rows touch
@@ -100,10 +101,6 @@ export const STYLE = `
     background:var(--card-background-color); }
   .sched-btns { display:flex; gap:6px; justify-content:flex-end; }
   .sched-err { color:var(--error-color,#db4437); font-size:.9em; }
-  .schedule-bar { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px 12px;
-    margin:8px 0 10px; padding:6px 10px; border-radius:8px; font-size:.88em;
-    background:var(--secondary-background-color); color:var(--secondary-text-color); }
-  .schedule-bar strong { color:var(--primary-text-color); }
   .btn.small { padding:4px 10px; font-size:.95em; }
   .dot { display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:6px;
     background:var(--success-color,#43a047); vertical-align:middle; }
