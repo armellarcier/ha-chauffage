@@ -762,7 +762,7 @@ export class ChauffageProgrammeCard extends LitElement {
     const src = this._source();
     return this._shown.filter((climate) => src.paused(climate)).map((climate) => html`<div class="note paused-note">
         <span>${withLink(this._loc.t('pausedNote', { name: LINK_TOKEN }), this._moreInfoLink(climate))}</span>
-        <button class="btn" data-act="resume" data-climate=${climate} @click=${() => this._setPaused(climate, false)}>${this._loc.t('resumeShort')}</button>
+        <button class="btn small" data-act="resume" data-climate=${climate} @click=${() => this._setPaused(climate, false)}>${this._loc.t('resumeShort')}</button>
       </div>`);
   }
 
