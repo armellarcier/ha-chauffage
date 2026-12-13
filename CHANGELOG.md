@@ -9,6 +9,19 @@ Each entry says whether the release **migrates stored data** and what to do when
 
 ## [Unreleased]
 
+## [0.12.3] - 2026-12-13
+
+**A paused thermostat no longer shows as a problem in Home Assistant's *Maintenance*
+dashboard.** No stored data is migrated.
+
+### Upgrading
+
+**From 0.12.x:** update from HACS, then restart Home Assistant.
+
+**From 0.11.x:** follow the upgrade steps of 0.12.0, below.
+
+To go back to 0.12.2, reinstall it from HACS. You need no backup.
+
 ### Fixed
 
 - **A paused thermostat no longer shows as a problem** in Home Assistant's *Maintenance*
