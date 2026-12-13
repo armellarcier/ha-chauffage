@@ -87,7 +87,8 @@ describe('a week draft', () => {
 
   test('keeps its own copy when the browser keeps nothing', (t) => {
     const clip = { segs: [{ start: 0, preset: 'eco' }], label: 'Salon · lundi (Normal)' };
-    t.mock.method(localStorage.__proto__, 'setItem', () => { throw new Error('quota'); });
+    t.mock.method(localStorage.__proto__, 'getItem', () => { throw new Error('denied'); });
+    t.mock.method(localStorage.__proto__, 'setItem', () => { throw new Error('denied'); });
     const draft = loaded();
     draft.copy(clip);
     assert.deepEqual(draft.clip, clip);
@@ -102,5 +103,17 @@ describe('a week draft', () => {
     draft.clearClip();
     assert.equal(draft.clip, null);
     assert.equal(loaded().clip, null);
+  });
+
+  test('does not bring back an older own copy after another card clears the storage', () => {
+    const monday = { segs: [{ start: 0, preset: 'eco' }], label: 'Mon', src: { climate: 'climate.salon', schedule: 'normal', day: 0 } };
+    const wednesday = { segs: [{ start: 0, preset: 'comfort' }], label: 'Wed', src: { climate: 'climate.salon', schedule: 'away', day: 2 } };
+    const first = loaded();
+    const second = loaded();
+    first.copy(monday);
+    second.copy(wednesday);
+    second.clearClip();
+    assert.equal(first.clip, null);
+    assert.equal(second.clip, null);
   });
 });

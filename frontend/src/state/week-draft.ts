@@ -113,7 +113,8 @@ export class WeekDraft {
   // when used, so that a card drawn before the copy, such as another week of a thermostat's sheet
   // in the panel, can paste it. Without the browser's storage, this card's own copy.
   get clip() {
-    return storedClip() || this.ownClip || null;
+    const stored = storedClip();
+    return stored === undefined ? this.ownClip : stored;
   }
 
   copy(clip) {
