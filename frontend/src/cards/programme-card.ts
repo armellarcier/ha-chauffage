@@ -990,8 +990,8 @@ export class ChauffageProgrammeCard extends LitElement {
     return fill(html`
         ${weekOnly ? nothing : this._header()}
         ${this._renamedNotes()}
-        ${weekOnly ? nothing : this._pausedNotes()}
         ${this._unscheduledNotes()}
+        ${weekOnly ? nothing : this._pausedNotes()}
         ${weekOnly ? nothing : html`${scheduleMenu(this._scheduleMenuHost())}
         ${this._thermostatsMenu()}
         ${this._scheduleBar(active)}`}
