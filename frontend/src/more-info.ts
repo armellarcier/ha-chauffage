@@ -404,7 +404,8 @@ export class ChauffageMoreInfo extends LitElement {
         <div class="ticks">${ticks}</div>`;
     const err = this._error ? html`<div class="msg">${this._error}</div>` : nothing;
 
-    const chip = climate ? this._stateChip(climate, d) : nothing;
+    // Dialog: the warning says it; embedded card: the chip on the schedule row says it
+    const chip = climate && (!notFollowing || embedded) ? this._stateChip(climate, d) : nothing;
     const scheduleLine = html`<div class="schedule-line">${t('schedule')} <span class="muted">· ${scheduleLink}</span></div>`;
     const scheduleHead = html`<div class="schedule-head">
       ${chip ? html`<div class="schedule-prefix">${scheduleLine}<span class="head-from" aria-hidden="true">›</span></div>${chip}`
