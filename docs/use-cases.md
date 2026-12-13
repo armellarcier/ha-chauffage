@@ -20,7 +20,7 @@ the three kinds of thermostats (Versatile Thermostat, standard presets, no prese
 | Reloaded after Home Assistant has started (options, a thermostat renamed): no error logged | `I/test_edge_cases.py::reloading_after_home_assistant_has_started_logs_no_error` |
 | The card is served by the integration and loaded on every page | `I/test_frontend.py` |
 | The card is found after a reload, even when it loads before HA's frontend (scoped registry) | `C/registration.test.mjs` |
-| Set up the card from the dashboard's visual editor, laid out like HA's own cards: thermostats added, replaced, removed, reordered; an optional name on each thermostat's page (HA's name field from 2025.11, text before), shown under its row when it changes the name; showing them all, time step; options written in YAML kept (`language`), defaults left out; resized in a sections view (#10) | `C/editor.test.mjs` |
+| Set up the card from the dashboard's visual editor, laid out like HA's own cards: thermostats added, replaced, removed, reordered; an optional name on each thermostat's page (HA's name field from 2025.11, text before), shown under its row when it changes the name; showing them all at first, always showing them, preventing schedule and preset changes, time step; options written in YAML kept (`language`), defaults left out; resized in a sections view (#10) | `C/editor.test.mjs` |
 | Add the card from HA's *Add card* dialog: live preview, every thermostat but only the first one shown (not the selection of this device), documentation link, name in HA's language; suggested for a thermostat (*By entity*); starts with the thermostats that have a schedule, or all of them, all shown at first (`show: all`; existing cards keep their choice) | `C/card-picker.test.mjs` |
 
 ## Schedules
@@ -235,6 +235,8 @@ the three kinds of thermostats (Versatile Thermostat, standard presets, no prese
 | Use case | Test |
 |---|---|
 | Show the weeks per schedule, one or several thermostats, selection kept for the next visit (not by a preview: Add card dialog, card editor, where the config's `show` is seen) | `C/card.test.mjs` (configuration, choosing thermostats), `C/interactions.test.mjs` (thermostats shown) |
+| Always show every thermostat of the card (`always_show_all`): no thermostats menu, even when this device last showed fewer; *Group days*, the history and *Copy the week of…* stay | `C/card.test.mjs` ("always_show_all shows all thermostats") |
+| Prevent schedule and preset changes (`prevent_schedule_and_preset_changes`): the schedule menu only lists the schedules; picking one shows it, and *Activate* stays under the header without activating; no *Set the presets* (nor its link in a slot's popover), no *Copy the week of…*, no panel icon; the thermostats menu, *Group days*, the history, and copying or pasting a day stay | `C/card.test.mjs` ("prevent_schedule_and_preset_changes hides", "prevent_schedule_and_preset_changes: the slot popover") |
 | Find today at a glance among the days and thermostats: its whole row is tinted, with a border on each side, thicker on the left | `C/card.test.mjs` (today) |
 | See the current time as one line across today's thermostats, whatever their number, with a triangle at each end | `C/card.test.mjs` (today) |
 | Names of the days and of the thermostats aligned against their bars, the names column as wide as the longest name shown (up to a maximum) | `C/card.test.mjs` (today) |
