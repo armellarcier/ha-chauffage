@@ -33,7 +33,7 @@ ouvre la page du thermostat dans le panneau Chauffage.
 | **Prochain changement** (capteur) | Le moment où Chauffage changera le thermostat, et ce qu'il enverra. Pour les outils de préchauffage, voir [Outils de préchauffage](preheating.fr.md). |
 | **Ne suit pas son planning** (capteur binaire) | Allumé tant que le thermostat ne fait pas ce que demandent son planning ou sa dérogation. |
 
-Pendant la pause du thermostat, ses capteurs sont indisponibles, et *Ne suit pas son planning*
+Pendant la pause du thermostat, ses autres capteurs sont indisponibles, et *Ne suit pas son planning*
 est éteint : Chauffage ne demande rien à un thermostat en pause.
 
 **Attributs du capteur du préréglage prévu.**

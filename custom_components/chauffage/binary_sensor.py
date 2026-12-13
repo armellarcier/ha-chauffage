@@ -19,7 +19,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from . import ChauffageConfigEntry
 from .const import NOT_FOLLOWING_KEY, OVERRIDE_KEY
-from .entity import ThermostatSensorEntity, async_follow_thermostats
+from .entity import ThermostatEntity, ThermostatSensorEntity, async_follow_thermostats
 
 
 async def async_setup_entry(
@@ -42,14 +42,9 @@ class OverrideSensor(ThermostatSensorEntity, BinarySensorEntity):
         return self.runtime.overrides.info(self.climate)
 
 
-class NotFollowingSensor(ThermostatSensorEntity, BinarySensorEntity):
+class NotFollowingSensor(ThermostatEntity, BinarySensorEntity):
     key = NOT_FOLLOWING_KEY
     _attr_device_class = BinarySensorDeviceClass.PROBLEM
-
-    @property
-    def available(self) -> bool:
-        """Paused too: Following has nothing to say of a paused thermostat, so the sensor is off."""
-        return True
 
     @property
     def is_on(self) -> bool:
