@@ -65,7 +65,6 @@ export const STYLE = `
     border-radius:8px; background:rgba(127,127,127,.12); color:var(--secondary-text-color); font-size:.9em; }
   .note > span { flex:1 1 180px; }
   .note strong { color:var(--primary-text-color); }
-  .note .btn { margin:-4px -8px -4px 0; }
   .bar.paused .seg, .bar.unscheduled .seg { opacity:.45; }
   .th-hint { color:var(--secondary-text-color); font-size:.9em; margin:12px 8px 8px; }
   /* The list is a card of its own, as on the integration's page: the first and the last rows touch
