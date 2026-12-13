@@ -101,7 +101,7 @@ export const STYLE = `
   .sched-btns { display:flex; gap:6px; justify-content:flex-end; }
   .sched-err { color:var(--error-color,#db4437); font-size:.9em; }
   .schedule-bar { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px 12px;
-    margin:-4px 0 10px; padding:6px 10px; border-radius:8px; font-size:.88em;
+    margin:8px 0 10px; padding:6px 10px; border-radius:8px; font-size:.88em;
     background:var(--secondary-background-color); color:var(--secondary-text-color); }
   .schedule-bar strong { color:var(--primary-text-color); }
   .btn.small { padding:4px 10px; font-size:.95em; }
