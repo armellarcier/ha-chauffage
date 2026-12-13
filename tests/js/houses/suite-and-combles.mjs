@@ -1,7 +1,7 @@
 // The salon, a heater, the suite, a reversible unit that lists every HVAC mode and takes a range,
 // and the combles, which only cool. The card shows the salon. It is Monday, 10:00.
 import { afterEach, beforeEach, mock } from 'node:test';
-import { PRESETS, createCard, fakeHass, integrationData } from '../helpers.mjs';
+import { PRESETS, createCard, fakeHass, integrationData, openMoreInfoOverride } from '../helpers.mjs';
 import { openOverride as openOverrideOf, openSlot, settle } from '../driver.mjs';
 import { $, week } from './dom.mjs';
 
@@ -51,6 +51,7 @@ export const moreInfo = async (hass, entity, embedded = false) => {
   el.entity = entity;
   el.hass = hass;
   await settle();
+  if (!embedded) await openMoreInfoOverride(el);
   return el;
 };
 // One pixel per minute: clientX is a time of day in minutes

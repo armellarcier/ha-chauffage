@@ -1,7 +1,7 @@
 // The salon, a heater, the suite, a reversible unit that lists every HVAC mode and takes a range,
 // and a valve that lists heat and auto. The card shows the suite. It is Monday, 10:00.
 import { afterEach, beforeEach, mock } from 'node:test';
-import { PRESETS, createCard, fakeHass, integrationData } from '../helpers.mjs';
+import { PRESETS, createCard, fakeHass, integrationData, openMoreInfoOverride } from '../helpers.mjs';
 import { openSlot, settle } from '../driver.mjs';
 import { $$, click, text, week } from './dom.mjs';
 
@@ -52,6 +52,7 @@ export const moreInfo = async (hass, entity, embedded = false) => {
   el.entity = entity;
   el.hass = hass;
   await settle();
+  if (!embedded) await openMoreInfoOverride(el);
   return el;
 };
 // The classes of the parts of a block, in the order they are drawn

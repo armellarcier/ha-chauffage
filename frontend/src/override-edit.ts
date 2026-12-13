@@ -233,7 +233,7 @@ export function whenText(at, loc) {
 // The end of an override, in words, under its time field: "today, at the next slot · 45 min left
 // · then Eco". The reason of a change by hand (#83) is part of its end; with Set up it opens the
 // settings dialog on top of the view (openSettings), where the user chooses it.
-function overrideEnd(src, climate, d, loc, hass) {
+export function overrideEnd(src, climate, d, loc, hass) {
   const t = loc.t;
   const endsAt = parseDate(d.end);
   const now = new Date();
@@ -356,8 +356,15 @@ function offEndText(d, src, climate, hass, loc, end) {
 // `actions`: the classes of a line and of a row of buttons there; `endLoc`: the names the end
 // is said with. A tap calls `edit(make)`: `make(override)` turns the override the host holds
 // then (none yet without one) into an override to send, RESUME, or nothing to change.
-// `moveEnd(minutes)` moves the end of the override the host holds then.
-export function overrideBody(d, src, climate, hass, loc, { step, line, actions, endLoc = loc, edit, moveEnd }) {
+// `moveEnd(minutes)` moves the end of the override the host holds then. `resumeStyle`: `popover`
+// is the floating editor (btn + danger); `inline` is the more-info override panel (danger only).
+export function overrideResumeBtn(loc, edit, resumeStyle = 'popover') {
+  const kind = resumeStyle === 'inline' ? 'danger' : 'btn danger';
+  return html`<button class=${kind} data-act="override-del" @click=${() => edit((now) => now && RESUME)}>${loc.t('resume')}</button>`;
+}
+
+export function overrideBody(d, src, climate, hass, loc, opts) {
+  const { step, line, actions, endLoc = loc, edit, moveEnd, resumeStyle = 'popover' } = opts;
   const value = overrideValue(d, src, climate, (stateOf(hass, climate) || {}).attributes || {}, loc, hass, edit);
   const temperature = value.temperature !== nothing ? html`<div class=${line}>${value.temperature}</div>` : nothing;
   if (!d) return html`${value.modes}${value.presets}${temperature}<div class="end-new muted">${newOverrideEndText(src, climate, hass, loc)}</div>`;
@@ -377,6 +384,7 @@ export function overrideBody(d, src, climate, hass, loc, { step, line, actions, 
         ${add(-30, '−30 min')}${add(30, '+30 min')}${add(60, '+1 h')}${add(120, '+2 h')}
         ${nextSlotButton(src, climate, d, loc, edit)}
         ${tomorrowButton(src, climate, d, loc, edit)}
+        <span class="override-resume">${overrideResumeBtn(loc, edit, resumeStyle)}</span>
       </div>
     </div>`;
 }

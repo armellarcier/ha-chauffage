@@ -1,5 +1,5 @@
 // Internationalization: translations, language choice and locale-aware formats (hass.locale).
-import { fakeHass, createCard, cleanup, typeTime, pressKey } from './helpers.mjs';
+import { fakeHass, createCard, cleanup, openMoreInfoOverride, typeTime, pressKey } from './helpers.mjs';
 import { test, describe, afterEach, beforeEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { day, settle, showSchedule, text } from './driver.mjs';
@@ -240,6 +240,7 @@ describe('the time fields follow the profile\'s time format', () => {
     document.body.appendChild(el);
     el.entity = 'climate.salon'; await settle();
     el.hass = fakeHass({ locale: english('12'), overrides: { 'climate.salon': override } }); await settle();
+    await openMoreInfoOverride(el);
     assert.match(el.shadowRoot.querySelector('input.time[data-override-end]').value, time12('11:30 AM'));
   });
 

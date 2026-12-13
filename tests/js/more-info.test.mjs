@@ -1,5 +1,5 @@
 // "Schedule" block injected into a thermostat's more-info dialog.
-import { fakeHass, cleanup, integrationData, createCard } from './helpers.mjs';
+import { fakeHass, cleanup, integrationData, createCard, openMoreInfoOverride } from './helpers.mjs';
 import { settle } from './driver.mjs';
 import { test, describe, beforeEach, afterEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
@@ -12,6 +12,10 @@ async function block(hass, entity) {
   await settle();
   return el;
 }
+async function shown(el) {
+  await openMoreInfoOverride(el);
+  return el;
+}
 const text = (el) => el.shadowRoot.textContent.replace(/\s+/g, ' ');
 const planned = (preset, next, start) => ({ preset, next_preset: next, next_start: start });
 const override = { target: { temperature: 21.5 }, start: '2026-10-12T09:30:00+02:00', end: '2026-10-12T11:30:00+02:00' };
@@ -21,6 +25,70 @@ const nextSlot = (end) => ({ planned: { 'climate.salon': { ...planned('eco', 'co
 describe('more-info block', () => {
   beforeEach(() => mock.timers.enable({ apis: ['Date'], now: new Date('2026-10-12T10:00:00+02:00') })); // Monday
   afterEach(() => { mock.timers.reset(); cleanup(); });
+
+  test('an override stays closed: the badge and the end stay out, Resume on its own line', async () => {
+    const el = await block(fakeHass({ overrides: { 'climate.salon': override } }), 'climate.salon');
+    const root = el.shadowRoot;
+    const badge = root.querySelector('.schedule-block [data-edit-override]');
+    const bar = root.querySelector('.bar.big');
+    const endLine = root.querySelector('[data-override-end]');
+    const resumeOutside = root.querySelector('[data-resume-outside] [data-act="override-del"]');
+    assert.equal(root.querySelector('.override-panel'), null);
+    assert.ok(resumeOutside);
+    assert.notEqual(endLine.parentElement, resumeOutside.parentElement);
+
+    badge.click(); await settle();
+    const panel = root.querySelector('.override-panel');
+    const close = panel.querySelector('[data-close-override]');
+    assert.equal(close.parentElement, panel);
+    assert.equal(panel.querySelector('.override-settings [data-close-override]'), null);
+    assert.ok(panel.querySelector('.override-settings .presets'));
+    assert.equal(panel.querySelector('[data-edit-override]'), null);
+    assert.ok(panel.querySelector('.override-resume [data-act="override-del"]'));
+    assert.equal(root.querySelector('[data-resume-outside] [data-act="override-del"]'), null);
+
+    panel.querySelector('[data-close-override]').click(); await settle();
+    assert.equal(root.querySelector('.override-panel'), null);
+    assert.ok(root.querySelector('[data-resume-outside] [data-act="override-del"]'));
+    assert.ok(badge.compareDocumentPosition(bar) & Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
+  test('embedded: Resume on its own line until the settings open', async () => {
+    const hass = fakeHass({ overrides: { 'climate.salon': override } });
+    const card = document.createElement('chauffage-thermostat-card');
+    card.setConfig({ type: 'custom:chauffage-thermostat-card', entity: 'climate.salon' });
+    document.body.appendChild(card);
+    card.hass = hass;
+    await settle();
+    const root = card.shadowRoot.querySelector('chauffage-moreinfo').shadowRoot;
+    assert.ok(root.querySelector('[data-resume-outside] [data-act="override-del"]'));
+    root.querySelector('[data-edit-override]').click(); await settle();
+    assert.equal(root.querySelector('[data-resume-outside]'), null);
+    assert.ok(root.querySelector('.override-panel .override-resume [data-act="override-del"]'));
+    cleanup();
+  });
+
+  test('a click on the override in the day opens and closes its settings', async () => {
+    const el = await block(fakeHass({ overrides: { 'climate.salon': override } }), 'climate.salon');
+    const stripe = () => el.shadowRoot.querySelector('.bar.big .override');
+    stripe().click(); await settle();
+    assert.ok(el.shadowRoot.querySelector('.override-panel'));
+    stripe().click(); await settle();
+    assert.equal(el.shadowRoot.querySelector('.override-panel'), null);
+  });
+
+  test('New override opens only the settings, under the line and the button', async () => {
+    const el = await block(fakeHass({ planned: { 'climate.salon': planned('eco', 'comfort', '2026-10-12T17:30:00+02:00') } }), 'climate.salon');
+    const root = el.shadowRoot;
+    assert.equal(root.querySelector('.override-panel'), null);
+    root.querySelector('[data-new-override]').click(); await settle();
+    const panel = root.querySelector('.override-panel');
+    const line = root.querySelector('.line');
+    assert.ok(panel.querySelector('.presets'));
+    assert.equal(panel.querySelector('[data-new-override]'), null);
+    assert.equal(panel.contains(line), false);
+    assert.ok(line.compareDocumentPosition(panel) & Node.DOCUMENT_POSITION_FOLLOWING);
+  });
 
   test('without override: until when the preset lasts, and what comes next', async () => {
     const el = await block(fakeHass({ planned: { 'climate.salon': planned('eco', 'comfort', '2026-10-12T17:30:00+02:00') } }), 'climate.salon');
@@ -59,12 +127,12 @@ describe('more-info block', () => {
   test('the active schedule\'s name opens its page in the panel for an admin, and is plain text for others', async () => {
     const vacances = () => fakeHass({ schedule: 'Vacances', weeks: { 'climate.salon': { Vacances: Array(7).fill(['00:00 eco']) } } });
     const el = await block(vacances(), 'climate.salon');
-    assert.equal(el.shadowRoot.querySelector('.title [data-more-info]'), null, 'not its switch');
-    el.shadowRoot.querySelector('.title [data-navigate="/chauffage/schedules/holiday"]').click(); await settle();
+    assert.equal(el.shadowRoot.querySelector('.schedule-line [data-more-info]'), null, 'not its switch');
+    el.shadowRoot.querySelector('.schedule-line [data-navigate="/chauffage/schedules/holiday"]').click(); await settle();
     assert.equal(window.location.pathname, '/chauffage/schedules/holiday');
     const hass = vacances();
     hass.user = { is_admin: false };
-    assert.equal((await block(hass, 'climate.salon')).shadowRoot.querySelector('.title [data-navigate^="/chauffage"], .title [data-more-info]'), null);
+    assert.equal((await block(hass, 'climate.salon')).shadowRoot.querySelector('.schedule-line [data-navigate^="/chauffage"], .schedule-line [data-more-info]'), null);
   });
 
   test('thermostat without a schedule: block hidden', async () => {
@@ -73,7 +141,7 @@ describe('more-info block', () => {
   });
 
   test('with an override: setpoint, end time and remaining time', async () => {
-    const el = await block(fakeHass({ overrides: { 'climate.salon': override } }), 'climate.salon');
+    const el = await shown(await block(fakeHass({ overrides: { 'climate.salon': override } }), 'climate.salon'));
     assert.match(text(el), /21,5 °C/); // French decimal comma
     assert.match(text(el), /encore 1 h 30/);
     assert.equal(el.shadowRoot.querySelector('input.time[data-override-end]').value, '11:30');
@@ -119,20 +187,20 @@ describe('more-info block', () => {
 
   test('for an admin, the reason of the end opens the settings of changes by hand, with a cog; plain text for others', async () => {
     const el = await block(fakeHass({ overrides: { 'climate.salon': { ...override, ends_at: 'next_slot' } } }), 'climate.salon');
-    const link = el.shadowRoot.querySelector('.derogation [data-open-settings]');
+    const link = el.shadowRoot.querySelector('.schedule-block [data-open-settings]');
     assert.equal(link.textContent, 'au prochain créneau ⚙');
     assert.equal(link.getAttribute('title'), 'Choisir la durée des dérogations');
     cleanup();
     const hass = fakeHass({ overrides: { 'climate.salon': { ...override, ends_at: 'next_slot' } } });
     hass.user = { is_admin: false };
     const plain = await block(hass, 'climate.salon');
-    assert.equal(plain.shadowRoot.querySelector('.derogation [data-open-settings]'), null);
+    assert.equal(plain.shadowRoot.querySelector('.schedule-block [data-open-settings]'), null);
     assert.match(text(plain), /aujourd'hui, au prochain créneau · encore/);
   });
 
   test('the button sets the end of the override to the next slot, and shows its time', async () => {
     const hass = fakeHass({ overrides: { 'climate.salon': override }, ...nextSlot('2026-10-12T17:30:00+02:00') }); // Monday 10:00
-    const el = await block(hass, 'climate.salon');
+    const el = await shown(await block(hass, 'climate.salon'));
     const button = el.shadowRoot.querySelector('[data-act="override-next-slot"]');
     assert.equal(button.textContent, "Jusqu'à 17:30 (prochain créneau)");
     assert.equal(button.dataset.at, '2026-10-12T17:30:00+02:00');
@@ -146,38 +214,39 @@ describe('more-info block', () => {
     mock.timers.setTime(new Date('2026-10-12T23:00:00+02:00').getTime()); await settle(); // comfort at 06:30 on Tuesday
     const el = await block(fakeHass({ overrides: { 'climate.salon': { ...override, end: '2026-10-13T01:00:00+02:00' } },
       ...nextSlot('2026-10-13T06:30:00+02:00') }), 'climate.salon');
+    await shown(el);
     assert.equal(el.shadowRoot.querySelector('[data-act="override-next-slot"]').textContent, "Jusqu'à mardi 06:30 (prochain créneau)");
   });
 
   test('a next slot a week away names its date', async () => {
-    const el = await block(fakeHass({ overrides: { 'climate.salon': override }, ...nextSlot('2026-10-19T06:30:00+02:00') }), 'climate.salon');
+    const el = await shown(await block(fakeHass({ overrides: { 'climate.salon': override }, ...nextSlot('2026-10-19T06:30:00+02:00') }), 'climate.salon'));
     assert.equal(el.shadowRoot.querySelector('[data-act="override-next-slot"]').textContent, "Jusqu'à 19 octobre 06:30 (prochain créneau)");
   });
 
   test('an override that already ends at the next slot has no button, whatever the way its end is written', async () => {
     // The integration's end, in another offset and with seconds, against the card's Date
     for (const end of ['2026-10-12T17:30:00+02:00', '2026-10-12T15:30:00+00:00', '2026-10-12T17:30:20+02:00']) {
-      const el = await block(fakeHass({ overrides: { 'climate.salon': { ...override, end } }, ...nextSlot('2026-10-12T17:30:00+02:00') }), 'climate.salon');
+      const el = await shown(await block(fakeHass({ overrides: { 'climate.salon': { ...override, end } }, ...nextSlot('2026-10-12T17:30:00+02:00') }), 'climate.salon'));
       assert.equal(el.shadowRoot.querySelector('[data-act="override-next-slot"]'), null, end);
       cleanup();
     }
-    const said = await block(fakeHass({ overrides: { 'climate.salon': { ...override, ends_at: 'next_slot' } }, ...nextSlot('2026-10-12T17:30:00+02:00') }), 'climate.salon');
+    const said = await shown(await block(fakeHass({ overrides: { 'climate.salon': { ...override, ends_at: 'next_slot' } }, ...nextSlot('2026-10-12T17:30:00+02:00') }), 'climate.salon'));
     assert.equal(said.shadowRoot.querySelector('[data-act="override-next-slot"]'), null, 'ends_at next_slot');
   });
 
   test('with no slot ahead, there is no button to the next slot', async () => {
-    const el = await block(fakeHass({ overrides: { 'climate.salon': override }, ...nextSlot(null) }), 'climate.salon');
+    const el = await shown(await block(fakeHass({ overrides: { 'climate.salon': override }, ...nextSlot(null) }), 'climate.salon'));
     assert.equal(el.shadowRoot.querySelector('[data-act="override-next-slot"]'), null);
     cleanup();
     // An older integration publishes no next slot: no button rather than a guess
-    const older = await block(fakeHass({ overrides: { 'climate.salon': override } }), 'climate.salon');
+    const older = await shown(await block(fakeHass({ overrides: { 'climate.salon': override } }), 'climate.salon'));
     assert.equal(older.shadowRoot.querySelector('[data-act="override-next-slot"]'), null);
   });
 
   test('the button shows and sends the next slot the integration computed, in its own time zone', async () => {
     // 18:15 is no slot of this week: the integration's answer wins over any computation in the browser
     const hass = fakeHass({ overrides: { 'climate.salon': override }, ...nextSlot('2026-10-12T18:15:00+02:00') });
-    const button = (await block(hass, 'climate.salon')).shadowRoot.querySelector('[data-act="override-next-slot"]');
+    const button = (await shown(await block(hass, 'climate.salon'))).shadowRoot.querySelector('[data-act="override-next-slot"]');
     assert.equal(button.textContent, "Jusqu'à 18:15 (prochain créneau)");
     mock.timers.setTime(new Date('2026-10-12T10:20:00+02:00').getTime()); await settle(); // the click sends what the label shows
     button.click(); await settle();
@@ -186,7 +255,7 @@ describe('more-info block', () => {
 
   test('a moved end no longer says it is the next slot', async () => {
     const hass = fakeHass({ overrides: { 'climate.salon': { ...override, ends_at: 'next_slot' } } });
-    (await block(hass, 'climate.salon')).shadowRoot.querySelector('button[data-min="30"]').click(); await settle();
+    (await shown(await block(hass, 'climate.salon'))).shadowRoot.querySelector('button[data-min="30"]').click(); await settle();
     assert.equal(hass.events.at(-1).override.ends_at, undefined);
   });
 
@@ -221,7 +290,7 @@ describe('more-info block', () => {
 
   test('+30 min extends the override', async () => {
     const hass = fakeHass({ overrides: { 'climate.salon': override } });
-    const el = await block(hass, 'climate.salon');
+    const el = await shown(await block(hass, 'climate.salon'));
     el.shadowRoot.querySelector('button[data-min="30"]').click(); await settle();
     const msg = hass.events.at(-1);
     assert.equal(msg.type, 'chauffage/override/set');
@@ -237,7 +306,7 @@ describe('more-info block', () => {
 
   test('a preset picked in the block becomes the override, until the same end', async () => {
     const hass = withTargets();
-    const el = await block(hass, 'climate.salon');
+    const el = await shown(await block(hass, 'climate.salon'));
     el.shadowRoot.querySelector('.presets [data-preset="comfort"]').click(); await settle();
     const msg = hass.events.at(-1);
     assert.equal(msg.type, 'chauffage/override/set');
@@ -245,27 +314,27 @@ describe('more-info block', () => {
   });
 
   test('an override set to a preset shows that preset, on a thermostat without presets', async () => {
-    const el = await block(withTargets({ 'climate.salon': { ...override, target: { temperature: 20 }, preset: 'comfort' } }), 'climate.salon');
-    assert.equal(el.shadowRoot.querySelector('.override-value').textContent, '⏱ Confort 20°');
+    const el = await shown(await block(withTargets({ 'climate.salon': { ...override, target: { temperature: 20 }, preset: 'comfort' } }), 'climate.salon'));
+    assert.equal(el.shadowRoot.querySelector('.schedule-block [data-edit-override]').textContent.replace(/\s+/g, ' '), '⏱ Confort');
     assert.ok(el.shadowRoot.querySelector('.presets [data-preset="comfort"]').classList.contains('on'));
   });
 
   test('an override set to a preset deleted since shows the thermostat\'s own preset', async () => {
     const data = integrationData({ overrides: { 'climate.salon': { ...override, target: { preset_mode: 'eco' }, preset: 'nuit' } } });
     data.targets = { 'climate.salon': { comfort: { temperature: 20 }, eco: { preset_mode: 'eco' } } };
-    const el = await block(fakeHass({ data }), 'climate.salon');
+    const el = await shown(await block(fakeHass({ data }), 'climate.salon'));
     assert.ok(el.shadowRoot.querySelector('.presets [data-preset="eco"]').classList.contains('on'));
   });
 
   test('an override at a preset\'s temperature does not show that preset', async () => {
-    const el = await block(withTargets({ 'climate.salon': { ...override, target: { temperature: 20 } } }), 'climate.salon');
-    assert.equal(el.shadowRoot.querySelector('.override-value').textContent, '⏱ 20 °C');
+    const el = await shown(await block(withTargets({ 'climate.salon': { ...override, target: { temperature: 20 } } }), 'climate.salon'));
+    assert.equal(el.shadowRoot.querySelector('.schedule-block [data-edit-override]').textContent.replace(/\s+/g, ' '), '⏱ 20 °C');
     assert.equal(el.shadowRoot.querySelector('.presets .on'), null);
   });
 
   test('a temperature typed in the block becomes the override', async () => {
     const hass = withTargets();
-    const el = await block(hass, 'climate.salon');
+    const el = await shown(await block(hass, 'climate.salon'));
     const input = el.shadowRoot.querySelector('input[data-override-temperature]');
     assert.equal(input.value, '21,5'); // the user's number format
     input.value = '22';
@@ -275,7 +344,7 @@ describe('more-info block', () => {
 
   test('a temperature being typed survives an update of the thermostat', async () => {
     const hass = withTargets();
-    const el = await block(hass, 'climate.salon');
+    const el = await shown(await block(hass, 'climate.salon'));
     const input = el.shadowRoot.querySelector('input[data-override-temperature]');
     input.focus();
     input.value = '2';
@@ -314,7 +383,7 @@ describe('more-info block', () => {
 
   test('an override ended elsewhere is no longer shown, even while a field has the focus', async () => {
     const hass = withTargets();
-    const el = await block(hass, 'climate.salon');
+    const el = await shown(await block(hass, 'climate.salon'));
     el.shadowRoot.querySelector('input[data-override-temperature]').focus();
     hass.push(integrationData({ overrides: {} })); await settle();
     assert.match(text(el), /Suit le planning/);
@@ -376,7 +445,7 @@ describe('the more-info block between two updates', () => {
   afterEach(() => { mock.timers.reset(); cleanup(); });
 
   test('an end typed that is not a time shows the end again once the field is left', async () => {
-    const el = await block(fakeHass({ overrides: { 'climate.salon': ending } }), 'climate.salon');
+    const el = await shown(await block(fakeHass({ overrides: { 'climate.salon': ending } }), 'climate.salon'));
     const field = el.shadowRoot.querySelector('input.time[data-override-end]');
     assert.equal(field.value, '11:30');
     field.focus();
@@ -390,7 +459,7 @@ describe('the more-info block between two updates', () => {
 
   test('the integration\'s update that comes with a tap replaces the override sent', async () => {
     const hass = fakeHass({ overrides: { 'climate.salon': ending } });
-    const el = await block(hass, 'climate.salon');
+    const el = await shown(await block(hass, 'climate.salon'));
     el.shadowRoot.querySelector('[data-act="override-del"]').click();
     hass.push(integrationData({ overrides: { 'climate.salon': { ...ending, target: { temperature: 23 } } } }));
     await settle();
@@ -406,7 +475,7 @@ describe('the more-info block and a push that changes something else', () => {
   test('an override removed stays removed through a push that does not touch the overrides', async () => {
     const hass = fakeHass({ overrides: { 'climate.salon': override } });
     hass.callWS = async (msg) => { hass.events.push(msg); return null; };
-    const el = await block(hass, 'climate.salon');
+    const el = await shown(await block(hass, 'climate.salon'));
     el.shadowRoot.querySelector('[data-act="override-del"]').click(); await settle();
     assert.doesNotMatch(el.shadowRoot.textContent, /21,5/);
     hass.push(integrationData({ paused: ['climate.bureau'], overrides: { 'climate.salon': override } })); await settle();
