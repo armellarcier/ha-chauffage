@@ -30,7 +30,8 @@ thermostat's page in the Chauffage panel.
 | **Next change** (sensor) | When Chauffage next changes the thermostat, and to what. For preheating tools, see [Preheating tools](preheating.md). |
 | **Not following its schedule** (binary sensor) | On while the thermostat doesn't do what its schedule or its override asks. |
 
-The sensors are unavailable while the thermostat is paused.
+While the thermostat is paused, its sensors are unavailable, and *Not following its schedule* is
+off: Chauffage asks nothing of a paused thermostat.
 
 **Attributes of the planned preset sensor.**
 

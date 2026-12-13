@@ -1,11 +1,12 @@
-"""Per-thermostat binary sensors, created and removed with the scheduled thermostats, unavailable
-while the thermostat is paused:
+"""Per-thermostat binary sensors, created and removed with the scheduled thermostats:
 
 - *Override*: on while the thermostat has an override; its attributes say what (its target, the
-  preset it was set to) and until when.
+  preset it was set to) and until when. Unavailable while the thermostat is paused.
 - *Not following its schedule* (#118): on while the thermostat doesn't follow its schedule; its
   attributes say what Chauffage expects, what the thermostat does, why when it says it, and since
   when. It reads the value the card shows (Following), so that an automation can tell someone.
+  Off while the thermostat is paused (#218): Chauffage asks nothing of it, and Home Assistant's
+  Maintenance dashboard lists an unavailable problem sensor as an error.
 """
 
 from __future__ import annotations
@@ -44,6 +45,11 @@ class OverrideSensor(ThermostatSensorEntity, BinarySensorEntity):
 class NotFollowingSensor(ThermostatSensorEntity, BinarySensorEntity):
     key = NOT_FOLLOWING_KEY
     _attr_device_class = BinarySensorDeviceClass.PROBLEM
+
+    @property
+    def available(self) -> bool:
+        """Paused too: Following has nothing to say of a paused thermostat, so the sensor is off."""
+        return True
 
     @property
     def is_on(self) -> bool:

@@ -108,13 +108,27 @@ async def test_a_thermostat_follows_its_override_rather_than_its_slot(bench: Ben
     assert value["actual"]["temperature"] == 18
 
 
-async def test_a_paused_thermostat_has_no_warning(bench: Bench):
+async def test_a_paused_thermostat_has_no_warning(bench: Bench, entity_registry_enabled_by_default):
+    """#218: Home Assistant's Maintenance dashboard lists an unavailable problem sensor. A thermostat
+    paused on purpose is no problem: its warning is off, while the sensors of what Chauffage will do
+    stay unavailable."""
     await start(bench)
     await bench.thermostat_applies("climate.salon", "eco")
     await bench.runtime.registry.set_paused("climate.salon", True)
     await bench.hass.async_block_till_done()
     assert not_following(bench) is None
-    assert bench.hass.states.get(SENSOR).state == "unavailable"
+    assert bench.hass.states.get(SENSOR).state == "off"
+    for entity_id in ("binary_sensor.salon_override", "sensor.salon_planned_preset",
+                      "sensor.salon_override_end", "sensor.salon_next_change"):
+        assert bench.hass.states.get(entity_id).state == "unavailable"
+    # Resumed: Chauffage sets it to its slot, and the warning works as before
+    await bench.runtime.registry.set_paused("climate.salon", False)
+    await bench.hass.async_block_till_done()
+    assert bench.hass.states.get(SENSOR).state == "off"
+    await bench.thermostat_applies("climate.salon", "comfort")
+    await bench.thermostat_applies("climate.salon", "eco")
+    await bench.advance(1)
+    assert bench.hass.states.get(SENSOR).state == "on"
 
 
 async def test_an_unavailable_thermostat_does_not_follow_its_schedule_after_an_hour(bench: Bench):
