@@ -1,38 +1,35 @@
 import { LitElement, html, nothing, unsafeCSS } from 'lit';
 import { sourceNotice } from '../notices.ts';
-import { dataSource, filterActive } from '../client/snapshot.ts';
+import { dataSource } from '../client/snapshot.ts';
 import { SnapshotController } from '../controllers/snapshot-controller.ts';
 import { presetColorIn } from '../colors.ts';
 import { haAtLeast, MANUAL_PRESETS, NO_PRESET_MODES, SETPOINT_MODES } from '../common.ts';
 import { thermostatName } from '../names.ts';
 import { linksByKeyboard } from '../fields.ts';
 import { notFollowingText } from '../not-following.ts';
-import { OFF_COLOR, OVERRIDE_STRIPES, hasModeRow, hvacColor, hvacIconTemplate, modeName } from '../hvac.ts';
+import { OFF_COLOR, hasModeRow, hvacColor, hvacIconTemplate, modeName } from '../hvac.ts';
 import { makeLocale } from '../i18n/locale.ts';
 import { navigate, openMoreInfo, panelPath } from '../links.ts';
-import { overrideSummary } from '../override-edit.ts';
-import { isOffOverride, overrideHvac, overrideLabel, targetKind } from '../override.ts';
 import { presetOf, presetsOf } from '../presets.ts';
 import { LINK_STYLE } from '../styles.ts';
 
 // =====================================================================
-//  Thermostat card (custom:chauffage-thermostat-card, #39): one scheduled thermostat, to place in
-//  one's own dashboard, like HA's Tile or Thermostat cards. Its header says what the thermostat
-//  does now; under it, the block of the more-info dialog (why and until when, today, a temporary
-//  setpoint, the week), so that both stay the same. What it names opens in Home Assistant.
+//  Thermostat card (custom:chauffage-thermostat-card, #39): the more-info block of a scheduled
+//  thermostat, with its name and measured temperature on top. Edge cases only: integration notice,
+//  missing entity, not scheduled yet, and the small state chip when the schedule still applies.
 // =====================================================================
 
 const THERMOSTAT_CARD_STYLE = `
   :host { display:block; }
-  ha-card { display:block; padding:14px 16px 12px; }
-  .tc-head { display:grid; grid-template-columns:1fr auto; align-items:center; gap:2px 12px; margin-bottom:12px; }
-  .tc-name { font-size:1.1em; font-weight:500; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .tc-temp { grid-row:span 2; font-size:2em; font-weight:300; font-variant-numeric:tabular-nums; }
-  .tc-state { justify-self:start; display:inline-flex; align-items:center; gap:5px; padding:1px 8px; border-radius:10px;
+  ha-card { position:relative; display:block; padding:14px 16px 12px; }
+  .tc-name { padding-right:4.5em; font-size:1.1em; font-weight:500; min-width:0; max-width:100%;
+    overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .tc-temp { position:absolute; top:14px; right:16px; font-size:2em; font-weight:300; line-height:1;
+    font-variant-numeric:tabular-nums; }
+  .tc-state { margin-top:4px; display:inline-flex; align-items:center; gap:5px; padding:1px 8px; border-radius:10px;
     font-size:.88em; font-weight:500; white-space:nowrap; background:var(--secondary-background-color); }
   .tc-state i { width:10px; height:10px; border-radius:3px; flex:none; }
   .tc-state .m ha-icon { --mdc-icon-size:12px; width:12px; height:12px; }
-  .tc-state.override { color:#fff; background:${OVERRIDE_STRIPES}; }
   ${LINK_STYLE}
   .msg { color:var(--secondary-text-color); font-size:.92em; }
 `;
@@ -98,31 +95,36 @@ export class ChauffageThermostatCard extends LitElement {
     const notice: any = sourceNotice(src);
     if (notice && !notice.loading) return html`<div class="msg">${t(notice.text)}</div>`;
     const st = hass.states[entity];
+    const scheduled = src.ready && st && src.scheduled().includes(entity);
+    if (scheduled) return this._withMoreInfo(hass, entity, st, src, loc);
     const name = st ? thermostatName(hass, entity, this._config.name) : entity;
-    const a = (st && st.attributes) || {};
-    const measured = a.current_temperature != null ? `${loc.number(a.current_temperature)}°` : '';
-    const head = html`<div class="tc-head">
-        <div class="tc-name">${st
-          ? html`<span class="mi-link" role="link" tabindex="0" data-more-info=${entity} title=${t('openThermostat')}>${name}</span>`
-          : name}</div>
-        <div class="tc-temp">${measured}</div>
-        ${st ? this._state(loc, src, st) : html`<span class="msg">${t('entityMissing', { entity })}</span>`}
-      </div>`;
-    if (!src.ready || !st) return head;
-    if (!src.scheduled().includes(entity)) {
-      // Scheduling it is setting up (canSetUp): from the panel's Thermostats tab
-      const scheduleIt = src.editable
-        ? html` <span class="mi-link" role="link" tabindex="0" data-navigate=${panelPath('thermostats')}>${t('scheduleIt')}</span>` : nothing;
-      return html`${head}<div class="msg">${t('notScheduled')}${scheduleIt}</div>`;
-    }
-    // The block of the more-info dialog, with its foot: Pause or Resume. Lit keeps it from one
-    // drawing to the next: a field being typed in keeps its focus while the thermostat reports
-    return html`${head}<chauffage-moreinfo embedded .entity=${entity} .hass=${hass}></chauffage-moreinfo>`;
+    const chip = st ? this._stateChip(loc, src, st) : html`<span class="msg">${t('entityMissing', { entity })}</span>`;
+    if (!src.ready || !st) return this._shell(hass, entity, st, loc, name, chip);
+    const scheduleIt = src.editable
+      ? html` <span class="mi-link" role="link" tabindex="0" data-navigate=${panelPath('thermostats')}>${t('scheduleIt')}</span>` : nothing;
+    return this._shell(hass, entity, st, loc, name, chip, html`<div class="msg">${t('notScheduled')}${scheduleIt}</div>`);
   }
 
-  // What it does now: its temporary setpoint, or the preset of its schedule (the thermostat's
-  // own when paused), with its setpoint
-  _state(loc, src, st) {
+  // Name and measured temperature, then the shared more-info block (schedule, override, today, week, foot).
+  _withMoreInfo(hass, entity, climate, src, loc) {
+    const name = thermostatName(hass, entity, this._config.name);
+    const block = html`<chauffage-moreinfo embedded .entity=${entity} .hass=${hass}></chauffage-moreinfo>`;
+    return this._shell(hass, entity, climate, loc, name, nothing, block);
+  }
+
+  _shell(hass, entity, climate, loc, name, chip, tail: any = nothing) {
+    const t = loc.t;
+    const a = (climate && climate.attributes) || {};
+    const measured = a.current_temperature != null ? `${loc.number(a.current_temperature)}°` : '';
+    const nameEl = html`<div class="tc-name">${climate
+      ? html`<span class="mi-link" role="link" tabindex="0" data-more-info=${entity} title=${t('openThermostat')}>${name}</span>`
+      : name}</div>`;
+    return html`${measured ? html`<div class="tc-temp">${measured}</div>` : nothing}
+      <div class="tc-body">${nameEl}${chip}${tail}</div>`;
+  }
+
+  // Not scheduled yet: what the thermostat does now, in the header (scheduled thermostats use more-info)
+  _stateChip(loc, src, st) {
     const t = loc.t;
     const entity = this._config.entity;
     const a = st.attributes;
@@ -130,23 +132,10 @@ export class ChauffageThermostatCard extends LitElement {
     const text = (label) => [label, setpoint].filter(Boolean).join(' · ');
     const presets = presetsOf(src, loc);
     const paused = src.paused(entity);
-    const d = !paused && filterActive(src.overrides())[entity];
-    const override = (content) => html`<span class="tc-state override">⏱ ${content}</span>`;
-    const icon = (mode) => (mode ? html`<span class="m">${hvacIconTemplate(mode)}</span>` : nothing);
     const dot = (color) => html`<i style="background:${color}"></i>`;
-    // Not following its schedule (#118): what Chauffage expects, what it does, and why when it says
-    // it (a VTherm's window, auto start/stop)
+    // Not scheduled: say when the thermostat does not follow its schedule (#118)
     const notFollowing = notFollowingText(src, entity, loc);
     if (notFollowing) return html`<span class="tc-state">${notFollowing.cause ? dot(OFF_COLOR) : nothing}${notFollowing.long}</span>`;
-    // An off override: "⏱ Off", no setpoint (#91)
-    if (isOffOverride(d)) return override(modeName(loc, 'off'));
-    // On a thermostat that lists more than one "on" HVAC mode: "⏱ Cool · Comfort 25°"
-    if (d && hasModeRow(this.hass, entity)) return override(overrideSummary(d, src, entity, loc, this.hass));
-    // An override at a temperature (not a preset) is that temperature: said once, not "17,5 °C · 17,5°"
-    if (d && targetKind(d.target) === 'temperature' && !presets.some((p) => p.id === d.preset)) {
-      return override(html`${icon(overrideHvac(d))}${`${loc.number(d.target.temperature)}°`}`);
-    }
-    if (d) return override(html`${icon(overrideHvac(d))}${text(overrideLabel(d, loc, presets))}`);
     const plan = paused ? null : src.planned(entity);
     // An off slot, or a thermostat off, reads "Off" without setpoint
     if (st.state === 'off' || (plan && plan.hvac_mode === 'off')) return html`<span class="tc-state">${dot(OFF_COLOR)}${modeName(loc, 'off')}</span>`;

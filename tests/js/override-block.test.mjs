@@ -34,8 +34,7 @@ afterEach(() => cleanup());
       assert.match(text($(card, '.override[data-climate="climate.salon"] .override-label')), /^⏱ → 11:30$/);
       assert.equal($(card, '.override[data-climate="climate.salon"] .override-label ha-icon').getAttribute('icon'), 'mdi:power');
       const tc = await thermostatCard(hass);
-      assert.equal(text($(tc, '.tc-state')), '⏱ Éteint');
-      assert.ok($(tc, '.tc-state').classList.contains('override'));
+      assert.equal(text($(tc, 'chauffage-moreinfo').shadowRoot.querySelector('.tc-state.override')), '⏱ Éteint');
     });
 
     test('the HVAC modes then the presets on an air conditioner; one row of chips, Éteint first, on a heater: no Marche', async () => {
@@ -225,24 +224,25 @@ afterEach(() => cleanup());
       assert.match(text($(off, '.status')), /aujourd'hui · encore 30 min · puis Éteint \(planning\)/);
     });
 
-    test('on a thermostat card the block is folded: the override, its end and Resume; Change unfolds the rest', async () => {
+    test('on a thermostat card the badge and the end stay out; the card opens them and Resume', async () => {
       const hass = setup({ overrides: { 'climate.salon': boost } });
       const tc = await thermostatCard(hass);
       const block = $(tc, 'chauffage-moreinfo');
-      const fold = $(block, '.status details.change');
-      assert.equal(fold.open, false);
-      assert.equal(text(fold.querySelector('summary')), 'Modifier');
-      assert.ok(fold.querySelector('.presets') && fold.querySelector('[data-override-temperature]') && fold.querySelector('[data-min="30"]'));
-      assert.ok($(block, '.status [data-act="override-del"]') && !fold.querySelector('[data-act="override-del"]'), 'Resume stays in sight');
-      assert.ok($(block, '.status input.time'), 'and the end');
-      // Unfolded, it stays so when the block is drawn again
-      fold.open = true;
-      fold.dispatchEvent(new window.Event('toggle')); await settle();
-      hass.states['climate.salon'] = { ...hass.states['climate.salon'], last_updated: '2' }; // a new state from Home Assistant
+      assert.equal($(block, '.status details.change'), null);
+      assert.equal($(block, '.status .override-panel'), null);
+      assert.ok($(block, '[data-resume-outside] [data-act="override-del"]'));
+      const miRoot = $(tc, 'chauffage-moreinfo').shadowRoot;
+      assert.ok(miRoot.querySelector('.tc-state.override'));
+      miRoot.querySelector('[data-edit-override]').click(); await settle();
+      const panel = $(block, '.override-panel');
+      assert.ok(panel.querySelector('.presets') && panel.querySelector('[data-override-temperature]') && panel.querySelector('[data-min="30"]'));
+      assert.ok($(block, '.status input.time'));
+      assert.equal($(block, '[data-resume-outside] [data-act="override-del"]'), null);
+      assert.ok(panel.querySelector('.override-resume [data-act="override-del"]'));
+      // Open, it stays so when the block is drawn again
+      hass.states['climate.salon'] = { ...hass.states['climate.salon'], last_updated: '2' };
       tc.hass = hass; await settle();
-      assert.equal($(block, '.status details.change').open, true);
-      // In the more-info dialog, everything shows
-      assert.equal($(await moreInfo(hass), '.status details.change'), null);
+      assert.ok($(block, '.override-panel'));
     });
 
     test('the temperature field shows the user\'s decimal separator, and reads both', async () => {
@@ -555,6 +555,7 @@ afterEach(() => cleanup());
       document.body.appendChild(el);
       el.entity = ATELIER; await settle();
       el.hass = hass; await settle();
+      el.shadowRoot.querySelector('[data-edit-override]').click(); await settle();
       assert.deepEqual($$(el, '.mode-row [data-mode="heat"], .mode-row [data-mode="cool"]').map(text), ['Chauffe', 'Clim']);
       $(el, '[data-act="override-mode"][data-mode="cool"]').click(); await settle();
       assert.deepEqual(sent(hass).target, { ...OWN('boost'), hvac_mode: 'cool' });
@@ -648,6 +649,9 @@ afterEach(() => cleanup());
     test('in the more-info block and on a thermostat card', async () => {
       for (const embedded of [false, true]) {
         const el = await moreInfo(setup({ planned: PLANNED, overrides: COOL }), SUITE, embedded);
+        if (!el.shadowRoot.querySelector('.override-panel')) {
+          el.shadowRoot.querySelector('[data-edit-override]').click(); await settle();
+        }
         assert.ok(ascending(order(el.shadowRoot, PARTS)), `${order(el.shadowRoot, PARTS)}`);
         const end = el.shadowRoot.querySelector('.end-block');
         assert.ok(end.querySelector('[data-override-end]') && end.querySelector('[data-min="60"]') && end.querySelector('[data-act="override-next-slot"]'));
@@ -676,9 +680,9 @@ afterEach(() => cleanup());
 
     test('the more-info block: "Clim · Confort 25°"; on a thermostat card, until when and what comes next', async () => {
       const el = await moreInfo(setup({ planned: PLANNED, overrides: { [SUITE]: COOL } }), SUITE);
-      assert.equal(text(el.shadowRoot.querySelector('.override-value')), '⏱ Clim · Confort 25°');
+      assert.equal(text(el.shadowRoot.querySelector('.schedule-block [data-edit-override]')), '⏱ Clim · Confort');
       const embedded = await moreInfo(setup({ planned: PLANNED, overrides: { [SUITE]: COOL } }), SUITE, true);
-      assert.equal(text(embedded.shadowRoot.querySelector('.override-until')), '⏱ jusqu\'à 14:00, puis Chauffage · Confort');
+      assert.match(text(embedded.shadowRoot.querySelector('.schedule-block [data-override-end]')), /puis Chauffage · Confort \(planning\)/);
     });
 
     test('the thermostat card\'s header', async () => {
@@ -686,7 +690,7 @@ afterEach(() => cleanup());
       card.setConfig({ type: 'custom:chauffage-thermostat-card', entity: SUITE }); await settle();
       document.body.appendChild(card);
       card.hass = setup({ planned: PLANNED, overrides: { [SUITE]: COOL } }); await settle();
-      assert.equal(text($(card, '.tc-state')), '⏱ Clim · Confort 25°');
+      assert.equal(text($(card, 'chauffage-moreinfo').shadowRoot.querySelector('.tc-state.override')), '⏱ Clim · Confort');
     });
 
     test('the thermostat card\'s header names the HVAC mode of an override to a temperature too', async () => {
@@ -694,7 +698,7 @@ afterEach(() => cleanup());
       card.setConfig({ type: 'custom:chauffage-thermostat-card', entity: SUITE }); await settle();
       document.body.appendChild(card);
       card.hass = setup({ planned: PLANNED, overrides: { [SUITE]: override({ temperature: 26, hvac_mode: 'cool' }, { end: at('14:00') }) } }); await settle();
-      assert.equal(text($(card, '.tc-state')), '⏱ Clim · 26 °C');
+      assert.equal(text($(card, 'chauffage-moreinfo').shadowRoot.querySelector('.tc-state.override')), '⏱ Clim · 26 °C');
     });
 
     test('the end of an override names the HVAC mode of the slot that follows', async () => {
@@ -714,19 +718,19 @@ afterEach(() => cleanup());
     test('the schedule followed names the HVAC mode too', async () => {
       const planned = { [SUITE]: { preset: 'comfort', hvac_mode: 'cool', next_preset: 'eco', next_hvac_mode: 'heat', next_start: at('17:30') } };
       const el = await moreInfo(setup({ planned }), SUITE);
-      assert.match(text(el.shadowRoot.querySelector('.status')), /Suit le planning : Climatisation · Confort jusqu'à 17:30, puis Chauffage · Éco/);
+      assert.match(text(el.shadowRoot.querySelector('.schedule-block')), /Suit le planning : Climatisation · Confort jusqu'à 17:30, puis Chauffage · Éco/);
     });
 
     test('a heater names no HVAC mode', async () => {
       const hass = setup({ planned: PLANNED, overrides: { [SALON]: override({ temperature: 20 }, { preset: 'comfort', end: at('14:00') }) } });
       const el = await moreInfo(hass, SALON);
-      assert.equal(text(el.shadowRoot.querySelector('.override-value')), '⏱ Confort 20°');
-      assert.equal(text((await moreInfo(hass, SALON, true)).shadowRoot.querySelector('.override-until')), '⏱ jusqu\'à 14:00, puis Confort');
+      assert.equal(text(el.shadowRoot.querySelector('.schedule-block [data-edit-override]')), '⏱ Confort');
+      assert.match(text((await moreInfo(hass, SALON, true)).shadowRoot.querySelector('.schedule-block [data-override-end]')), /puis Confort \(planning\)/);
     });
 
     test('off and dry say themselves', async () => {
       const el = await moreInfo(setup({ planned: PLANNED, overrides: { [SUITE]: override({ hvac_mode: 'dry' }, { end: at('14:00') }) } }), SUITE);
-      assert.equal(text(el.shadowRoot.querySelector('.override-value')), '⏱ Déshum.');
+      assert.equal(text(el.shadowRoot.querySelector('.schedule-block [data-edit-override]')), '⏱ Déshum.');
     });
   });
 }
@@ -811,27 +815,27 @@ afterEach(() => cleanup());
 
     test('an override reads "Clim" in the more-info block, as its first row', async () => {
       const el = await moreInfo(setup({ overrides: cooling, planned }), SUITE);
-      assert.match(text(el.shadowRoot.querySelector('.override-value')), /Clim · 24/);
-      assert.doesNotMatch(text(el.shadowRoot.querySelector('.override-value')), /Climatisation/);
+      assert.match(text(el.shadowRoot.querySelector('.schedule-block [data-edit-override]')), /Clim · 24/);
+      assert.doesNotMatch(text(el.shadowRoot.querySelector('.schedule-block [data-edit-override]')), /Climatisation/);
       assert.equal(text(el.shadowRoot.querySelector('.mode-row [data-mode="cool"]')), 'Clim');
     });
 
     test('what the schedule plans is a sentence: the names in full', async () => {
       const el = await moreInfo(setup({ planned }), SUITE);
-      assert.match(text(el.shadowRoot.querySelector('.status')), /Chauffage · Éco jusqu'à 14:00, puis Climatisation · Confort/);
+      assert.match(text(el.shadowRoot.querySelector('.schedule-block')), /Chauffage · Éco jusqu'à 14:00, puis Climatisation · Confort/);
     });
 
     test('without the words of Home Assistant, a sentence still says them as Home Assistant does: "Ventilation uniquement"', async () => {
       const toFan = { [SUITE]: { preset: 'eco', hvac_mode: 'heat', next_preset: null, next_hvac_mode: 'fan_only', next_start: at('14:00') } };
       const el = await moreInfo(setup({ planned: toFan }), SUITE);
-      assert.match(text(el.shadowRoot.querySelector('.status')), /puis Ventilation uniquement/);
+      assert.match(text(el.shadowRoot.querySelector('.schedule-block')), /puis Ventilation uniquement/);
     });
 
     test('a sentence says them in the words of Home Assistant when it gives them', async () => {
       const hass = setup({ planned });
       hass.formatEntityState = (st, state) => ({ off: 'Éteint', heat: 'Chauffage', cool: 'Refroidissement' })[state] || state;
       const el = await moreInfo(hass, SUITE);
-      assert.match(text(el.shadowRoot.querySelector('.status')), /puis Refroidissement · Confort/);
+      assert.match(text(el.shadowRoot.querySelector('.schedule-block')), /puis Refroidissement · Confort/);
     });
 
     test('a thermostat card names the override with the short name', async () => {
@@ -840,8 +844,9 @@ afterEach(() => cleanup());
       card.setConfig({ entity: SUITE }); await settle();
       document.body.appendChild(card);
       card.hass = hass; await settle();
-      assert.match(text(card.shadowRoot.querySelector('.tc-state')), /Clim · 24/);
-      assert.doesNotMatch(text(card.shadowRoot.querySelector('.tc-state')), /Climatisation/);
+      const tcChip = $(card, 'chauffage-moreinfo').shadowRoot.querySelector('.tc-state.override');
+      assert.match(text(tcChip), /Clim · 24/);
+      assert.doesNotMatch(text(tcChip), /Climatisation/);
     });
 
     test('the schedule card keeps the short names', async () => {
@@ -894,7 +899,7 @@ afterEach(() => cleanup());
     });
   });
 
-  describe('a thermostat card keeps its override block unfolded after an action from it', () => {
+  describe('a thermostat card keeps its override card open after an action from it', () => {
     onMondayAtTen();
     test('the first + sets the override, the second + is still there', async () => {
       const hass = setup();
@@ -902,14 +907,13 @@ afterEach(() => cleanup());
       block(card).querySelector('[data-new-override]').click(); await settle();
       block(card).querySelector('[data-act="override-step"][data-dir="1"]').click(); await settle();
       assert.equal(sent(hass).target.temperature, 17.5);
-      const change = block(card).querySelector('details.change');
-      assert.equal(change.open, true);
-      assert.ok(change.querySelector('[data-act="override-step"][data-dir="1"]'));
+      assert.ok(block(card).querySelector('.override-panel'));
+      assert.ok(block(card).querySelector('[data-act="override-step"][data-dir="1"]'));
     });
 
-    test('an override set elsewhere stays folded under Change', async () => {
+    test('an override set elsewhere stays closed until the badge is opened', async () => {
       const card = await thermostatCard(setup({ overrides: { [SALON]: override({ temperature: 21 }) } }), SALON);
-      assert.equal(block(card).querySelector('details.change').open, false);
+      assert.equal(block(card).querySelector('.override-panel'), null);
     });
   });
 
@@ -1039,22 +1043,23 @@ afterEach(() => cleanup());
 
     test('the more-info dialog says its end in the block of its end', async () => {
       const el = await moreInfo(setup({ overrides: dry }), SUITE);
-      assert.match(text(el.shadowRoot.querySelector('.status .override-value')), /Déshum\./);
+      assert.match(text(el.shadowRoot.querySelector('.schedule-block [data-edit-override]')), /Déshum\./);
       assert.equal(el.shadowRoot.querySelector('.status .override-until'), null);
     });
 
-    test('a thermostat card names it in its header, and says until when under it', async () => {
+    test('a thermostat card names it in its header, and says the end next to the badge', async () => {
       const card = await thermostatCard(setup({ overrides: dry }), SUITE);
-      assert.match(text(card.shadowRoot.querySelector('.tc-state')), /Déshum\./);
-      const line = block(card).querySelector('.status .line');
-      assert.equal(line.querySelector('.override-value'), null);
-      assert.match(text(line), /^⏱ jusqu'à 11:30/);
+      const mi = block(card);
+      assert.match(text($(card, 'chauffage-moreinfo').shadowRoot.querySelector('.tc-state.override')), /Déshum\./);
+      const line = mi.querySelector('.schedule-block [data-override-end]');
+      assert.match(text(line), /encore 1 h 30 · puis/);
+      assert.ok(mi.querySelector('[data-resume-outside] [data-act="override-del"]'));
     });
 
     test('a fan-only override names its HVAC mode alone, even with a fan stored by an older version', async () => {
       const hass = setup({ overrides: { [SUITE]: override({ hvac_mode: 'fan_only', fan_mode: 'high' }) } });
       const card = await thermostatCard(hass, SUITE);
-      assert.match(text(card.shadowRoot.querySelector('.tc-state')), /Ventilation$/);
+      assert.match(text($(card, 'chauffage-moreinfo').shadowRoot.querySelector('.tc-state.override')), /Ventilation$/);
     });
   });
 

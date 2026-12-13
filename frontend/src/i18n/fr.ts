@@ -21,6 +21,7 @@ export const fr = {
   from: 'de',
   to: 'à',
   close: 'Fermer (Échap)',
+  closePanel: 'Fermer',
   insertSlot: '+ Insérer un créneau',
   delete: 'Supprimer',
   temporarySetpoint: 'dérogation',

@@ -37,10 +37,15 @@ export function placePopover(host: Element, frame: Element, ed: HTMLElement, tar
   ed.style.maxHeight = max ? `${max}px` : '';
   ed.style.left = `${left}px`;
   ed.style.top = `${top}px`;
-  ed.style.setProperty('--caret', `${Math.max(14, Math.min(w - 14, cx - left))}px`);
+  pointCaret(ed, sr, bar, card.left + left, w);
   ed.classList.toggle('above', above);
   ed.classList.add('placed');
   return true;
+}
+
+export function pointCaret(el: HTMLElement, target: DOMRect, clip: DOMRect, origin: number, wide: number) {
+  const mid = (Math.max(target.left, clip.left) + Math.min(target.right, clip.right)) / 2;
+  el.style.setProperty('--caret', `${Math.max(14, Math.min(wide - 14, mid - origin))}px`);
 }
 
 // Places a popover once `frame` shows its content: ha-card, a Lit component, draws asynchronously,

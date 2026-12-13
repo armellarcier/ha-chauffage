@@ -404,7 +404,8 @@ export const STYLE = `
   .override-value { padding:2px 8px; border-radius:6px; color:#fff; font-weight:600;
     background:repeating-linear-gradient(135deg, #7b1fa2 0 6px, #9c4dcc 6px 12px); }
   .muted { font-size:.85em; color:var(--secondary-text-color); }
-  .ed-actions.start { margin-left:0; flex-wrap:wrap; }
+  .ed-actions.start { margin-left:0; flex-wrap:wrap; align-items:center; }
+  .override-resume { margin-left:auto; }
   .btn.danger { color:var(--error-color,#db4437); border-color:var(--error-color,#db4437); }
   .ed-head { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; }
   .ed-head .close { margin-left:auto; }

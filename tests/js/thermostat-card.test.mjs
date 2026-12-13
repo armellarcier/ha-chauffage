@@ -35,6 +35,7 @@ async function cardFor(hass, config = {}) {
 const $ = (card, selector) => card.shadowRoot.querySelector(selector);
 // The block it shares with the more-info dialog
 const block = (card) => $(card, 'chauffage-moreinfo').shadowRoot;
+const chip = (card) => block(card).querySelector('.tc-state');
 
 describe('the thermostat card', () => {
   let opened;
@@ -58,7 +59,7 @@ describe('the thermostat card', () => {
     const card = await cardFor(setup());
     assert.equal(text($(card, '.tc-name')), 'Salon');
     assert.equal(text($(card, '.tc-temp')), '20,1°');
-    assert.equal(text($(card, '.tc-state')), 'Éco · 17°');
+    assert.equal(text(chip(card)), 'Éco');
   });
 
   test('why and until when, today\'s bar with the current time, in the block of the more-info dialog', async () => {
@@ -86,7 +87,7 @@ describe('the thermostat card', () => {
     const card = await cardFor(setup());
     $(card, '.tc-name [data-more-info="climate.salon"]').click(); await settle();
     assert.deepEqual(opened, ['climate.salon']);
-    block(card).querySelector('[data-navigate="/chauffage/schedules/normal"]').click(); await settle();
+    block(card).querySelector('.schedule-head .schedule-line [data-navigate="/chauffage/schedules/normal"]').click(); await settle();
     assert.equal(window.location.pathname, '/chauffage/schedules/normal');
   });
 
@@ -112,7 +113,7 @@ describe('the thermostat card', () => {
   test('a temporary setpoint shows in its state, with its end and the way back to the schedule', async () => {
     const override = { target: { temperature: 21 }, preset: 'boost', start: '2026-10-12T09:00:00+02:00', end: '2026-10-12T11:30:00+02:00' };
     const card = await cardFor(setup({ overrides: { 'climate.salon': override } }));
-    assert.match(text($(card, '.tc-state')), /⏱ Boost/);
+    assert.match(text(chip(card)), /⏱ Boost/);
     assert.match(text(block(card)), /Reprendre le planning/);
   });
 
@@ -120,6 +121,7 @@ describe('the thermostat card', () => {
     const override = { target: { temperature: 21 }, start: '2026-10-12T09:00:00+02:00', end: '2026-10-12T11:30:00+02:00' };
     const hass = setup({ overrides: { 'climate.salon': override } });
     const card = await cardFor(hass);
+    block(card).querySelector('[data-edit-override]').click(); await settle();
     const field = block(card).querySelector('input.time[data-override-end]');
     field.focus();
     field.value = '12:00';
@@ -136,7 +138,7 @@ describe('the thermostat card', () => {
     const override = { target: { temperature: 17.5 }, start: '2026-10-12T09:00:00+02:00', end: '2026-10-12T11:30:00+02:00' };
     const hass = setup({ overrides: { 'climate.salon': override } });
     hass.states['climate.salon'].attributes.temperature = 17.5;
-    assert.equal(text($(await cardFor(hass), '.tc-state')), '⏱ 17,5°');
+    assert.equal(text(chip(await cardFor(hass))), '⏱ 17,5 °C');
   });
 
   test('pauses it, then Resume in place of Pause (admins); a paused thermostat says so', async () => {
@@ -169,7 +171,7 @@ describe('the thermostat card', () => {
 
   test('in English', async () => {
     const card = await cardFor(setup({ locale: { language: 'en-US', time_format: 'language', number_format: 'language', first_weekday: 'language' } }));
-    assert.equal(text($(card, '.tc-state')), 'Eco · 17°');
+    assert.equal(text(chip(card)), 'Eco');
     assert.equal(text(block(card).querySelector('.foot [data-navigate^="/chauffage/thermostats/"]')), 'Edit its week');
   });
 });

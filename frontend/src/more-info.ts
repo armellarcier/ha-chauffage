@@ -3,20 +3,21 @@ import { client } from './client/chauffage-client.ts';
 import { dataSource } from './client/snapshot.ts';
 import { commands } from './client/commands.ts';
 import { SnapshotController } from './controllers/snapshot-controller.ts';
-import { slotColor } from './colors.ts';
-import { DAY_MIN, errorText, hasNoPreset, isFan, isOff, nowMin, pct, slotMode, todayIdx } from './common.ts';
+import { presetColorIn, slotColor } from './colors.ts';
+import { DAY_MIN, errorText, hasNoPreset, isFan, isOff, MANUAL_PRESETS, NO_PRESET_MODES, nowMin, pct, SETPOINT_MODES, slotMode, todayIdx } from './common.ts';
 import { atMinutes, endMovedBy, endOfField, linksByKeyboard, listenTimeFields, timeFieldDone } from './fields.ts';
 import { notFollowingText } from './not-following.ts';
-import { COLS3_STYLE, FAN_STYLE, FIELD_BOX, OFF_COLOR, dayOn, fullNames, hasModeRow, hvacIconTemplate, hvacSlotStyle, parseDecimal, rowsOfDays } from './hvac.ts';
+import { COLS3_STYLE, FAN_STYLE, FIELD_BOX, OFF_COLOR, dayOn, fullNames, hasModeRow, hvacColor, hvacIconTemplate, hvacSlotStyle, modeName, parseDecimal, rowsOfDays } from './hvac.ts';
 import { makeLocale } from './i18n/locale.ts';
 import { leaveMoreInfo, navigate, openMoreInfo, panelPath, placements, weeksPath } from './links.ts';
-import { RESUME, activeWeek, focusedField, overrideBody, overrideSummary, overrideUntilText, overrideWithTemperature, planText, slotName, withoutAir } from './override-edit.ts';
+import { RESUME, activeWeek, focusedField, overrideBody, overrideEnd, overrideResumeBtn, overrideSummary, overrideWithTemperature, planText, slotName, withoutAir } from './override-edit.ts';
 import { overridePieces, rowPiece } from './override.ts';
 import { presetOf, presetsOf } from './presets.ts';
 import { OverrideDraft } from './state/override-draft.ts';
 import { openSettings } from './settings-dialog.ts';
 import { serializeDay } from './slots.ts';
 import { LINK_STYLE, TIME_FIELD_STYLE } from './styles.ts';
+import { pointCaret } from './components/shared/popover.ts';
 
 // =====================================================================
 //  Block added to the more-info dialog of a scheduled thermostat: current day,
@@ -34,22 +35,51 @@ export const MORE_INFO_STYLE = `
   .off-note { margin:6px 0; padding:6px 10px; border-radius:8px; font-size:.9em;
     background:rgba(255,152,0,.15); color:var(--primary-text-color); }
   :host { display:block; margin:16px 0 8px; }
-  .wrap { padding:14px 16px 4px; border-top:1px solid var(--divider-color); }
-  /* In the thermostat card: under its header */
-  :host([embedded]) { margin:0; }
+  /* Dialog: inset inside HA's more-info; thermostat card uses ha-card padding instead (embedded) */
+  .wrap { width:100%; box-sizing:border-box; padding:14px 16px 4px; border-top:1px solid var(--divider-color);
+    container-type:inline-size; }
+  :host([embedded]) { display:block; width:100%; margin:0; }
   :host([embedded]) .wrap { padding:0; border-top:0; }
+  :host([embedded]) .status { margin-top:0; }
+  :host([embedded]) .override-panel { width:100%; box-sizing:border-box; }
   ${LINK_STYLE}
   .foot { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; margin-top:12px; padding-top:10px;
     border-top:1px solid var(--divider-color); }
   .foot .links { display:flex; flex-wrap:wrap; gap:4px 12px; flex:1 1 auto; font-size:.88em; color:var(--secondary-text-color); }
-  .title { font-weight:600; margin-bottom:8px; }
+  .schedule-block { display:flex; flex-direction:column; align-items:flex-start; gap:4px; margin-bottom:10px; width:100%; }
+  .schedule-head { display:flex; flex-wrap:wrap; align-items:center; align-self:stretch; row-gap:4px; }
+  .schedule-prefix { display:inline-flex; flex-wrap:wrap; align-items:center; flex:0 1 auto; min-width:0; }
+  .schedule-head .schedule-line { margin:0; font-weight:600; line-height:1.35; }
+  /* “›” beside the schedule name (not the chip): same line-height, small vertical nudge */
+  .schedule-head .head-from { flex:none; margin:0 7px 0 3px; font-size:1em; line-height:1.35; font-weight:400;
+    color:var(--secondary-text-color); transform:translateY(-0.06em); }
+  .schedule-block .follows { font-size:.92em; line-height:1.35; align-self:stretch; }
+  :host([embedded]) .schedule-head { padding-right:4.5em; font-size:.95em; }
+  .schedule-head .tc-state { margin:0; }
+  .tc-state { display:inline-flex; align-items:center; gap:5px; padding:1px 8px; border-radius:10px;
+    font-size:.88em; font-weight:500; line-height:1.25; white-space:nowrap; background:var(--secondary-background-color); }
+  .tc-state.override { color:#fff; font-weight:600; cursor:pointer;
+    background:repeating-linear-gradient(135deg, #7b1fa2 0 6px, #9c4dcc 6px 12px); }
+  .tc-state i { width:10px; height:10px; border-radius:3px; flex:none; }
+  .tc-state .m ha-icon { --mdc-icon-size:12px; width:12px; height:12px; }
+  .override-panel .end-block > .btns { flex-wrap:wrap; align-items:center; }
+  .override-resume { margin-left:auto; }
   .muted { color:var(--secondary-text-color); font-weight:normal; font-size:.9em; }
   .status { font-size:.92em; margin-bottom:10px; }
   .msg { font-size:.85em; color:var(--error-color,#db4437); margin-bottom:10px; }
   .not-following { font-size:.92em; font-weight:500; margin-bottom:6px; }
   .status.derogation { display:flex; flex-direction:column; gap:var(--chauffage-row-gap); }
-  .override-value { padding:2px 8px; border-radius:6px; color:#fff; font-weight:600;
-    background:repeating-linear-gradient(135deg, #7b1fa2 0 6px, #9c4dcc 6px 12px); }
+  .override-panel { position:relative; display:flex; flex-direction:column; gap:var(--chauffage-row-gap);
+    padding:10px 12px; border:1px solid var(--divider-color); border-radius:10px;
+    background:var(--secondary-background-color); }
+  .override-panel::before { content:''; position:absolute; top:-7px; left:var(--caret,24px); width:12px; height:12px;
+    margin-left:-6px; transform:rotate(45deg); background:var(--secondary-background-color);
+    border-left:1px solid var(--divider-color); border-top:1px solid var(--divider-color); }
+  .override-panel > .close { position:absolute; top:4px; right:4px; z-index:1; width:var(--chauffage-chip-h); padding:0;
+    border:0; background:transparent; }
+  .override-settings { display:flex; flex-direction:column; gap:var(--chauffage-row-gap); }
+  .points { position:relative; }
+  .bar.big .override { cursor:pointer; }
   .btns { display:flex; flex-wrap:wrap; gap:6px; }
   button { box-sizing:border-box; height:var(--chauffage-chip-h); font:inherit; font-size:13px; line-height:1; padding:0 10px;
     border-radius:8px; cursor:pointer; display:inline-flex; align-items:center; justify-content:center;
@@ -67,7 +97,7 @@ export const MORE_INFO_STYLE = `
   .seg span:not(:empty) ha-icon { margin-left:3px; }
   .bar.big .seg:first-child { border-radius:6px 0 0 6px; }
   .bar.big .seg:nth-last-child(1 of .seg) { border-radius:0 6px 6px 0; }
-  .override { position:absolute; top:2px; bottom:2px; border:2px solid #fff; border-radius:3px; box-sizing:border-box;
+  .bar .override { position:absolute; top:2px; bottom:2px; border:2px solid #fff; border-radius:3px; box-sizing:border-box;
     background:repeating-linear-gradient(135deg, #7b1fa2 0 5px, #9c4dcc 5px 10px); }
   .bar:not(.big) .override { top:0; bottom:0; border-width:1px; }
   .bar.big .override { z-index:2; box-shadow:0 1px 4px rgba(0,0,0,.35); }
@@ -83,12 +113,7 @@ export const MORE_INFO_STYLE = `
   input[type=number] { width:5em; }
   ${TIME_FIELD_STYLE}
   ${FAN_STYLE}
-  .wrap { container-type:inline-size; }
   @container (max-width:419px) {${COLS3_STYLE('')}}
-  .override-until { font-size:.92em; }
-  /* "Change", on a thermostat card: what changes the override is folded under it */
-  details.change > summary { margin-bottom:var(--chauffage-row-gap); }
-  .change-body { display:flex; flex-direction:column; gap:var(--chauffage-row-gap); }
   .bar.big + .today-lbl { margin-top:8px; }
   .now { position:absolute; top:-3px; bottom:-3px; width:2px; margin-left:-1px; z-index:3; pointer-events:none;
     background:var(--primary-text-color); }
@@ -117,12 +142,13 @@ export class ChauffageMoreInfo extends LitElement {
   // The override sent, shown until the integration's update (see OverrideDraft)
   _overrides = new OverrideDraft();
   _creating = false;
-  _changeOpen = false;
+  _editing = false;
   _weekOpen = false;
   _error: string | null = null;
   _drag: any = null;
   _pieces: any[] = [];
   _placements: any = undefined;
+  _caretObserver: any = null;
   // What the block was drawn from last (see shouldUpdate)
   _key: any[] | null = null;
   // A redraw asked by the block itself: always drawn
@@ -149,6 +175,42 @@ export class ChauffageMoreInfo extends LitElement {
     root.addEventListener('pointerup', () => this._onUp());
     root.addEventListener('pointercancel', () => this._onUp());
     return root;
+  }
+
+  disconnectedCallback() {
+    super.disconnectedCallback();
+    if (!this._caretObserver) return;
+
+    this._caretObserver.disconnect();
+    this._caretObserver = null;
+  }
+
+  updated() {
+    this._pointCaret();
+    if (this._caretObserver || typeof ResizeObserver !== 'function') return;
+
+    this._caretObserver = new ResizeObserver(() => this._pointCaret());
+    this._caretObserver.observe(this);
+  }
+
+  _pointCaret() {
+    const panel = this.renderRoot.querySelector('.override-panel') as HTMLElement;
+    const from = this.renderRoot.querySelector('.points, [data-edit-override]');
+    if (!panel || !from) return;
+
+    const a = panel.getBoundingClientRect();
+    if (!a.width) return;
+
+    const b = from.getBoundingClientRect();
+    pointCaret(panel, b, b, a.left, a.width);
+  }
+
+  _overrideCard(settings) {
+    const t = this._loc.t;
+    return html`<div class="override-panel">
+      <button class="close" data-close-override title=${t('closePanel')} @click=${() => this._closeEditor()}>✕</button>
+      <div class="override-settings">${settings}</div>
+    </div>`;
   }
 
   // Draws the block again now, whatever changed (a tap in the block, a field left)
@@ -193,8 +255,8 @@ export class ChauffageMoreInfo extends LitElement {
 
   _send(override) {
     override = withoutAir(override);
-    // Set from this block: the block stays unfolded on a thermostat card, for the next tap
-    if (override && this._creating) this._changeOpen = true;
+    // Set from this block: the card stays open on a thermostat card, for the next tap
+    if (override && this._creating) this._editing = true;
     this._overrides.sent(this.entity, override);
     this._render();
     commands(this.hass).setOverride(this.entity, override)
@@ -236,6 +298,39 @@ export class ChauffageMoreInfo extends LitElement {
     return html`<div class="bar${big ? ' big' : ''}">${segs.map(seg)}${override}${now}</div>`;
   }
 
+  // Inline badge on the schedule row: preset or override, without the thermostat setpoint
+  _stateChip(st, d) {
+    const loc = this._loc;
+    const t = loc.t;
+    const src = dataSource(this.hass);
+    const entity = this.entity;
+    const a = st.attributes;
+    const presets = presetsOf(src, loc);
+    const dot = (color) => html`<i style="background:${color}"></i>`;
+    const overrideChip = (content) => html`<span class=${`tc-state override${this._editing ? ' points' : ''}`}
+      data-edit-override @click=${() => this._toggleEdit()}>⏱ ${content}</span>`;
+    if (d) return overrideChip(overrideSummary(d, src, entity, loc, this.hass, true));
+    const notFollowing = notFollowingText(src, entity, loc);
+    if (notFollowing) return html`<span class="tc-state">${notFollowing.cause ? dot(OFF_COLOR) : nothing}${notFollowing.long}</span>`;
+    const plan = src.planned(entity);
+    if (st.state === 'off' || (plan && plan.hvac_mode === 'off')) return html`<span class="tc-state">${dot(OFF_COLOR)}${modeName(loc, 'off')}</span>`;
+    if (plan && NO_PRESET_MODES.includes(plan.hvac_mode)) {
+      return html`<span class="tc-state">${dot(hvacColor(plan.hvac_mode))}${modeName(loc, plan.hvac_mode)}</span>`;
+    }
+    let label;
+    let color = null;
+    if (plan && plan.preset) {
+      ({ name: label, color } = presetOf(presets, plan.preset, loc));
+      if (hasModeRow(this.hass, entity) && SETPOINT_MODES.includes(plan.hvac_mode)) {
+        label = `${modeName(loc, plan.hvac_mode)} · ${label}`;
+        color = presetColorIn(presetOf(presets, plan.preset, loc), plan.hvac_mode);
+      }
+    }
+    else if (a.preset_mode && MANUAL_PRESETS.includes(String(a.preset_mode).toLowerCase())) label = t('manual');
+    else label = a.preset_mode ? loc.preset(a.preset_mode) : '';
+    return html`<span class="tc-state">${color ? dot(color) : nothing}${label}</span>`;
+  }
+
   render() {
     const t = this._loc.t;
     const src = dataSource(this.hass);
@@ -256,34 +351,29 @@ export class ChauffageMoreInfo extends LitElement {
     const followText = planText(src.planned(this.entity), (id) => this._preset(id).name, names,
       hasModeRow(this.hass, this.entity));
     const embedded = this.hasAttribute('embedded');
-    // Not following its schedule (#118): what Chauffage expects, what it does, and why. A
-    // thermostat card says it in its own state line
     const notFollowing = notFollowingText(src, this.entity, this._loc);
     const warning = notFollowing && !embedded ? html`<div class="not-following">${notFollowing.long}</div>` : nothing;
-
     let status;
     let endDay: any = nothing;
+    let overrideEndLine: any = nothing;
+    let resumeOutside: any = nothing;
     // What changes an override, or sets one: the same controls as in the card's popover
-    const body = (override) => overrideBody(override, src, this.entity, this.hass, this._loc,
-      { step: MORE_INFO_STEP, line: 'line', actions: 'btns', endLoc: names, edit: (make) => this._editOverride(make), moveEnd: (m) => this._moveEnd(m) });
+    const bodyOpts = { step: MORE_INFO_STEP, line: 'line', actions: 'btns', endLoc: names, resumeStyle: 'inline',
+      edit: (make) => this._editOverride(make), moveEnd: (m) => this._moveEnd(m) };
+    const body = (override) => overrideBody(override, src, this.entity, this.hass, this._loc, bodyOpts);
+    const climate = this.hass.states[this.entity];
     if (d) {
+      if (this._creating) this._editing = true;
       this._creating = false;
       const lastPiece = pieces.find((p) => p.isLast);
-      const resume = html`<button class="danger" data-act="override-del" @click=${() => this._editOverride((now) => now && RESUME)}>${t('resume')}</button>`;
-      // What the override is, until when, and what comes next: "Cool · Comfort 25° until 23:00,
-      // then Heat · Eco". On a thermostat card, the rest is folded under "Change". In the
-      // more-info dialog, everything shows
-      status = html`<div class="status derogation">
-        <div class="line">${embedded
-    // A thermostat card names the override in its header: here, until when. The more-info
-    // dialog says the end in the block of its end
-    ? html`<span class="override-until">⏱ ${overrideUntilText(d, src, this.entity, names, this.hass)}</span>`
-    : html`<span class="override-value">⏱ ${overrideSummary(d, src, this.entity, this._loc, this.hass)}</span>`}
-        </div>
-        ${embedded
-    ? html`<div class="btns">${resume}</div><details class="change" .open=${this._changeOpen} @toggle=${(e) => { this._changeOpen = e.target.open; }}><summary>${t('change')}</summary><div class="change-body">${body(d)}</div></details>`
-    : html`${body(d)}<div class="btns">${resume}</div>`}
-      </div>`;
+      const resume = overrideResumeBtn(this._loc, (make) => this._editOverride(make), bodyOpts.resumeStyle);
+      const end = overrideEnd(src, this.entity, d, names, this.hass);
+      if (!this._editing) {
+        overrideEndLine = html`<div class="follows"><span class="muted" data-override-end>${end}</span></div>`;
+        resumeOutside = html`<div class="btns" data-resume-outside>${resume}</div>`;
+      }
+      const panel = this._editing ? this._overrideCard(body(d)) : nothing;
+      status = html`<div class="status derogation">${panel}</div>`;
       // Ends on another day: also show that day's large bar (with the handle)
       if (lastPiece && lastPiece.day !== today) {
         endDay = html`<div class="today-lbl">${this._loc.days[lastPiece.day]}</div>
@@ -291,15 +381,14 @@ export class ChauffageMoreInfo extends LitElement {
       }
     } else if (src.paused(this.entity)) {
       this._creating = false;
-      // Resume is at the foot, in place of Pause
-      status = html`<div class="status"><div class="line"><span class="muted">${t('pausedInfo')}</span></div></div>`;
+      status = nothing;
     } else {
-      if (!this._creating) this._changeOpen = false; // the next override starts folded
+      if (!this._creating) this._editing = false;
       // "Temporary setpoint…" unfolds the same controls, to set one
       status = html`<div class="status${this._creating ? ' derogation' : ''}">
-        <div class="line"><span>${notFollowing ? nothing : html`<span class="muted">${t('followsSchedule')}</span> `}${followText}</span>
-          <button data-new-override @click=${() => { this._creating = !this._creating; this._render(); }}>${t('newOverride')}</button></div>
-        ${this._creating ? body(null) : nothing}
+        <div class="line"><button class=${this._creating ? 'points' : ''} data-new-override
+          @click=${() => { this._creating = !this._creating; this._render(); }}>${t('newOverride')}</button></div>
+        ${this._creating ? this._overrideCard(body(null)) : nothing}
       </div>`;
     }
 
@@ -309,16 +398,30 @@ export class ChauffageMoreInfo extends LitElement {
         <span>${this._loc.daysLabel(days)}</span>${this._bar(week[days[0]], rowPiece(pieces, days), false, false)}</div>`);
     const ticks = [0, 6, 12, 18, 24].map((h) => html`<span>${this._loc.tick(h)}</span>`);
     const weekPath = this._weekPath();
-
-    return html`<div class="wrap">
-        <div class="title">${t('schedule')} <span class="muted">· ${scheduleLink}</span></div>
-        ${warning}
-        ${status}
-        ${this._error ? html`<div class="msg">${this._error}</div>` : nothing}
-        <div class="today-lbl">${t('todayTitle')}</div>
+    const day = html`<div class="today-lbl">${t('todayTitle')}</div>
         ${this._bar(week[today], rowPiece(pieces, [today]), true, true)}
         ${endDay}
-        <div class="ticks">${ticks}</div>
+        <div class="ticks">${ticks}</div>`;
+    const err = this._error ? html`<div class="msg">${this._error}</div>` : nothing;
+
+    // Dialog: the warning says it; embedded card: the chip on the schedule row says it
+    const chip = climate && (!notFollowing || embedded) ? this._stateChip(climate, d) : nothing;
+    const scheduleLine = html`<div class="schedule-line">${t('schedule')} <span class="muted">· ${scheduleLink}</span></div>`;
+    const scheduleHead = html`<div class="schedule-head">
+      ${chip ? html`<div class="schedule-prefix">${scheduleLine}<span class="head-from" aria-hidden="true">›</span></div>${chip}`
+        : scheduleLine}
+    </div>`;
+    let scheduleDetail = html`${overrideEndLine}${resumeOutside}`;
+    if (src.paused(this.entity)) {
+      scheduleDetail = html`${scheduleDetail}<div class="follows"><span class="muted">${t('pausedInfo')}</span></div>`;
+    } else if (!d && !notFollowing) {
+      scheduleDetail = html`${scheduleDetail}<div class="follows"><span class="muted">${t('followsSchedule')}</span> ${followText}</div>`;
+    }
+    const scheduleBlock = html`<div class="schedule-block">${scheduleHead}${scheduleDetail}</div>`;
+
+    return html`<div class="wrap">
+        ${scheduleBlock}
+        ${warning}${status}${err}${day}
         <details class="week-fold" .open=${this._weekOpen} @toggle=${(e) => { this._weekOpen = e.target.open; }}><summary>${t('week')}</summary>${weekPath
           ? html`<div class="week" role="link" tabindex="0" title=${t('editWeek')} data-navigate=${weekPath}>${rows}</div>`
           : html`<div class="week">${rows}</div>`}</details>
@@ -367,6 +470,11 @@ export class ChauffageMoreInfo extends LitElement {
       openSettings(this, this.hass);
       return;
     }
+    const stripe = e.target.closest('.bar.big .override');
+    if (stripe && !e.target.closest('.override-handle')) {
+      this._toggleEdit();
+      return;
+    }
     const to = e.target.closest('[data-navigate]');
     if (to) {
       // In the more-info dialog: closed first, the page under it otherwise. A link to the view
@@ -382,6 +490,17 @@ export class ChauffageMoreInfo extends LitElement {
       this._error = errorText(this._loc.t, err);
       this._render();
     });
+  }
+
+  _toggleEdit() {
+    this._editing = !this._editing;
+    this._render();
+  }
+
+  _closeEditor() {
+    this._creating = false;
+    this._editing = false;
+    this._render();
   }
 
   // A tap on the override: `make(override)` gives what to send (see overrideBody)

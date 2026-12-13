@@ -1,7 +1,7 @@
 // The settings dialog (#83): Chauffage's settings, opened on top of the view the user is on (the
 // card, the more-info dialog, the panel), without leaving it. Closing it, or the browser's Back,
 // returns to that view as it was.
-import { fakeHass, createCard, cleanup, integrationData, fakeDialogManager, WEEKDAY, WEEKEND } from './helpers.mjs';
+import { fakeHass, createCard, cleanup, integrationData, fakeDialogManager, openMoreInfoOverride, WEEKDAY, WEEKEND } from './helpers.mjs';
 import { test, describe, beforeEach, afterEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { drawn, settle } from './driver.mjs';
@@ -406,6 +406,7 @@ describe('the settings dialog', () => {
       el.entity = 'climate.salon';
       el.hass = hass;
       await settle();
+      await openMoreInfoOverride(el);
       return el;
     };
     const DIALOG = 'chauffage-settings-dialog';
@@ -426,7 +427,7 @@ describe('the settings dialog', () => {
       const manager = fakeDialogManager(hass);
       const block = await moreInfo(hass);
       const before = window.location.href;
-      block.shadowRoot.querySelector('.derogation [data-open-settings]').click(); await settle();
+      block.shadowRoot.querySelector('.override-panel [data-open-settings]').click(); await settle();
       await tick();
       assert.deepEqual(manager.shown.map((d) => d.dialogTag), [DIALOG]);
       const dialog = manager.dialog(DIALOG);

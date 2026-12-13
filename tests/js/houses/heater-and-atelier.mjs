@@ -1,6 +1,6 @@
 // The salon, a heater (off and heat), and the atelier, a reversible air conditioner with a fan. The
 // salon is off at night, and the atelier has a slot that sets the fan and the vanes.
-import { WEEKEND, createCard, fakeHass, integrationData } from '../helpers.mjs';
+import { WEEKEND, createCard, fakeHass, integrationData, openMoreInfoOverride } from '../helpers.mjs';
 import { openSlot, settle } from '../driver.mjs';
 import { $$, text } from './dom.mjs';
 
@@ -63,5 +63,6 @@ export const moreInfo = async (hass, entity = 'climate.salon') => {
   el.entity = entity;
   el.hass = hass;
   await settle();
+  await openMoreInfoOverride(el);
   return el;
 };

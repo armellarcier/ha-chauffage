@@ -259,7 +259,7 @@ describe('the access level in the more-info block', () => {
     const hass = withDashboards(as('plan', { overrides: { 'climate.salon': override } }), VIEWS);
     const el = await block(hass);
     await tick();
-    assert.equal($(el, '.title [data-navigate]'), null, 'the schedule\'s page is in the panel');
+    assert.equal($(el, '.schedule-line [data-navigate]'), null, 'the schedule\'s page is in the panel');
     assert.equal($(el, '[data-open-settings]'), null);
     const link = $(el, '.foot [data-navigate]');
     assert.equal(text(link), 'Modifier sa semaine');
@@ -295,7 +295,7 @@ describe('the access level in the more-info block', () => {
   test('with Set up: the panel, the settings, but no device', async () => {
     const el = await block(as('set_up', { overrides: { 'climate.salon': override } }));
     assert.equal($(el, '.foot [data-navigate]').dataset.navigate, '/chauffage/thermostats/climate.salon?week=normal');
-    assert.ok($(el, '.title [data-navigate="/chauffage/schedules/normal"]'));
+    assert.ok($(el, '.schedule-line [data-navigate="/chauffage/schedules/normal"]'));
     assert.ok($(el, '[data-open-settings]'));
     assert.equal($(el, '[data-device]'), null);
   });

@@ -271,8 +271,8 @@ export async function openOverride(page, climate, where = 'card') {
     if (index < 0) throw new Error(`no thermostat card for ${climate}`);
     block = page.locator('chauffage-thermostat-card').nth(index).locator('chauffage-moreinfo');
     await block.scrollIntoViewIfNeeded();
-    const change = block.locator('details.change > summary');
-    if (await change.count() && !(await block.locator('details.change').evaluate((e) => e.open))) await tap(page, change);
+    const badge = block.locator('[data-edit-override]');
+    if (await badge.count() && !(await block.locator('.override-panel').count())) await tap(page, badge);
   } else {
     await page.evaluate((entityId) => document.querySelector('home-assistant')
       .dispatchEvent(new CustomEvent('hass-more-info', { detail: { entityId }, bubbles: true, composed: true })), climate);
