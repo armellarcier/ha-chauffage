@@ -13,4 +13,4 @@ import fr from '../../../custom_components/chauffage/i18n/fr.json' with { type: 
 // override set by hand turns a thermostat on in. expected* and left*: why a thermostat
 // doesn't follow its schedule (#118), what Chauffage expects and what it does. cardName and
 // cardDescription: the card in Home Assistant's "Add card" dialog; editor*: its visual editor.
-export const I18N: Record<string, any> = { en: en.card, fr: fr.card };
+export const I18N = { en: en.card, fr: fr.card };

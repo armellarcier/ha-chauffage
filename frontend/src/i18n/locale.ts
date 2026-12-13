@@ -8,7 +8,7 @@ function resolveLanguage(hass, configured) {
   const parts = tag.split(/[-_]/);
   for (; parts.length; parts.pop()) {
     const lang = parts.join('-');
-    if (Object.hasOwn(I18N, lang)) return lang;
+    if (Object.prototype.hasOwnProperty.call(I18N, lang)) return lang;
   }
   return 'en';
 }

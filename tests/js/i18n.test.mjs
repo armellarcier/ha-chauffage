@@ -11,7 +11,8 @@ const I18N_DIR = new URL('../../custom_components/chauffage/i18n/', import.meta.
 const files = readdirSync(I18N_DIR).filter((f) => f.endsWith('.json'));
 const cardTexts = (file) => JSON.parse(readFileSync(new URL(file, I18N_DIR), 'utf8')).card;
 
-// A language the tests add for a while, then remove: a partial translation, a regional one
+// A language the tests add for a while, then remove: a partial translation, a regional one.
+// Internal: no user action adds a language to the card, so the tests add it to I18N.
 const withLanguage = async (lang, texts, run) => {
   I18N[lang] = texts;
   try { await run(); } finally { delete I18N[lang]; }
