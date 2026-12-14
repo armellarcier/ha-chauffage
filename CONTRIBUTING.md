@@ -532,7 +532,8 @@ on a real installation before the release.
 The card speaks English and French. The card follows the Home Assistant user's profile
 (`hass.locale`):
 
-- the **language**: French for any `fr*` language, and English otherwise;
+- the **language**: the exact language of the profile if the card has it (`pt-br`), else its
+  base language (`pt`), else English;
 - the **time format** (12 or 24 hours), the **number format** (the decimal separator) and the
   **first day of the week**;
 - the temperature unit of the Home Assistant configuration.
@@ -541,10 +542,12 @@ The card's `language` option can force a language.
 
 ### The card's texts
 
-- Write the texts in `frontend/src/i18n/`, one file per language, for example `en.ts`. Each
-  file holds one object, with English keys and `{placeholder}` variables.
-- Give every language exactly the same keys and placeholders. `tests/js/i18n.test.mjs` checks
-  it.
+- Write the texts in the `card` section of `custom_components/chauffage/i18n/<language>.json`,
+  one file per language, for example `fr.json`. The keys are in English, with `{placeholder}`
+  variables. esbuild bundles these texts into the card.
+- Give every language exactly the same keys and placeholders as `en.json`.
+  `tests/js/i18n.test.mjs` checks it. At run time, a text missing from a language is shown in
+  English.
 - Never write a format by hand. Times, day names and numbers come from the browser's `Intl` APIs,
   following `hass.locale` (see `makeLocale`).
 - Don't translate the names of schedules and presets, for example `Normal` or `Confort`. These
@@ -559,10 +562,10 @@ such texts: the config flow, the entities, the services, the repairs and the err
 
 ### Add a language
 
-1. Copy `frontend/src/i18n/en.ts` to a file named after the language, and translate its texts.
-2. Add the language to `I18N`, in `frontend/src/i18n/index.ts`.
-3. Extend `resolveLanguage`, in `frontend/src/i18n/locale.ts`.
-4. Run `scripts/test.sh js`.
+1. Copy `custom_components/chauffage/i18n/en.json` to a file named after the language tag, in
+   lowercase, for example `de.json` or `pt-br.json`. Translate its texts.
+2. Import the file in `frontend/src/i18n/index.ts`, and add it to `I18N`.
+3. Run `scripts/test.sh js`.
 
 ## Tests first
 
