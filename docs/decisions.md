@@ -2461,6 +2461,20 @@ A review of every surface, before the merge into `main`, settled these choices.
   A skill can't wrap the built-in `code-review` skill: the built-in skill keeps its own brief
   and its own effort level. So two fresh agents review the pull request in parallel, and the
   findings of both go through the same filter.
+- **A pull request from an outside contributor gets a published review, not fixes** (the
+  owner). The `review-external-pr` skill reviews one pull request, and `triage-external-prs`
+  hands each pending pull request to a session of its own. In December 2026, four pull requests
+  of one contributor took one side chat each, then one discussion session each, and every side
+  chat posted its review its own way. One skill per pull request keeps each review simple. The
+  triage skill only sorts the pull requests and delegates. The owner runs both skills by hand:
+  no GitHub Action and no scheduled task. A GitHub Action would put a write token next to
+  unreviewed code, and both would spend tokens on every push.
+- **The owner decides whether the code of an outside pull request runs** (the owner). The
+  skills propose, and the owner answers once for all the pull requests of a triage. The code
+  runs in the CI and on the owner's machine during the review. The tests of a pull request get
+  no secret and a read-only token, so the risk is small. Still, the proposal follows a fixed
+  list of paths, never the pull request's text, because that text comes from a stranger. The
+  list of paths is a proposal.
 
 ### Trying a commit on a real installation (scripts/deploy.sh)
 
