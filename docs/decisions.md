@@ -2468,7 +2468,9 @@ A review of every surface, before the merge into `main`, settled these choices.
   chat posted its review its own way. One skill per pull request keeps each review simple. The
   triage skill only sorts the pull requests and delegates. The owner runs both skills by hand:
   no GitHub Action and no scheduled task. A GitHub Action would put a write token next to
-  unreviewed code, and both would spend tokens on every push.
+  unreviewed code. A GitHub Action and a scheduled task would both spend tokens on every push.
+  The triage sorts a pull request by who spoke last: a new commit, the maintainer, or the
+  contributor. This rule also covers a pull request that the maintainer answered by hand.
 - **The owner decides whether the code of an outside pull request runs** (the owner). The
   skills propose, and the owner answers once for all the pull requests of a triage. The code
   runs in the CI and on the owner's machine during the review. The tests of a pull request get
