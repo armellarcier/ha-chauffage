@@ -27,6 +27,7 @@ custom_components/chauffage/app/    the services: scheduler, overrides, changes 
 frontend/src/                       the card, in TypeScript: Lovelace cards, panel, block injected into
                                     the more-info dialog
 custom_components/chauffage/frontend/  the built card, served by the integration (not in git)
+custom_components/chauffage/i18n/   the texts of the card, one JSON file per language
 dev/compose.yaml, dev/hass/         disposable development HA (Versatile Thermostat + simulated rooms)
 dev/sim_rooms/, dev/sim_climate/    dev only: thermal model of the rooms (and a simulated week of
                                     history for a new dev HA), a climate with standard presets
@@ -124,7 +125,7 @@ change one evening. So the card's *History* shows realistic curves at once. The 
 
 | You edit… | To apply your change |
 |---|---|
-| `frontend/src/*.ts` (the card) | Reload the browser page. The `card` service of the development HA builds the card again. |
+| `frontend/src/*.ts` (the card), `custom_components/chauffage/i18n/*.json` (its texts) | Reload the browser page. The `card` service of the development HA builds the card again. |
 | `custom_components/chauffage/*.py`, `*.json` | `docker compose -f dev/compose.yaml restart homeassistant` |
 | `dev/hass/configuration.yaml`, `dev/sim_rooms/*.py`, `dev/sim_climate/*.py` | `docker compose -f dev/compose.yaml restart homeassistant` |
 

@@ -12,7 +12,8 @@
 name: ha-chauffage-dev
 
 services:
-  # Builds the card (scripts/build.mjs), then again on every change of frontend/src
+  # Builds the card (scripts/build.mjs), then again on every change of frontend/src or of its texts
+  # (custom_components/chauffage/i18n)
   card:
     image: node:24-alpine
     working_dir: /app

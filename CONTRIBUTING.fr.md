@@ -27,6 +27,7 @@ custom_components/chauffage/app/    les services : programmateur, dérogations, 
 frontend/src/                       la carte, en TypeScript : cartes Lovelace, panneau, bloc injecté
                                     dans la fenêtre de détail
 custom_components/chauffage/frontend/  la carte construite, servie par l'intégration (hors de git)
+custom_components/chauffage/i18n/   les textes de la carte, un fichier JSON par langue
 dev/compose.yaml, dev/hass/         HA de développement jetable (VTherm + pièces simulées)
 dev/sim_rooms/, dev/sim_climate/    dev uniquement : modèle thermique des pièces (et une semaine
                                     d'historique simulée pour un HA de dev neuf), un climate à
@@ -131,7 +132,7 @@ tout de suite des courbes réalistes. Le recorder garde 10 jours.
 
 | Vous modifiez… | Pour appliquer la modification |
 |---|---|
-| `frontend/src/*.ts` (la carte) | Rechargez la page du navigateur. Le service `card` du HA de développement reconstruit la carte. |
+| `frontend/src/*.ts` (la carte), `custom_components/chauffage/i18n/*.json` (ses textes) | Rechargez la page du navigateur. Le service `card` du HA de développement reconstruit la carte. |
 | `custom_components/chauffage/*.py`, `*.json` | `docker compose -f dev/compose.yaml restart homeassistant` |
 | `dev/hass/configuration.yaml`, `dev/sim_rooms/*.py`, `dev/sim_climate/*.py` | `docker compose -f dev/compose.yaml restart homeassistant` |
 

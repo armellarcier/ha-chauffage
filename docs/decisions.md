@@ -2374,10 +2374,11 @@ A review of every surface, before the merge into `main`, settled these choices.
 
 - **One file per language for the texts Home Assistant does not translate**, in
   `custom_components/chauffage/i18n/<language>.json` (2026-12). Its `card` section holds the
-  card's texts. A translator edits this file and `translations/<language>.json`, and no code.
+  card's texts. To change a text, a translator edits this file or `translations/<language>.json`,
+  and no code. A new language also needs one line of code (see below).
   The file is in `custom_components/chauffage/` because the release ZIP holds only that folder:
-  the integration can read its own sections there, and esbuild bundles the `card` section into
-  the card.
+  the integration can read its own sections there. esbuild bundles the whole file into the card,
+  so a section for the integration would ship in the card too.
 - **The card's texts are bundled, not fetched**. A language adds a few kilobytes, the card works
   without one more request, and the tests import the files directly. Fetching the user's file
   becomes worth it with many languages.
