@@ -320,11 +320,20 @@ export class ChauffageProgrammeCard extends LitElement {
     return true;
   }
 
+  _alwaysShowAll() {
+    return !!(this._config && this._config.always_show_all);
+  }
+
+  _preventScheduleAndPresetChanges() {
+    return !!(this._config && this._config.prevent_schedule_and_preset_changes);
+  }
+
   // Thermostats shown at first: those chosen last on this device, else the config's `show`.
   // A preview (Add card dialog, card editor) shows what its config says.
   _initialShown() {
     const all = this._thermostats.map((t) => t.entity);
     if (!all.length) return []; // all renamed (see _setAside)
+    if (this._alwaysShowAll()) return all;
     const show = this._config.show;
     let saved = null;
     this._shownForPreview = this._isPreview();
@@ -981,10 +990,10 @@ export class ChauffageProgrammeCard extends LitElement {
       ? (modes.length ? html`<div class="foot"><div class="legend">${modes}</div></div>` : nothing)
       : html`<div class="foot">
           ${weekLegend(this)}
-          <div class="actions">
+          ${this._preventScheduleAndPresetChanges() ? nothing : html`<div class="actions">
             ${plannable ? html`<button class=${`btn copyweek${cw ? ' on' : ''}`} data-act="copyweek-menu" @click=${(e) => this._toggleCopyWeekMenu(e.currentTarget)}>${tr('copyWeekTo', { name: this._name(focus) })}</button>` : nothing}
             ${this._copyWeekMenuTemplate()}
-          </div>
+          </div>`}
         </div>`;
 
     return fill(html`
@@ -1025,8 +1034,8 @@ export class ChauffageProgrammeCard extends LitElement {
     const schedule = this.sheet === 'schedule' || !id ? nothing
       : html`<button class="head-btn sched-btn" data-act="schedule-menu" data-schedule=${id} aria-haspopup="menu" aria-expanded=${String(!!(this._schedEd && this._schedEd.pick))}
         @click=${(e) => this._toggleScheduleMenu(e.currentTarget)}><span class=${`dot${id === src.activeSchedule() ? '' : ' off'}`}></span>${icon ? html`<ha-icon class="sched-icon" icon=${icon}></ha-icon>` : nothing}<span class="head-name">${src.scheduleName(id)}</span> <span class="caret">▾</span></button>`;
-    // A card of one thermostat has nothing to choose
-    const thermostats = count < 2 ? nothing
+    // A card of one thermostat (or with always_show_all) has nothing to choose
+    const thermostats = count < 2 || this._alwaysShowAll() ? nothing
       : html`<button class="head-btn" data-act="thermostats-menu" aria-haspopup="menu" aria-expanded=${String(!!this._thermoMenu)}
         @click=${(e) => this._toggleThermostatsMenu(e.currentTarget)}><span class="head-name">${tr('thermostatsShown', { shown: who })}</span> <span class="caret">▾</span></button>`;
     const dayView = this._dayView();
@@ -1413,6 +1422,7 @@ export class ChauffageProgrammeCard extends LitElement {
       panel: !!this.sheet,
       list: false,
       oneTab: this.sheet === 'schedule',
+      noManage: this._preventScheduleAndPresetChanges(),
       get menu() { return card._schedEd; },
       set menu(menu) { card._schedEd = menu; },
       get error() { return card._schedErr; },
@@ -1451,7 +1461,7 @@ export class ChauffageProgrammeCard extends LitElement {
   // The header's last icon: the Chauffage panel, for users who may set up (canSetUp), as the
   // dashboards' own panels
   _panelOpen() {
-    if (this.sheet) return nothing;
+    if (this.sheet || this._preventScheduleAndPresetChanges()) return nothing;
     const hass = this._hass;
     if (!this._source().editable) return nothing;
     const label = this._loc.t('openInPanel', { panel: panelTitle(hass) });

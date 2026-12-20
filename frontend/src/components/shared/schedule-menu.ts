@@ -32,6 +32,8 @@ export interface ScheduleMenuHost {
   list: boolean;
   // A schedule's sheet: one schedule, so no schedule to move it next to
   oneTab: boolean;
+  // Simple card mode: pick a schedule to view, no rename/move/delete/new
+  noManage?: boolean;
   menu: ScheduleMenu | null;
   error: string;
   // The schedules' revision, which a change is checked against
@@ -124,7 +126,7 @@ export function scheduleMenu(host: ScheduleMenuHost) {
         ${item('schedule-delete', html`${t('deleteMenu')}${reason ? html`<small>${reason}</small>` : nothing}`, () => goTo(host, 'delete'), {}, !!reason, 'mi danger')}`;
       // The header's menu: the schedules, then, for whoever may plan, the actions on the schedule
       // shown and a new schedule
-      body = !ed.pick ? actions : html`${pickList(host, id)}${src.plannable ? html`<div class="sep"></div>${actions}
+      body = !ed.pick ? actions : html`${pickList(host, id)}${src.plannable && !host.noManage ? html`<div class="sep"></div>${actions}
         <div class="sep"></div>${item('schedule-new', `+ ${t('newSchedule')}`, () => { ed.kind = 'new'; goTo(host, 'pick'); })}` : nothing}`;
     }
   }

@@ -1,9 +1,9 @@
 import { LitElement, html, nothing, unsafeCSS } from 'lit';
 import { keyed } from 'lit/directives/keyed.js';
-import { haAtLeast } from './common.ts';
-import { thermostatName } from './names.ts';
 import { dataSource, renamedTo } from './client/snapshot.ts';
+import { haAtLeast } from './common.ts';
 import { makeLocale } from './i18n/locale.ts';
+import { thermostatName } from './names.ts';
 
 // =====================================================================
 //  Visual editor of the card (dashboard → edit card), laid out like Home Assistant's own card
@@ -34,6 +34,7 @@ const EDITOR_CSS = `
   .picker ha-entity-picker { display: block; }
   .custom-name { font-size: .85em; color: var(--secondary-text-color); padding: 2px 0 0 12px; }
   .add { display: block; margin: 12px 0 24px; }
+  .section { border-top: 1px solid var(--divider-color); margin-top: 16px; padding-top: 16px; }
   .header { display: flex; align-items: center; gap: 4px; margin-bottom: 8px; font-size: 1.1em; }
 `;
 
@@ -123,27 +124,101 @@ export class ChauffageProgrammeCardEditor extends LitElement {
     return nothing;
   }
 
-  // The card's options under the list: whether every thermostat shows at first, the time step
+  // The card's options under the list, grouped by concern with subtle dividers
   _options(loc): unknown {
     const c = this._config;
-    return html`<ha-form class="options" .hass=${this.hass}
-      .schema=${[
-        { name: 'show_all', selector: { boolean: {} } },
-        { name: 'step', required: true, selector: { select: { mode: 'dropdown', options: EDITOR_STEP_OPTIONS } } },
-      ]}
-      .computeLabel=${(s) => loc.t({ show_all: 'editorShowAll', step: 'editorStep' }[s.name])}
-      .data=${{ show_all: c.show === 'all', step: String(c.step || 15) }}
-      @value-changed=${this._optionsChanged}></ha-form>`;
+
+    const OPTIONS = {
+      always_show_all: {
+        label: 'editorAlwaysShowAll',
+        description: 'editorAlwaysShowAllDescription',
+      },
+      show_all: {
+        label: 'editorShowAll',
+        description: 'editorShowAllDescription',
+      },
+      prevent_schedule_and_preset_changes: {
+        label: 'editorPreventScheduleAndPresetChanges',
+        description: 'editorPreventScheduleAndPresetChangesDescription',
+      },
+      step: {
+        label: 'editorStep',
+      },
+    };
+
+    const schema = [
+      { name: 'always_show_all', selector: { boolean: {} } },
+      ...(c.always_show_all
+        ? []
+        : [{ name: 'show_all', selector: { boolean: {} } }]),
+      {
+        name: 'prevent_schedule_and_preset_changes',
+        selector: { boolean: {} },
+      },
+      {
+        name: 'step',
+        required: true,
+        selector: {
+          select: {
+            mode: 'dropdown',
+            options: EDITOR_STEP_OPTIONS,
+          },
+        },
+      },
+    ];
+
+    return html`
+      <ha-form
+        class="options"
+        .hass=${this.hass}
+        .schema=${schema}
+        .computeLabel=${(s) => loc.t(OPTIONS[s.name].label)}
+        .computeHelper=${(s) =>
+          OPTIONS[s.name].description
+            ? loc.t(OPTIONS[s.name].description)
+            : ''}
+        .data=${{
+          always_show_all: !!c.always_show_all,
+          show_all: c.show === 'all',
+          prevent_schedule_and_preset_changes:
+            !!c.prevent_schedule_and_preset_changes,
+          step: String(c.step || 15),
+        }}
+        @value-changed=${this._optionsChanged}
+      ></ha-form>
+    `;
   }
 
   _optionsChanged(e) {
     e.stopPropagation();
+
+    const v = e.detail.value;
     const config = { ...this._config };
-    if (e.detail.value.show_all) config.show = 'all';
-    else if (config.show === 'all') delete config.show;
-    const step = Number(e.detail.value.step);
-    if (step && step !== 15) config.step = step;
-    else delete config.step;
+
+    if ('always_show_all' in v) {
+      if (v.always_show_all) config.always_show_all = true;
+      else delete config.always_show_all;
+    }
+
+    if ('prevent_schedule_and_preset_changes' in v) {
+      if (v.prevent_schedule_and_preset_changes) {
+        config.prevent_schedule_and_preset_changes = true;
+      } else {
+        delete config.prevent_schedule_and_preset_changes;
+      }
+    }
+
+    if ('show_all' in v) {
+      if (v.show_all) config.show = 'all';
+      else if (config.show === 'all') delete config.show;
+    }
+
+    if ('step' in v) {
+      const step = Number(v.step);
+      if (step && step !== 15) config.step = step;
+      else delete config.step;
+    }
+
     this._emit(config);
   }
 
