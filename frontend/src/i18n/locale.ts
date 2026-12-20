@@ -1,10 +1,26 @@
 import { DAY_MIN } from '../common.ts';
 import { I18N } from './index.ts';
 
-// UI language: "fr*" → French, anything else → English (the only two translations so far)
+// UI language, among the files of custom_components/chauffage/i18n/: the "lookup" of RFC 4647.
+// The exact language first ("pt-br"), then shorter and shorter ("pt"), then English
 function resolveLanguage(hass, configured) {
-  const lang = String(configured || (hass && ((hass.locale && hass.locale.language) || hass.language)) || 'en').toLowerCase();
-  return lang.startsWith('fr') ? 'fr' : 'en';
+  const tag = String(configured || (hass && ((hass.locale && hass.locale.language) || hass.language)) || 'en').toLowerCase();
+  const parts = tag.split(/[-_]/);
+  for (; parts.length; parts.pop()) {
+    const lang = parts.join('-');
+    if (Object.prototype.hasOwnProperty.call(I18N, lang)) return lang;
+  }
+  return 'en';
+}
+
+// A language's texts over English's: a text it lacks is shown in English, in a list of words too
+// ("presets", "hvacModes"…)
+function textsOf(lang) {
+  const texts = { ...I18N.en, ...I18N[lang] };
+  for (const [key, value] of Object.entries(I18N.en)) {
+    if (value && typeof value === 'object') texts[key] = { ...value, ...(I18N[lang][key] || {}) };
+  }
+  return texts;
 }
 
 // Locale used by Intl for formats: the user's own (e.g. "en-GB", "fr-CA"), unless the card forces
@@ -58,7 +74,7 @@ const REFERENCE_MONDAY = new Date(2024, 0, 1); // Monday, January 1, 2024
 export function makeLocale(hass, configured?) {
   const prefs = (hass && hass.locale) || {};
   const lang = resolveLanguage(hass, configured);
-  const strings = I18N[lang];
+  const strings = textsOf(lang);
   const intlLocale = resolveIntlLocale(hass, configured, lang);
   const cycle = configured ? undefined : hourCycle(prefs.time_format);
   const hour12 = new Intl.DateTimeFormat(intlLocale, { hour: 'numeric', hourCycle: cycle }).resolvedOptions().hour12 === true;
@@ -75,7 +91,7 @@ export function makeLocale(hass, configured?) {
   });
   const first = firstWeekday(configured ? 'language' : prefs.first_weekday, intlLocale);
   const unit = (hass && hass.config && hass.config.unit_system && hass.config.unit_system.temperature) || '°C';
-  const t = (key, vars = {}) => String(strings[key] ?? I18N.en[key] ?? key)
+  const t = (key, vars = {}) => String(strings[key] ?? key)
     .replace(/\{(\w+)\}/g, (_, k) => (vars[k] ?? ''));
   const long = dayName('long');
   const short = dayName('short');
