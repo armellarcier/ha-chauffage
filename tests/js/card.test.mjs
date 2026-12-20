@@ -307,6 +307,27 @@ describe('copy / paste', () => {
     // The item Paste names the day copied
     assert.equal(control(other, 'paste-day', { climate: 'climate.bureau', day: 0 }).querySelector('small').textContent, 'Salon · Lun–Ven (Normal)'); // the days of its row
   });
+
+  test('clearing the copied day from its three-dot menu removes the mark and disables Paste', async () => {
+    const card = createCard(fakeHass(), { group_days: false }); await settle();
+    await copyDay(card, 'climate.salon', 0);
+    assert.ok(card.shadowRoot.querySelector('.bar.clipsrc[data-climate="climate.salon"][data-day="0"]'));
+
+    // Another day's menu does not offer to clear the copied day
+    openMenu(card, 'climate.salon', 1); await settle();
+    assert.equal(control(card, 'clear-clip', { climate: 'climate.salon', day: 1 }), null);
+
+    // The copied day's menu offers to clear it
+    openMenu(card, 'climate.salon', 0); await settle();
+    assert.ok(control(card, 'clear-clip', { climate: 'climate.salon', day: 0 }));
+    act(card, 'clear-clip', { climate: 'climate.salon', day: 0 }); await settle();
+
+    assert.equal(card.shadowRoot.querySelector('.bar.clipsrc'), null);
+    assert.equal(localStorage.getItem('chauffage-programme-card:clip'), null);
+    openMenu(card, 'climate.salon', 0); await settle();
+    assert.equal(control(card, 'clear-clip', { climate: 'climate.salon', day: 0 }), null);
+    assert.equal(control(card, 'paste-day', { climate: 'climate.salon', day: 0 }).disabled, true);
+  });
 });
 
 describe('saving', () => {
