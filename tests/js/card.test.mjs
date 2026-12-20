@@ -464,6 +464,46 @@ describe('thermostat more-info dialog', () => {
     assert.deepEqual(shown(card), ['climate.salon', 'climate.bureau']);
     assert.equal($(card, '.thermo-menu'), null, 'the menu closes under the dialog');
   });
+  
+  test('the unscheduled notice comes before the paused notice', async () => {
+    const both = {
+      'climate.salon': { Normal: Array(7).fill(WEEKDAY) },
+      'climate.bureau': { Normal: Array(7).fill(WEEKDAY) },
+    };
+
+    const data = {
+      ...integrationData({ weeks: both, paused: ['climate.bureau'] }),
+      renamed: { 'climate.salon': 'climate.sejour' },
+    };
+
+    const hass = fakeHass({ data });
+    hass.states['climate.sejour'] = hass.states['climate.salon'];
+    delete hass.states['climate.salon'];
+    hass.states['climate.chambre'] = {
+      state: 'heat',
+      attributes: {
+        friendly_name: 'Chambre',
+        current_temperature: 19,
+        preset_mode: 'eco',
+      },
+      last_updated: '1',
+    };
+
+    const card = createCard(hass, {
+      thermostats: ['climate.salon', 'climate.bureau', 'climate.chambre'], // renamed, paused, unscheduled
+
+    });
+    await settle();
+    await showSchedule(card, "away") // schedule-bar
+
+    const order = ['renamed-note', 'unscheduled-note', 'paused-note', 'schedule-bar']
+    const notes = $$(card, order.map(name => `.${name}`).join(','));
+
+    assert.deepEqual(
+      notes.map((note) => order.find(name => note.classList.contains(name))),
+      order,
+    );
+  });
 
   test('the name in a paused notice opens the thermostat (#39)', async () => {
     const card = createCard(fakeHass({ paused: ['climate.salon'] })); await settle();
