@@ -21,6 +21,7 @@ export const en = {
   from: 'from',
   to: 'to',
   close: 'Close (Esc)',
+  closePanel: 'Close',
   insertSlot: '+ Insert a slot',
   delete: 'Delete',
   temporarySetpoint: 'override',

@@ -1,6 +1,7 @@
 // Fake hass (with the Chauffage integration) and card factory for the tests.
 import './setup.mjs';
 import { ChauffageProgrammeCard, ChauffageMoreInfo, ChauffageThermostatCard, resetClient } from '../../frontend/src/index.ts';
+import { settle } from './driver.mjs';
 
 export const WEEKDAY = ['00:00 eco', '06:30 comfort', '08:30 eco', '17:30 comfort', '22:30 eco'];
 export const WEEKEND = ['00:00 eco', '08:00 comfort', '23:00 eco'];
@@ -287,6 +288,15 @@ export function fakeDialogManager(hass) {
   window.addEventListener('show-dialog', listener);
   (window.__dialogManagers = window.__dialogManagers || []).push(listener);
   return manager;
+}
+
+// Opens the override settings in the more-info block when an override chip is shown.
+export async function openMoreInfoOverride(el) {
+  const badge = el.shadowRoot && el.shadowRoot.querySelector('[data-edit-override]');
+  if (!badge) return;
+
+  badge.click();
+  await settle();
 }
 
 export function cleanup() {

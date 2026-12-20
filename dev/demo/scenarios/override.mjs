@@ -51,7 +51,7 @@ await record('override', {
     await drag(today.locator('.override-handle'), 1.5 / 24, today);
     await pause(900);
     // …and 30 more minutes, with a button
-    await click(salon.locator('details.change summary'));
+    await click(salon.locator('[data-edit-override]'));
     await pause(400);
     await click(salon.locator('button[data-act="override-add"][data-min="30"]'));
     await pause(500);

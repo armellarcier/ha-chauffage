@@ -1,7 +1,7 @@
 // Pointer and form interactions of the card and of the more-info block: dragging slots and
 // override ends, row menu, copying a week, time fields, popovers, injection into the dialog,
 // error messages.
-import { fakeHass, fakeIntegrationHass, createCard, createView, cleanup, integrationData, typeTime, pressKey, WEEKDAY, WEEKEND } from './helpers.mjs';
+import { fakeHass, fakeIntegrationHass, createCard, createView, cleanup, integrationData, openMoreInfoOverride, typeTime, pressKey, WEEKDAY, WEEKEND } from './helpers.mjs';
 import { cutSlot } from './driver.mjs';
 import { test, describe, afterEach, beforeEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
@@ -341,6 +341,7 @@ describe('dragging the end of an override', () => {
     el.entity = 'climate.salon'; await settle();
     el.hass = hass; await settle();
     await settle();
+    await openMoreInfoOverride(el);
     return el;
   };
   const sets = (hass) => hass.events.filter((m) => m.type === 'chauffage/override/set').length;
