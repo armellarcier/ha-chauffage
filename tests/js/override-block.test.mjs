@@ -461,9 +461,28 @@ afterEach(() => cleanup());
       const hass = setup({ planned: planned('heat'), overrides: { [ATELIER]: boost } });
       const card = await cardOf(hass);
       click(card, `.override[data-climate="${ATELIER}"]`); await settle();
-      assert.deepEqual(row(card), ['Chauffe ✓', 'Clim'], 'an override that says none: the planned HVAC mode');
+      assert.deepEqual(row(card), ['Chauffe ✓', 'Clim'], 'an override that says none: the HVAC mode the thermostat runs in');
       click(card, '.override-ed [data-act="override-mode"][data-mode="cool"]'); await settle();
       assert.deepEqual(sent(hass), { target: { ...OWN('boost'), hvac_mode: 'cool' }, preset: 'boost', ...span });
+    });
+
+    test('an override that says no HVAC mode, on an air conditioner that cools: Clim, and a preset tapped keeps cooling (#157)', async () => {
+      const hass = setup({ planned: planned('heat'), overrides: { [ATELIER]: boost } });
+      hass.states[ATELIER].state = 'cool'; // set by an automation with a preset alone
+      const card = await cardOf(hass);
+      assert.equal($(card, `.override[data-climate="${ATELIER}"] .override-label ha-icon`).getAttribute('icon'), 'mdi:snowflake');
+      click(card, `.override[data-climate="${ATELIER}"]`); await settle();
+      assert.deepEqual(row(card), ['Chauffe', 'Clim ✓']);
+      click(card, '.override-ed [data-act="override-preset"][data-preset="eco"]'); await settle();
+      assert.equal(sent(hass).target.hvac_mode, 'cool');
+    });
+
+    test('an override that says no HVAC mode, on an air conditioner that is off: the HVAC mode planned (#157)', async () => {
+      const hass = setup({ planned: planned('heat'), overrides: { [ATELIER]: boost } });
+      hass.states[ATELIER].state = 'off';
+      const card = await cardOf(hass);
+      click(card, `.override[data-climate="${ATELIER}"]`); await settle();
+      assert.deepEqual(row(card), ['Chauffe ✓', 'Clim']);
     });
 
     test('Clim tapped without an override starts one on the planned preset, in cool', async () => {

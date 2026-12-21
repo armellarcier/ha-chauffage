@@ -422,12 +422,18 @@ function defaultOverrideHvac(hass, src, climate) {
   return st && choices.includes(st.state) ? st.state : choices[0];
 }
 // The HVAC mode of the override `d` (or of a new one) on a thermostat, among those that take a
-// setpoint: its own, else the default. On a heater, the one set by hand on it, if any
+// setpoint: its own, else the default. An override that says no HVAC mode (set by an
+// automation with a preset alone) runs in the one the thermostat is in, as the integration
+// keeps it (#157). On a heater, the one set by hand on it, if any
 function overrideHvacOn(d, hass, src, climate) {
   const own = setpointHvac(d);
   const fallback = defaultOverrideHvac(hass, src, climate);
   if (!fallback) return own;
-  return setpointModesOf(hass, climate).includes(own) ? own : fallback;
+  const choices = setpointModesOf(hass, climate);
+  if (choices.includes(own)) return own;
+  const st = hass.states[climate];
+  const saysNone = !!d && !('hvac_mode' in (d.target || {}));
+  return saysNone && st && choices.includes(st.state) ? st.state : fallback;
 }
 const withHvac = (target, mode) => { const { hvac_mode: _, ...value } = target; return mode ? { ...value, hvac_mode: mode } : value; };
 
