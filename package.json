@@ -19,6 +19,6 @@
     "typescript": "7.0.2"
   },
   "dependencies": {
-    "lit": "3.3.1"
+    "lit": "3.3.3"
   }
 }
