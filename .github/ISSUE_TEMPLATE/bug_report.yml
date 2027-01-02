@@ -1,0 +1,90 @@
+name: Bug report
+description: A thermostat, the card or the panel didn't do what you expected.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for your report! You can write in English or in French.
+
+        Before you start, read [Troubleshooting](https://github.com/armellarcier/ha-chauffage/blob/main/docs/troubleshooting.md) ([en français](https://github.com/armellarcier/ha-chauffage/blob/main/docs/troubleshooting.fr.md)). The answer may already be there, and the page shows where to find what we ask below.
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: Say what you did, what the thermostat did, and at what time.
+      placeholder: |
+        At 22:00, the window opened. VTherm turned the thermostat off.
+        Chauffage started a 2-hour override.
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+      placeholder: Chauffage leaves the thermostat alone until the window closes.
+    validations:
+      required: true
+
+  - type: input
+    id: chauffage-version
+    attributes:
+      label: Chauffage version
+      description: Open HACS → Chauffage.
+      placeholder: 0.12.0
+    validations:
+      required: true
+
+  - type: input
+    id: ha-version
+    attributes:
+      label: Home Assistant version
+      description: Open Settings → About.
+      placeholder: 2026.12.0
+    validations:
+      required: true
+
+  - type: textarea
+    id: thermostat
+    attributes:
+      label: The thermostat
+      description: |
+        Give the integration that provides the thermostat, and its version. For a Versatile Thermostat, also give its type, for example *over_climate*, and the device under it.
+
+        For a bug of the card or the panel, give your browser and your device instead.
+      placeholder: |
+        Versatile Thermostat 10.5.2, over_climate, on a Sonoff TRVZB valve (ZHA).
+        The thermostat added to Chauffage: climate.bedroom
+
+  - type: textarea
+    id: attributes
+    attributes:
+      label: The thermostat's attributes
+      description: |
+        Open Developer tools → States, find the thermostat, and paste its attributes. If you can, take them while the problem happens.
+      render: yaml
+
+  - type: textarea
+    id: logbook
+    attributes:
+      label: The logbook
+      description: |
+        Paste the lines of *Activity* (the logbook) around the problem. Filter on the thermostat **and** its *Override* sensor.
+      render: text
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: The Home Assistant logs
+      description: |
+        Set `custom_components.chauffage` to the `info` level, reproduce the problem, and paste the lines of Chauffage.
+      render: text
+
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics
+      description: |
+        Settings → Devices & services → Chauffage → ⋮ → *Download diagnostics*. Drag the file here. The file holds your schedules and the current state of your thermostats.

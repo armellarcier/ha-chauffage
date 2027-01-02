@@ -9,14 +9,16 @@ future contributor might question.
 
 - **An integration, not a YAML package** (v0.2). The v0.1 package (template sensors holding the
   data, automations, events from the card) hit its limits: attribute size, no real services, no
-  configuration UI, no HACS, YAML to edit by hand. Its data is still imported when the
-  integration is added (`importer.py`).
+  configuration UI, no HACS, YAML to edit by hand.
+  **Amended by the rewrite**: the integration no longer imports the package's data. A v0.1 user
+  upgrades through 0.10.0, the last release that imports.
 - **Domain `chauffage`, a single config entry.** One installation per Home Assistant; entity
   ids do not depend on the language (`select.chauffage_schedule`), their names are translated.
 - **Data in a versioned `Store`** (`.storage/chauffage`), migrated automatically, each migration
   tested with a fixture of the former format. Going back to an older version is not supported.
 - **A first setup waits for Home Assistant to be running** (retried automatically): during
   startup, the package's restored states and automations may not exist yet.
+  **Removed by the rewrite**, with the import of the package: a first setup no longer waits.
 - **Settings in the card, not in the options flow.** HA's option forms (generated fields, no
   layout, no preview) proved impractical for setting temperatures room by room. The options
   keep a single form of defaults (override duration, use of the thermostats' own presets).
@@ -123,10 +125,20 @@ future contributor might question.
     (`manual_override_end_of`). Some users will want a setting per room, for example 30 minutes
     for the bathroom. A setting per thermostat can then come without changing the rule. Not
     before a request: a choice per thermostat is one more thing to understand.
-  - **The override says why it ends then**, in an optional `ends_at` key: `duration`,
-    `next_slot` or `no_next_slot`. The key is optional, so the stored format needs no migration:
-    an override stored before #83 simply shows no reason. An end changed on the card drops the
-    key, because the end is then the user's choice. A new value keeps it, with the same end.
+    **Amended by the rewrite**: the function that takes the thermostat is gone. A setting per
+    thermostat would add it back.
+  - **The override says which rule chose its end**, in an optional `ends_at` key: `duration`,
+    `next_slot` or `no_next_slot`. The key is optional, so an override stored before #83 simply
+    shows no reason. Chauffage sets the key every time it computes the end itself: after a change
+    by hand, with the card's *Off*, and with the card's "until the next slot" button. An end
+    changed on the card drops the key, because the end is then the user's choice. A new value
+    keeps it, with the same end. The first step of the rewrite kept the key for a change by hand
+    only. The owner reversed it on 2026-11-26: the card's *Off* then said nothing of the next
+    slot, while the integration had computed it.
+  - **The key stays `ends_at`.** The owner renamed it `end_rule` on 2026-11-26, because `ends_at`
+    reads like a date, then reversed the rename on 2026-11-27. The rename needed storage version
+    8, and 0.10 refuses a newer storage version: a user could no longer go back to 0.10 without
+    a backup. A clearer name was not worth it.
   - **The reason is part of the end, in words**: "today, at the next slot", "today, 2 h after the
     change", "in a week, no slot ahead". A first version listed "today · after 2 h · 2 h 00 left":
     three fragments, and the duration twice. "then Eco (schedule)" keeps one form, with or
@@ -168,7 +180,7 @@ future contributor might question.
   from the schedule. The card sends what the preset means on that thermostat (its climate
   preset, or a temperature), so the stored format of overrides does not change; on a thermostat
   without presets, "Comfort" picked in the card shows as its temperature.
-- **One way to set an override's value on the thermostat** (`runtime.set_override`), which
+- **One way to set an override's value on the thermostat** (`OverrideService.set`), which
   fits a temperature to the thermostat (limits, step) as for the slots, and never sends what the
   thermostat already has. The caller says what to send: the card, a new override or a new value
   (a new end alone is not sent, so it works on an unreachable thermostat); the `set_override`
@@ -178,6 +190,12 @@ future contributor might question.
 - **Thermostats unavailable or overridden are left alone**; one coming back is realigned at
   once. A command that was not delivered is sent again every minute. Commands are spaced out
   (Zigbee networks).
+- **Only when Home Assistant starts, a thermostat that does not show its override gets it
+  again** (#154). After an unclean stop, Home Assistant may restore a state from before the
+  override. A thermostat that shows its override gets nothing, and an override that ended
+  during the stop ends at the next minute. A reload of Chauffage, for example after a thermostat
+  is renamed, sends no override: an automation may have moved the thermostat away from it on
+  purpose.
 - **The schedule decides whether a thermostat is off** (#91, #96, #77). Before, a thermostat
   turned off was left alone: some integrations turn heating back on when they get a setpoint
   (Tado, evohome, Netatmo), and turned off was the only way to say "no heating". So a thermostat
@@ -200,11 +218,11 @@ future contributor might question.
     without an HVAC mode leaves the thermostat in the one it has". With that rule a slot had
     three states, *Heat*, *Cool* and "unchanged", and the third one could not be read in the
     week: what the room got depended on what the thermostat did before. The owner chose that
-    every slot says. The rule lives in one place on each side: `engine.slot_hvac_mode` in the
+    every slot says. The rule lives in one place on each side: `slot.slot_hvac_mode` in the
     integration, `slotModeOn` in the card. Both read a slot the same way:
     - off, fan only, dry and auto are the slot's own, on any thermostat;
     - heat, cool and heat/cool are kept when the thermostat can follow them
-      (`engine.setpoint_modes`: the ones it lists, heat/cool only when it takes a range of
+      (`thermostat.setpoint_modes`: the ones it lists, heat/cool only when it takes a range of
       temperatures);
     - otherwise, on a thermostat that cools, the slot heats, and it cools when the thermostat
       does not heat: a week stored before #91 says no HVAC mode, and a day pasted from another
@@ -226,9 +244,13 @@ future contributor might question.
     upgraded installation**: a reversible air conditioner that cools is switched to heat by a
     week that says nothing. The changelog says so under "Upgrading".
   - **A new slot takes the HVAC mode of the slot it comes from**: a slot inserted or cut in a
-    slot keeps its HVAC mode. In an off slot or a fan-only slot, it takes the HVAC mode of the
-    slot on a preset before it in the day, else heat. A new slot that heated in the middle of a
-    summer day would be a surprise.
+    slot keeps its HVAC mode. A slot inserted or cut in an off slot is off, and one inserted or
+    cut in a fan-only slot is fan only. A new slot that heated in the middle of a summer day
+    would be a surprise.
+  - **An off or fan-only slot of an air conditioner never has a preset** (the owner). Such a
+    slot sends no setpoint, so a preset there means nothing to the user. Its popover offers no
+    preset: the user chooses Heat or Cool first. A former version of the card still gave such
+    a slot a preset, in the HVAC mode of the slot before it, through a path no button reached.
   - **Each slot is independent**: a slot does not inherit the HVAC mode of the slot before it
     when it runs. It says its own.
   - **A target without an HVAC mode turns on a thermostat that is off or in fan only, as the
@@ -246,7 +268,7 @@ future contributor might question.
     takes no setpoint on a device. Auto often takes one, but the device decides what to do
     with it, and the owner chose one rule for both. So `dry` or `auto` chosen by hand is an
     override to that HVAC mode, and nothing is sent. A target that holds a setpoint and says
-    no HVAC mode turns a thermostat on from off, from fan only and from dry (`engine.IDLE`),
+    no HVAC mode turns a thermostat on from off, from fan only and from dry (`thermostat.IDLE`),
     not from auto: a valve in auto takes its setpoint and keeps auto, as before #91.
   - **Heat/cool sends a range, made of the preset's two temperatures.** `target_temp_low` is
     the temperature when heating, `target_temp_high` the one when cooling, each from the
@@ -267,7 +289,7 @@ future contributor might question.
     in heat there: its setpoint changed by hand is an override. A range is checked once fitted
     to the thermostat: two temperatures above its maximum are not a range.
   - **Scripts and the sensor read the slots as they run.** `chauffage.get_week` and the
-    planned-preset sensor give each slot's HVAC mode on the thermostat (`engine.week_on`), not
+    planned-preset sensor give each slot's HVAC mode on the thermostat (`Week.on`), not
     the stored one: a script must not have to know the rule. The sensor's `temperatures` are
     the cooling ones during a slot that cools.
   - **A thermostat without fan only is left as it is by a fan-only slot**: the slot has no
@@ -333,11 +355,11 @@ future contributor might question.
     holds only what was changed, the rest following the schedule. It is a change of what an
     override is, so it comes after #91 (#110). Until then, overrides keep what Chauffage handled
     before #91, plus the HVAC mode: a preset, a setpoint, a range. The fan and the vanes are
-    dropped from every override target (`model.normalize_override`, the card's
+    dropped from every override target (`storage.schema.override`, the card's
     `withoutAir`), an override gives no fan back, and a fan changed by hand during an
     override changes nothing.
   - **A thermostat leaves its preset before it gets a setpoint**, when it lists the preset
-    `none` and shows another one (`engine.preset_to_leave`). A Daikin keeps its preset when it
+    `none` and shows another one (`Target.preset_to_leave`). A Daikin keeps its preset when it
     gets a temperature: left on `eco`, it saved energy against the setpoint the slot asked
     for. The preset is left first, in a call of its own: a thermostat such as Home Assistant's
     `generic_thermostat` gives back an older setpoint when it leaves a preset, so the setpoint
@@ -351,7 +373,7 @@ future contributor might question.
   - **A thermostat at the slot's temperature still leaves its device preset** (the third
     review). A Daikin on `eco` that already showed the slot's 21 °C was left alone, and went
     on saving energy against the setpoint. Chauffage now sends such a thermostat its slot
-    (`engine.targets`, `Runtime.needs`): the preset is left, then the setpoint is sent again,
+    (`plan.due_targets`, `Runtime.needs`): the preset is left, then the setpoint is sent again,
     as a thermostat may change it when it leaves a preset. Nothing is pending then: the
     thermostat already shows the target.
   - **All or nothing, as a scene** (the owner, #112). A thermostat that shows the whole target
@@ -368,7 +390,7 @@ future contributor might question.
   - **A window that sets the frost setpoint teaches no preset temperature** (the third review).
     A Versatile Thermostat whose window action is *frost* keeps its preset and shows 7 °C:
     `_learn` took 7 °C for the temperature of *Eco*. It now learns nothing while the
-    thermostat says its window is open (`engine.cause`).
+    thermostat says its window is open (the `cause` of its reader, `thermostats/`).
   - **The card cannot set a single temperature in heat/cool** on a thermostat that takes a
     range there: the websocket API refuses it, as `chauffage.set_override` does. The override
     was recorded and did nothing. An override that already has this value keeps it: its end
@@ -382,7 +404,7 @@ future contributor might question.
   - **The device validates the values, not Chauffage.** Chauffage keeps no rule such as "this
     thermostat has no cool": the card offers only the values the thermostat lists, and the
     thermostat decides. Chauffage only checks the shape of its own data: what each layer may
-    hold (`model.py`).
+    hold (`storage/schema.py`).
   - **A preset has a temperature when heating and one when cooling, and either can be empty.**
     A reversible air conditioner wants Comfort at 20 °C in winter and at 25 °C in summer, and
     the user panel refused a second *Comfort* preset for that. A first version put the cooling
@@ -391,7 +413,7 @@ future contributor might question.
     default for each, and a cell still sets each for one thermostat. An empty temperature
     means "this preset is not for that HVAC mode": frost protection has none when cooling.
   - **A preset is offered in the HVAC modes it has a value for.** The rule lives in one place
-    on each side: `engine.value_on` and `engine.offered_modes` in the integration, `valueOn`
+    on each side: `Preset.value_on` and `PresetValue.offered_modes` in the integration, `valueOn`
     and `presetModes` in the card, which reads what the integration computed and uses its own
     copy only for a thermostat the integration does not know yet. The value of a preset on a
     thermostat, for each HVAC mode:
@@ -408,7 +430,7 @@ future contributor might question.
     The slot popover and the override block list the presets with this rule, an HVAC mode no
     preset has a value for cannot be chosen, and `chauffage.set_override` refuses a preset in
     an HVAC mode it has no value for.
-  - **Never a heating temperature in cool.** `engine.complete()` keeps, from a preset's
+  - **Never a heating temperature in cool.** `Target.completed_for()` keeps, from a preset's
     target, the value of the HVAC mode the target is sent in, also when the target says none
     and the air conditioner cools by itself. Without a value for that HVAC mode, no setpoint
     is sent, and the unit keeps its own: a slot stored with frost protection in cool, or an
@@ -552,8 +574,8 @@ future contributor might question.
   resuming turns it on. The author of VTherm asked for every HVAC-mode override to be optional,
   not only off.
   - **The setting *Control the HVAC mode* is on by default**, so nothing changes on upgrade. It
-    is set for the house in the settings dialog of the panel and in the options flow, and each
-    thermostat can follow the house or say on or off.
+    is set for the house in the settings dialog of the panel, and each thermostat can follow the
+    house or say on or off, behind the ⚙ of its page in the panel.
   - **Off, the thermostat is scheduled as a thermostat with a single HVAC mode, as in 0.9.**
     Chauffage never sends it an HVAC mode. Its slots and its overrides choose no HVAC mode, and
     the card offers none. A change of HVAC mode by hand is never an override. A thermostat
@@ -574,26 +596,31 @@ future contributor might question.
   - **A slot pasted on such a thermostat is converted the same way**, as an edited slot already
     loses an HVAC mode its thermostat cannot follow. The integration refuses a week that gives
     such a thermostat an HVAC mode.
-  - **The panel and the options flow hold the setting, not an entity** (the options flow: the
-    owner's decision of 2026-11-28). A change from an entity or an automation could not show
-    the user what the conversion changes. The options flow shows it in a confirmation step:
-    submitting it converts the weeks, closing it cancels everything. With nothing to convert,
-    there is no confirmation step.
-$1    - **The setting comes first in the settings dialog of the panel**, before the other settings.
-    - **The notice of the new off behavior names the setting.** It says to turn off *Control the
-      HVAC mode* to keep a thermostat off, not to pause its control, and its *Settings* button
-      opens the settings dialog at that setting.
-    - **A thermostat's setting sits behind a ⚙ on its page of the panel**, not at the top of the
-      page: it is set almost once. The ⚙ opens a small dialog with the thermostat's setting (as
-      the house, on or off), and the same list of the slots that change before it turns off.
-    - **A preset keeps both temperatures**: an air conditioner without control still gets the
-      cooling temperature when it is switched to cool by hand. What only cooling slots use is
-      hidden when no air conditioner with control is in the card: the preset's color when
-      cooling (in the override block of a thermostat without control too), and the refusal to empty a cooling temperature that a slot uses (no slot cools).
-      The cooling temperature keeps its rule: shown when a thermostat can cool.
-  - *Claude's proposal, to confirm:* a converted slot keeps its fan and its vanes, which are not
-    an HVAC mode.
-  - *Claude's proposals, made while implementing, to confirm:*
+  - **The panel and the options flow hold the setting, not an entity.** A change from an entity
+    or an automation could not show the user what the conversion changes. The options flow
+    shows it in a confirmation step (the owner's decision of 2026-11-28).
+  - **The owner's UX decisions of 2026-11-28:**
+    - **The "New" notice of the panel points to the setting**, not to pausing the control: "To
+      keep it off, turn off *Control the HVAC mode*." A *Settings* button, next to the close
+      button, opens the settings dialog at that setting.
+    - **A thermostat's own setting is behind a ⚙ on its page**, not in a menu on the page: it is
+      set almost once. The ⚙ opens a small dialog with the thermostat's setting (as the house, on
+      or off) and the same list of the slots that change before it turns off. The ⚙ matches the
+      panel's own ⚙ for the house's settings.
+    - **The setting comes first** in the panel's settings dialog, before the other settings.
+    - **The house's setting is also in the options flow** (*Configure*), next to the other
+      settings of overrides. Turning it off there adds a confirmation step: its description lists
+      the slots that change, as the panel does, and submitting it converts the weeks. Closing
+      the dialog cancels it. With nothing to convert, there is no confirmation step.
+    - **A preset keeps both temperatures**, when heating and when cooling: an air conditioner
+      without control still gets the cooling value when it is switched to cool by hand. What
+      only cooling slots use is hidden while no thermostat whose HVAC mode Chauffage controls
+      can cool: the preset's color when cooling, in the presets tab, the legend of the week and
+      the override block, and the refusal "used when cooling in a schedule". The cooling
+      temperature keeps its rule: shown when a thermostat can cool.
+  - *Claude's proposal, confirmed by the owner on 2026-11-29:* a converted slot keeps its fan
+    and its vanes, which are not an HVAC mode.
+  - *Claude's proposals, made while implementing, confirmed by the owner on 2026-11-29:*
     - **Stored as an optional key**, `hvac_mode_control` on the scheduled thermostat (absent: it
       follows the house), as `own_settings` was added: no new storage version. The house's
       value is an option of the config entry.
@@ -616,9 +643,24 @@ $1    - **The setting comes first in the settings dialog of the panel**, before 
       without a preset is dropped, and the slot before it goes on. At midnight, the day has no
       slot before: the next slot starts at midnight, where the conversion of the weeks takes
       the last slot of the day before.
-    - **The panel shows the setting** as two choices in the settings dialog, and as three
-      choices *As the house (on)*, *On*, *Off* in a thermostat's dialog. The thermostat's dialog
-      is the settings dialog, titled with the thermostat's name, with this setting alone.
+    - **The panel shows the setting** as two choices in the settings dialog. A thermostat's
+      dialog shows three: *As the house (on)*, *On*, *Off*.
+    - **The thermostat's dialog is the settings dialog**, with only the section *Control the
+      HVAC mode*, titled with the thermostat's name.
+  - *Claude's proposals, made while porting to the rewrite (0.11), confirmed by the owner on
+    2026-11-29:*
+    - **The reader takes the setting**: `ThermostatGateway.read` and the learner read a
+      thermostat with whether Chauffage controls its HVAC mode. `Settings` holds the house's
+      setting, and `Installation` a thermostat's own. The runtime combines the two in
+      `controls_hvac_mode`, and gives this one function to the gateway and the learner: they
+      still take no other service. `Schedules` converts the weeks.
+    - **The options flow lists the slots in Home Assistant's language**, with the card's words,
+      and the times as stored (06:30). An options flow does not know the user's profile, so a
+      French profile on an English Home Assistant reads the list in English. The panel's list
+      follows the profile.
+    - **A thermostat that keeps the setpoint asked while off** replaces the `vtherm` flag of
+      0.10 in this rule. The Versatile Thermostat reader sets it, as it sets
+      `leaves_preset_itself`: the domain still knows no VTherm.
 - **A Versatile Thermostat is read as it was asked, not as it protects itself** (#91, #92).
   VTherm turns itself off for an open window or with its auto start/stop, and refuses heat
   until the cause ends. VTherm 10.5 keeps what it was asked for in `requested_state`
@@ -628,20 +670,38 @@ $1    - **The setting comes first in the settings dialog of the panel**, before 
   preset. A VTherm asked to be off (turned off by hand) is an off override, as any thermostat.
   Why not the window: reading `is_window_detected` or the window action would tie Chauffage to
   one VTherm feature. For the card, Chauffage says why a VTherm protects itself (`cause`: `window`
-  or `auto_start_stop`), so the card does not read VTherm's attributes. The window comes from
+  or `auto_start_stop`, in the value `not_following` since #118, and `timed_preset` since #101),
+  so the card does not read VTherm's attributes. The window comes from
   `window_manager.window_state`, because the window action *frost* keeps the VTherm on, at the
   frost setpoint: the card must say "Window open" then too, and `hvac_off_reason` only exists
   while the VTherm is off. The auto start/stop still comes from `hvac_off_reason`.
+  - **The HVAC mode of `requested_state` counts only if the VTherm offers it** (#177, approved
+    by the owner). A VTherm can copy into `requested_state` an HVAC mode of the device under it,
+    one that the VTherm does not offer. The real case is a VTherm over a Sonoff TRVZB, with
+    *follow underlying temp change* on. The valve's button switches the valve to its own Auto
+    mode, which ZHA shows as `heat_cool`. The VTherm copies `heat_cool`, stays in `heat`, and
+    keeps `heat_cool` after the valve goes back to `heat`. VTherm 10.5.1 and 10.6.4 both do it
+    (reported upstream as jmcollin78/versatile_thermostat#2296). Read in `heat_cool`, a thermostat without a range
+    gets no setpoint from a preset: Chauffage made no override and sent no slot for 4 hours.
+    So when the VTherm's `hvac_modes` don't list the mode of `requested_state`, Chauffage reads
+    the HVAC mode from the state, as for a VTherm without `requested_state`. The preset and the
+    setpoint of `requested_state` still count. The regression came with 0.10.0, when Chauffage
+    started reading the HVAC mode from `requested_state`.
   - **A VTherm without `requested_state` keeps the behavior before #91** (#74): off, it is read
     as on. It gets its slots and its override while off, stays off, and starts again on them.
     Chauffage neither turns it on nor takes it for turned off by hand. An off slot is still
-    satisfied by it: `engine.Thermostat` keeps the HVAC mode shown (`shown`) next to the one
+    satisfied by it: `domain.thermostat.Thermostat` keeps the HVAC mode shown (`shown`) next to the one
     read, and an off target accepts either, so the off command is not waited for and a
     realignment does not send off again. Before #91, a first fix
     (0.7.1) only counted the reason `hvac_off_auto_start_stop`; that reason moved once, from a
     top-level attribute to `specific_states` (VTherm 10.5), and VTherm publishes no reason right
     after being turned off, so Chauffage leaves the decision to VTherm. Older versions are not
     checked; they are rare, and the risk is accepted.
+    **Removed by the rewrite**: Versatile Thermostat 10.5 is the minimum supported version, and
+    every supported VTherm publishes `requested_state`. The `shown` field, the top-level
+    `hvac_off_reason` and the top-level `eco_temp` keys are no longer read. The top-level
+    `window_manager` stays: VTherm 10.5.0 still publishes it there, not in `specific_states`
+    (phase I2 of the rewrite found it in a development HA).
 - **A thermostat that shows neither a setpoint nor a preset is left alone, like an unavailable
   thermostat** (#93). At a restart, VTherm writes a first state before it has restored its own:
   `off`, no setpoint, no preset, no `is_ready` (VTherm 10.5 and 8.6.2 alike). It builds its
@@ -654,6 +714,48 @@ $1    - **The setting comes first in the settings dialog of the panel**, before 
   - **A VTherm whose `is_ready` is false is not ready either.** VTherm 9 and later publish
     `is_ready`, for example false while an underlying is unavailable. An absent `is_ready` blocks
     nothing: if VTherm moves or renames the attribute, Chauffage still controls it.
+  - **A VTherm in central frost protection is not ready either** (#103, *Claude's proposal,
+    confirmed by the owner on 2026-12-12*). In this central mode, VTherm refuses every preset but *frost*
+    without an error, and only writes a line in its log. It accepts a setpoint, keeps it in
+    `requested_state`, and applies it once back in *Auto*. Before #103, a slot that started
+    then was refused, and the VTherm went back to its old preset in *Auto* until the next slot.
+    Now Chauffage reads `specific_states.last_central_mode`, sends nothing while it is
+    `Frost protection`, and sends the slot or the override through the back-online path once
+    the central mode changes. The other central modes (*Stopped*, *Heat only*, *Cool only*)
+    take the presets in `requested_state`, as a VTherm off for its window does: they stay ready.
+    This adds no rule: a VTherm that cannot take a command is not ready. Checked in a
+    development HA with VTherm 10.5.0, before and after the fix.
+    - *Consequence.* A change by hand during central frost protection is not an override, as
+      on a VTherm whose `is_ready` is false: back in *Auto*, the VTherm gets its slot.
+    - *Rejected.* Sending the slot again when a pending command expires unapplied works for
+      any thermostat, but needs a guard against a thermostat that keeps refusing: a new rule
+      without a real case beyond this one.
+  - **A VTherm timed preset is a cause, not an override** (the owner, 2026-12-12, #101, from
+    #197 by @arno0392). A temporary state that the device manages itself is a cause. A timed
+    preset comes from the VTherm card's boost, from `versatile_thermostat.set_timed_preset`, or
+    from VTherm's manual override with a duration. VTherm keeps it until its own end, whatever
+    it is sent, then puts back the preset it had before. So while `timed_preset_manager`
+    says `is_active`, the VTherm is not ready, as in central frost protection. Chauffage makes
+    no override and sends nothing. When the timed preset ends, the back-online path sets the
+    VTherm to its override or its slot. An override that exists when the timed preset starts
+    stays, and runs to its own end. The VTherm reader gives the cause `timed_preset` and its end
+    (`until`), so the warning of #118 says "Timed preset until 23:00".
+    - *Before.* The timed preset was an override of the override duration. At its end, VTherm
+      put back its old preset, over a slot sent during the timed preset, and Chauffage sent
+      nothing until the next slot. The card still showed the override.
+    - *Known limits.* Chauffage's card can't cancel a timed preset: cancel it from VTherm's
+      card. The timed preset is not in Chauffage's logbook as an override. With VTherm's manual
+      override duration, a setpoint that Chauffage sends is a timed preset too: Chauffage sends
+      a temperature slot again once per duration. With Chauffage, leave the manual override
+      duration at 0.
+    - *Accepted limits* (the owner, 2026-12-12):
+      - A VTherm turned off by hand during a timed preset turns back on when the timed preset
+        ends. VTherm puts back the state it had before the timed preset.
+      - A slot that turns the VTherm off is not sent while a timed preset runs. Chauffage sends
+        the slot once the VTherm is ready again.
+      - A timed preset started on purpose turns the *Not following its schedule* sensor on, with
+        the cause `timed_preset`. An automation can filter on that cause.
+    - *The same rule:* a VTherm's open window taken as an override (#202).
   - **Other ideas, rejected.** Reading the VTherm version to require `is_ready` from 9 on would
     stop every VTherm if the attribute moved. Realigning when the presets change would undo a
     change by hand written with them. Sending the preset anyway and letting the thermostat
@@ -688,6 +790,79 @@ $1    - **The setting comes first in the settings dialog of the panel**, before 
   at once and done again (the valve, the card), a false one heats a room at the wrong
   temperature for hours without anyone knowing why. A change made in Home Assistant by a user
   is always an override. After a day a command is not waited for anymore.
+- **A thermostat that doesn't follow its schedule** (#118, decided by the owner on 2026-12-12).
+  Several reports showed a thermostat doing something else than what the card showed, without
+  an error: a VTherm's timed preset (#101), its central frost protection (#103), a locked VTherm
+  (#79), an automation (#85). One warning covers them all, whatever the device.
+  - **The integration decides, the card only shows it.** For each controlled thermostat, the
+    integration publishes one value in `chauffage/subscribe` (`not_following`): what Chauffage
+    expects, what the thermostat does, the cause when the thermostat says it, and since when.
+    Since #101, it also says until when, for a VTherm's timed preset.
+    The card compares nothing itself, so the HVAC-mode and preset rules have one copy (#105).
+    A binary sensor per thermostat, *Not following its schedule* (device class `problem`),
+    reads the same value, for an automation that tells someone and for the history.
+  - **Two conditions.** The thermostat doesn't show what Chauffage expects, and no command to
+    it was sent less than an hour ago. What Chauffage expects is its override, else its slot,
+    as it is sent. The comparison is the scheduler's (`Target.followed_by`): every part of the
+    target, and no device preset left on. The hour is a constant, not an option: a battery
+    valve may apply a command an hour late (see "Commands applied late").
+  - **A known cause explains the warning, it doesn't hide it.** A VTherm is read as it was
+    asked, so a VTherm off for its open window would follow its schedule by the comparison
+    alone. When the thermostat says why it protects itself (`cause`), it doesn't follow its
+    schedule, at once. The card's former "Window open · Eco" became this warning: one display,
+    not two. What the thermostat does is read as it shows it, not as it was asked: off, for
+    that VTherm.
+    *Claude's proposal:* a thermostat that protects itself still follows an off slot when it is
+    off. A VTherm off for its open window during an off slot gets no warning.
+  - **Chauffage sends nothing because of the warning.** The three resend mechanisms stay the
+    only ones.
+  - **A thermostat left alone for an hour has the warning** (decided by the owner on
+    2026-12-12). A thermostat can be unavailable, or not ready without a known cause, for example
+    a VTherm whose `is_ready` is false. After an hour in this state, it has its own cause,
+    `unavailable` or `not_ready`. Under an hour, it has no warning, so Home Assistant's start
+    makes no noise. This is the same hour as for a pending command. The hour counts from the
+    state's `last_changed`, with no stored state. The card says "Unavailable · expected
+    Comfort", without what the thermostat shows. A thermostat turned off when Chauffage doesn't control its
+    HVAC mode is left alone on purpose: no warning.
+    - **Known limit.** `last_changed` moves only when the HVAC mode changes. A thermostat that
+      becomes not ready in the same HVAC mode, for example a VTherm whose `is_ready` turns false
+      while it heats, gets the warning at once.
+  - **Known limit: a setpoint changed by hand on a thermostat that keeps its preset** (decided by
+    the owner on 2026-12-12). On some thermostats, a preset does not change the setpoint. An
+    example is Home Assistant's `daikin` integration: its presets only turn econo, powerful or
+    holiday on and off, and its setpoint is written apart. A setpoint changed by hand there keeps
+    the preset. The override holds the setpoint only, and the comparison wants the preset left
+    (`preset_to_leave`), so the thermostat shows the warning at once, for example "Expected 21 °C
+    · actual Eco". It is the same blind spot as #158. Not checked on a real Daikin. No rule is
+    added until a real case.
+  - *Claude's proposals, to be confirmed by the owner:*
+    - **A new warning appears only at the check of the minute.** This check waits for the
+      scheduler's lock, so it comes after the commands on their way. For example, the slots of
+      the minute, a schedule activated meanwhile, or an override being set, which is sent under
+      the same lock. A change of the thermostat's state or of the data only updates or ends a
+      warning. Otherwise the warning would flash between a change and its commands. The price is
+      a warning up to a minute late.
+    - **No warning before Chauffage has set the thermostats at Home Assistant's start**, its
+      overrides sent again included (#154). During the startup, a thermostat may show anything.
+    - **While a thermostat is paused, the sensors of what Chauffage will do are unavailable, and
+      *Not following its schedule* is off.** Chauffage will do nothing to it and asks nothing of
+      it (#218).
+    - **The card keeps `cause` for every thermostat**, paused or not, apart from the warning: the
+      rooms card shows no mode button on a thermostat off to protect itself.
+    - **A thermostat left alone for a known cause has the warning, with the cause.** A VTherm in
+      central frost protection is not ready (#103), and says why: `central_frost`. The card says
+      "Central frost protection · expected Comfort · actual Frost protection".
+    - **A thermostat without a slot now has no warning**, even with a cause: nothing is expected.
+    - **With the HVAC-mode control off**, the HVAC mode is not compared, as for the commands. A
+      thermostat turned off is then left alone, so it has no warning.
+    - **`since` is kept in memory.** After a restart, a warning starts again from the restart.
+    - **The card's texts.** "⚠ Expected Comfort · actual Eco", or the cause first: "Window open ·
+      expected Comfort · actual Off". The thermostat's own preset is named as the Chauffage
+      preset it gives on this thermostat. When both name the same preset, the setpoint says the
+      difference ("actual 7 °C" for a window's frost setpoint). The thermostats menu marks it
+      with ⚠ or the cause. The more-info block says it above the schedule, and no longer
+      "Follows the schedule". The warning takes the place of the override's line on the cards:
+      the rooms card keeps the button that ends the override.
 - **A VTherm is read as it was asked, not as it changed itself** (#92). VTherm publishes two
   states since its version 8: `current_state`, what it does now, and `requested_state`, what it
   was asked for.
@@ -698,8 +873,8 @@ $1    - **The setting comes first in the settings dialog of the panel**, before 
   - **What Chauffage reads.** For a VTherm with `requested_state`, Chauffage reads the preset
     from `requested_state`. On the manual preset (`none`), it also reads the setpoint from
     `requested_state`. On another preset, `requested_state` keeps the last manual setpoint, not
-    the preset's: Chauffage reads the setpoint VTherm shows. Without `requested_state`, for
-    example a VTherm older than version 8, Chauffage reads the attributes as before.
+    the preset's: Chauffage reads the setpoint VTherm shows. For a state without
+    `requested_state`, Chauffage reads the attributes as they are.
   - **What Chauffage learns.** A VTherm can show another preset than the one asked, for example
     *frost* while its central mode is in frost protection. Chauffage then learns no preset
     temperature: the setpoint shown is not the asked preset's.
@@ -714,8 +889,8 @@ $1    - **The setting comes first in the settings dialog of the panel**, before 
     override, and a slot change while the window is open applies once it closes. The other
     changes VTherm makes by itself are only read in VTherm's code, not tested.
   - **The timed preset.** VTherm writes a timed preset into `requested_state` since its
-    version 9.3.3. Chauffage sees it as a preset picked by a user. Its end leaves a stale
-    override: #101.
+    version 9.3.3. Since #101, Chauffage reads the timed preset from `timed_preset_manager`
+    instead: see "A VTherm timed preset is a cause, not an override".
 - **No special case for Versatile Thermostat's safety mode**: VTherm keeps the requested preset
   and returns to it by itself, so the usual rules are right (v0.2.0-beta.3 removed a special
   case that overwrote a user's choice).
@@ -735,6 +910,8 @@ $1    - **The setting comes first in the settings dialog of the panel**, before 
   applied the same way. The events and the sensors keep `kind` and `value` next to the target,
   read from its first attribute, so existing automations keep working. An override that sets
   none of them (the fan, a cooling setpoint) has no kind and no value.
+  **Amended by the rewrite**: the events and the sensors no longer carry `kind` and `value`.
+  Automations read the target.
 - **A preset's value on a thermostat is a climate preset or a temperature, not both, and never
   an HVAC mode.** A first version stored any mix, as a scene does, and let the device decide
   what to do with a preset and a temperature together. The user could not tell what the room
@@ -762,7 +939,7 @@ $1    - **The setting comes first in the settings dialog of the panel**, before 
   itself: sending it would cool to a heating setpoint. An override without a Chauffage preset is
   another matter: its temperature comes from the card's field, from `chauffage.set_override
   temperature`, or from a change by hand, so the user chose it for the HVAC mode the thermostat
-  runs in, and Chauffage sends it in `cool` too. `engine.complete()` tells the two apart
+  runs in, and Chauffage sends it in `cool` too. `Target.completed_for()` tells the two apart
   (`by_user`).
 - **A preset keeps a temperature that the weeks use.** A preset whose temperature when
   cooling is emptied while a week cools on it left a slot with nothing to send. Chauffage
@@ -782,6 +959,17 @@ $1    - **The setting comes first in the settings dialog of the panel**, before 
   deliberate extra for its users. The integration computes them and sends them to the card
   ([#22](https://github.com/armellarcier/ha-chauffage/issues/22)): what the card shows is what a
   manual setpoint is compared with, from one copy of the logic.
+- **Known limit: a thermostat's own preset that keeps the setpoint teaches a wrong temperature**
+  ([#158](https://github.com/armellarcier/ha-chauffage/issues/158)). On a Daikin, `eco` and
+  `boost` don't change the setpoint. Chauffage learns the setpoint the unit had as the preset's
+  temperature, and the card shows it. A setpoint changed by hand on that preset is learned too.
+  The learned temperature also decides when a setpoint changed by hand counts as back to the
+  slot. A fix would add a rule to the learning, for example: learn only when the thermostat
+  enters a preset and its setpoint changes in the same update. The bug was only seen on the
+  simulated Daikin of the development HA. Nobody has checked it on a real Daikin, and no user
+  has reported it. So Chauffage adds no rule, and the
+  docs tell the user to give the preset a temperature for that thermostat. Decide with a real
+  case if one comes.
 
 ## Schedules
 
@@ -850,6 +1038,10 @@ $1    - **The setting comes first in the settings dialog of the panel**, before 
   override ends and the planned preset read one week.
 - **The week of the more-info dialog is the plan.** It shows the schedule and each enabled layer on
   its own row, whatever applies now. Only today depends on the current state.
+- **The layers need *Set up*, their blocks *Plan*.** A condition is a template that can read any
+  entity, as an activation rule. The blocks are weeks.
+- **Turning off *Control the HVAC mode* leaves a gap where a layer had a slot without a preset.**
+  The schedule shows through there. The preview does not list these slots: the card never makes one.
 
 ## Scheduled thermostats
 
@@ -888,8 +1080,10 @@ $1    - **The setting comes first in the settings dialog of the panel**, before 
   in the panel found 5 controlled. The integration also refuses to schedule a climate that has
   neither a state nor a registry entry.
 - **Paused: still scheduled, not controlled.** A paused thermostat keeps everything; Chauffage
-  sends it nothing, does not turn manual changes into overrides and drops its current override; its
-  sensors are unavailable. Resuming realigns it at once. Paused is not *off*: off is the
+  sends it nothing, does not turn manual changes into overrides and drops its current override.
+  **While a thermostat is paused, the sensors of what Chauffage will do are unavailable, and *Not
+  following its schedule* is off.** Chauffage will do nothing to it and asks nothing of it (#218).
+  Resuming realigns it at once. Paused is not *off*: off is the
   thermostat turned off by someone, which Chauffage already respects; paused is Chauffage not
   controlling it, whatever the thermostat does (a room run by hand for a few days, the end of the
   heating season, a test). **Forgetting** it is another action, which drops its data.
@@ -933,6 +1127,9 @@ $1    - **The setting comes first in the settings dialog of the panel**, before 
   renamed): the cards open in the page follow the new runtime and get its data at once.
 - **Saves send the weeks of the thermostats edited**, each with its own revision: two cards
   showing the same thermostat cannot overwrite each other, and do not block the others.
+  **Amended by the rewrite**: the weeks are saved against these revisions only. The global
+  revision of `chauffage/weeks/save`, kept for older cards, is gone. The global revision stays
+  for the list of schedules.
 - **Stored per thermostat** (`thermostats: {climate: {paused, weeks, mapping,
   preset_temperatures, revision}}`). The overrides stay apart: short-lived, a release may drop
   them. Migrated from the current keys, nothing changing on upgrade: a thermostat with weeks is
@@ -1004,8 +1201,10 @@ dashboards, automations, scripts and by voice without the card
   dashboard. The *Override end* sensor stays disabled by default: "Unknown" most of the time
   looks like an error; kept for those who want the end as a state. Installations from before
   enable *Planned preset* once (config entry 1.2), unless the user disabled it.
-- **On a paused thermostat the sensors are unavailable**, Home Assistant's convention for a
-  value that has no meaning.
+- **On a paused thermostat the sensors of what Chauffage will do are unavailable**, Home
+  Assistant's convention for a value that has no meaning. *Not following its schedule* is off
+  instead (#218): Home Assistant's *Maintenance* dashboard lists an unavailable problem sensor
+  as an error.
 - **A *Next change* sensor for preheating tools** (#82). Chauffage decides what happens to a
   thermostat, and when. The preheating tool decides how early to start.
   - **An entity, not a service.** A tool reacts when the entity changes. A service has to be
@@ -1022,16 +1221,36 @@ dashboards, automations, scripts and by voice without the card
   - **A parent context tells a preheat from a change by hand**, not "another integration". The
     HomeKit bridge reaches Home Assistant like another integration: its users would lose their
     overrides.
-- **The *Planned preset* sensor is deprecated** (#125, the owner). *Next change* answers the same
-  question better: `next_preset` ignores an override and stops at midnight, and `target` shows
-  Chauffage's internal keys, such as `cool_temperature`.
-  - **A repair warns while one is enabled**, with the automations and scripts that use it, as
-    Home Assistant's own integrations do. Nobody has to remember to warn the users.
-  - **No removal version is promised**: 0.12 at the earliest. Hestia Confort detects Chauffage
-    through this sensor, and must move to *Next change* first.
-  - **Still enabled by default**, on a new installation too. Hestia Confort stops reading
-    Chauffage when the sensor has no state. The repair does not ask to disable the sensor: it
-    says to check first that no other integration reads it.
+- **The *Planned preset* sensor stays; six of its attributes are deprecated** (#125, the owner,
+  2026-11-30). The first plan deprecated the whole sensor. Two users showed that the slot
+  running now has no other home (#176, and a comment on #125): a script and a pellet stove read
+  the sensor's state.
+  - **Deprecated: `next_preset`, `next_preset_name`, `next_hvac_mode`, `next_start`, `target`
+    and `temperatures`** (the owner, 2026-12-01). The sensor keeps the slot running now, and
+    *Next change* gives the next slot. *Next change* also answers better: `next_preset` ignores
+    an override and stops at midnight. `target` shows Chauffage's internal keys, such as
+    `cool_temperature`. `temperatures` lists the presets, not the slot, and nothing replaces it.
+  - **New attributes named like a climate's**: `hvac_mode`, `preset_mode` and `temperature`,
+    computed as *Next change* computes them, for the slot running now. `hvac_mode` changes
+    meaning: a heater's slot gives `heat`, not none, as on a climate entity (the owner,
+    2026-12-01).
+  - **The repair warns only when an automation, a script or a template helper reads a
+    deprecated attribute**, and lists them (the owner, 2026-12-01). The first repair warned
+    every installation with the sensor enabled, and said the sensor would go: that was
+    misleading once the sensor stays. A warning that nobody can close but by ignoring it would
+    be noise, so no repair when nothing is found. The repair says that a template written in YAML or a dashboard may
+    read the attributes too, as it cannot list them.
+  - **The template helpers made in the UI are read too** (the owner). Their templates are in
+    their config entry, so the repair finds them. A helper is listed by its entity.
+  - **What counts as reading**: an `attribute:` key in a trigger or a condition, and
+    `attributes.x`, `attributes['x']`, `attributes.get('x')` or `state_attr(…, 'x')` in a
+    template, in an automation, a script or a template helper whose configuration names the
+    sensor. An attribute of another entity, such as `state_attr('climate.salon', 'target')`, is
+    not a read, nor is a service call's `target:`. An attribute read without its entity, such as
+    `trigger.to_state.attributes.target`, is one.
+  - **No removal version is promised**: 0.12 at the earliest.
+  - **Still enabled by default**, on a new installation too. Hestia Confort detects Chauffage
+    through this sensor's unique id.
 - **No "resume the rules" service.** Rules are never disabled: a schedule chosen by hand stays
   until their outcome changes, then they take over again by themselves. The select's
   `rules_choice` attribute shows what they give, and an automation can activate it.
@@ -1052,6 +1271,16 @@ dashboards, automations, scripts and by voice without the card
   command sent, override and change seen on a thermostat is logged at INFO with why, off by
   default like any INFO log. The diagnostics download holds the stored data, `pending` commands
   included, rather than an attribute recorded on every command.
+  - **The logbook names a preset changed by hand with Chauffage's preset** (#155, confirmed by
+    the owner on 2026-12-12), "Boost" rather than the thermostat's `boost`. The
+    override of a change by hand holds no Chauffage preset, since a preset changes what the
+    override does. So, for any override without a Chauffage preset, the logbook looks for the
+    Chauffage preset whose target on this thermostat is that `preset_mode`. The logbook looks
+    when it is read, as it already does for a preset's name: a past line follows a preset
+    renamed or a thermostat mapped again since. When two Chauffage presets give the same
+    `preset_mode`, the first one in the presets' order names it. When none does, the logbook
+    keeps the thermostat's `preset_mode`. A preset changed by hand in cool is matched on the
+    heating `preset_mode` only: a known limit, without a real case yet.
 - **Services with a response for structured data** (`get_schedules`, `get_week`) instead of
   more entities. `get_week` answers as Home Assistant's `schedule.get_schedule` does: by entity,
   then by day name, each slot with its start and end.
@@ -1062,6 +1291,8 @@ dashboards, automations, scripts and by voice without the card
 
 - **No build step**: one JavaScript file, served by the integration and loaded on every page
   (card and more-info block). Bundling comes with the translations as files (roadmap).
+  **Replaced by the rewrite** (phase C0): the card is written in TypeScript in `frontend/src/`,
+  and esbuild bundles it into the one file that the integration serves.
 - **Loaded with `add_extra_js_url`, registered twice if needed**, not as a Lovelace resource
   (nothing to configure, and the more-info block needs it on every page). The module is loaded
   in parallel with HA's frontend, which replaces `customElements` with a scoped registry
@@ -1165,9 +1396,38 @@ dashboards, automations, scripts and by voice without the card
   2025.10, the field in 2025.11) and the card supports 2025.1: it checks for them (the function
   on `hass`, the version for the field, which is loaded lazily and cannot be detected) and,
   before, offers a text field and shows a text name or the thermostat's own one.
+  **Amended by #200 (the owner's decision)**: without a `name`, the card called
+  `hass.formatEntityName(state)` with no pieces, and Home Assistant glued the device's name before
+  the entity's ("Bedroom valve Bedroom" for a climate named "Bedroom"). Now each thermostat can
+  get a name in the panel (the ⚙ of its page), with the same value as the cards' `name`. Every
+  view names a thermostat in one order: the card's `name` for that thermostat in that card, else
+  the name chosen in the panel, else the climate's `friendly_name`. The card never calls
+  `formatEntityName` without pieces. Pieces are made from the climate entity, not from
+  Chauffage's own *scheduled thermostat* device, so that an area or a device renamed in Home
+  Assistant follows. Before Home Assistant 2025.10, pieces that Home Assistant cannot make fall
+  to the next name. No global setting and no grouping by area: one name per thermostat is
+  enough for #200, and the order stays the same in the panel and the cards. The name field is
+  sent once the typing stops for a second, or when the dialog closes, so that a name is not sent
+  at each key (Claude's choice). The integration accepts the piece types of Home Assistant's
+  `entity_name` selector, `parent_device` included, alone or in a list, as the selector gives
+  them: with one piece, the selector gives the piece alone. A
+  blank text clears the name, like an empty one. The name is an optional key of the thermostat's
+  data, like `hvac_mode_control`, so the storage version stays the same.
+  **Naming every thermostat at once** (the owner's request): the dialog offers to apply a name
+  made of pieces to every scheduled thermostat. It is a copy, not a rule: each thermostat keeps
+  the name as its own, and a later rename changes one thermostat only, so there is still one name
+  per thermostat and no global setting. A text is not offered, even made of text pieces, since
+  the same text on every thermostat names none. Before the copy, the dialog lists the thermostats whose chosen name
+  is replaced, even when the name shown stays the same (the owner's decision). Without such a
+  thermostat, the copy is done at once. The integration takes
+  the same command without `entity_id`, so that the copy is one change. Renaming is also in the
+  ⋮ menu of each row of the *Thermostats* tab, and a notice tells existing users once, if they may rename the thermostats.
 - **`language` is only set in YAML**: the card follows the user's profile (language and
   formats), like every HA card, none of which offers that option. It also forces the more-info
   block of every card. It stays readable for the configurations that use it.
+  **Amended by the rewrite**: the more-info block uses its defaults, the language of the Home
+  Assistant profile and identical days grouped. It no longer takes the options of the last
+  configured card.
 - **A preview shows what its config says**, not the thermostats last chosen on the device
   (kept for the next visit, shared by the cards): in the *Add card* dialog every thermostat is
   there but only the first is shown, and in the card editor the *show every thermostat* switch
@@ -1304,6 +1564,73 @@ dashboards, automations, scripts and by voice without the card
   card puts it back where it was scrolled, before it places the popover on the cell.
 - ***Several* starts from the room tapped when every room is shown** (#91). With every room
   shown, the first tap removed a room. A person who presses *Several* wants to pick rooms.
+- **The schedule card has a one-line header, and a *Day* view** (#181, solution 7, chosen by
+  the owner on an interactive mockup). On a phone, the chips of the thermostats, the tools and
+  the tabs of the schedules took half the screen. The new header is one row of controls that
+  wraps: the schedule in a menu, the thermostats in a menu with checkboxes, *Week* or *Day*,
+  *Group days* in the *Week* view, then the history and a link on the right. The *Day* view
+  shows one day for every thermostat shown, with the days of the week on a line of their own.
+  *Claude's proposals, confirmed by the owner on 2026-12-03:*
+  - **The thermostats menu replaces the chips, *Several* and *All***. A checkbox adds or
+    removes a thermostat, and *All* shows them all. The last thermostat shown cannot be
+    unchecked: the card never shows an empty week. The marks of a chip (paused, override,
+    missing) move to the thermostat's row in the menu, next to the link that opens it.
+  - **The icon on the right opens the Chauffage panel**, as the logo of the old header did. The
+    settings are one tap further, in the panel. A second icon would do the same as the panel.
+  - **The choice of *Week* or *Day* is kept on the device**, as *Group days*, with no card
+    option. A wall panel keeps its *Day* view. The day is not kept: the *Day* view opens on
+    today.
+  - **At midnight, the *Day* view moves on to the new today if it showed today.** A day the user
+    picked stays. The dot of today always moves.
+  - **The *Day* view edits the day shown**, as a row of the *Week* view with the days not
+    grouped. A slot changed on Saturday changes every Saturday, not Sunday, even when Saturday
+    and Sunday share a row in the *Week* view. Today's ⋮ still starts an override.
+  - **The *Day* view shows the day chosen in every schedule.** As in the *Week* view, today
+    stands out, and the current time shows in the active schedule only. The dot under today's
+    chip shows in every schedule, as a date does.
+  - **The row of the *Day* view is named after its day**, without "today" under it (the owner,
+    2026-12-05, against the mockup). "today" under the name widened the column of the days, and
+    so shortened the bars. The dot under today's chip and the tint of today's row already say it.
+
+  *The owner's decisions, on 2026-12-03:*
+  - ***Group days* stays active while the history shows.** A tap groups the days and hides the
+    history, as before. The mockup greyed the button out.
+  - **A card with a single thermostat has no thermostats menu.** The menu would offer nothing.
+  - **The thermostats menu has *All* at its top, and *Only* on each row.** *Only* shows that
+    thermostat alone, in one tap: before, the user unticked every other thermostat. *All* sits
+    above the thermostats, so a long list hides neither shortcut.
+
+  *Claude's proposals, made while implementing, to be confirmed by the owner:*
+  - **The schedule menu lists the schedules, then what the ⋮ of a tab offered**, for the
+    schedule shown: rename, move, delete, a new schedule. *Activate* stays in the bar under the
+    header, shown on a schedule that is not active.
+  - **A schedule's page in the panel has no schedule menu.** The page names the schedule, and its
+    ⋮ holds the actions, as before. The header keeps the thermostats menu, *Week* or *Day*,
+    *Group days* and the history. A thermostat's page has no header: its weeks stay weeks.
+  - **A tap on the button of the other menu of the header opens that menu at once.** Elsewhere in
+    the card, a tap with a menu open only closes the menu. The two menus sit side by side, and a
+    user who opened the wrong one would otherwise tap twice.
+  - **A schedule moves up or down in the card too**, as in the panel's list. The schedules are a
+    list in a menu now, not tabs side by side.
+  - ***Only* closes the thermostats menu.** A tick leaves it open, because the user may tick
+    several thermostats. *Only* is a choice made in one tap. *Replaced by the owner's decision
+    of 2026-12-12, below.*
+  - ***Day* opens on today every time**, not only when the card loads. A tap on today's chip
+    makes the *Day* view follow today again past midnight.
+  - **The chips of the days show one letter below 420 px of card width.** At 360 px, a short
+    name such as "Lun" no longer fits in a seventh of the card.
+  - **Picking another day closes the popover and the menu of the day left.** They point at a row
+    that is no longer drawn. A new day at midnight closes them too.
+  - ***New override…* comes first in the ⋮ of today's row**, in the *Week* and *Day* views. Beta
+    testers on a phone and on a wall panel did not find it as the seventh entry, after the copy
+    and paste entries. The order changes, not the entries.
+
+  *The owner's decisions, on 2026-12-12:*
+  - ***Only* leaves the thermostats menu open**, as a tick does. The user may tick other
+    thermostats next.
+  - **Unticking *All* shows the first thermostat of the menu alone.** Before, unticking *All*
+    did nothing, and a checkbox that does nothing looks broken. The card never shows an empty
+    week, so one thermostat stays.
 - **The HVAC mode first, then the presets** (#91). The slot popover had one row, *Off*, *Fan
   only* and the presets, and a *Heat · Cool* row under it. The owner tested it on an air
   conditioner: the question "what does the device do?" came after "how warm?", and the presets
@@ -1334,8 +1661,8 @@ dashboards, automations, scripts and by voice without the card
     validate with the owner.* The slots merged when the popover closed and when the weeks were
     saved: a tester set the evening to the preset of the afternoon, and the cut at 20:00 was
     gone. The user cut the slot on purpose, and a silent merge surprises. So neither the card
-    nor the integration merges two slots any more: `normalize` and `model.normalize_day` keep
-    them, and the second slot sends nothing (`engine.targets`). What still joins two slots:
+    nor the integration merges two slots any more: `normalize` and `storage.schema.day` keep
+    them, and the second slot sends nothing (`plan.due_targets`). What still joins two slots:
     - a slot deleted, or a time typed over a slot, joins the two slots it brings together;
     - a day copied to a thermostat that cannot follow its slots, and *All heat* or *All cool*,
       join the slots they made the same (`joined`).
@@ -1366,7 +1693,7 @@ dashboards, automations, scripts and by voice without the card
     override block of the card, the thermostat cards and the more-info dialog (`CHIP_STYLE`).
   - **A thermostat that only heats says no HVAC mode in an override from the card.** The card
     wrote `heat` in every override of a valve that lists heat and auto, and the valve stayed
-    in heat afterwards. The card now follows the rule of the slots (`engine.slot_hvac_mode`):
+    in heat afterwards. The card now follows the rule of the slots (`slot.slot_hvac_mode`):
     no HVAC mode unless the user taps one. The first row then shows the HVAC mode the valve
     runs in.
   - **The fan speed in sight in fan only and in dry.** It is the one thing to set there. The
@@ -1380,7 +1707,7 @@ dashboards, automations, scripts and by voice without the card
   - **A preset can have a value when cooling on one thermostat only.** *Frost protection* has
     no temperature when cooling, and the cell of a cooling-only air conditioner still takes
     one. The reviewers asked whether this was a mistake. It is the model: a preset is offered
-    in an HVAC mode on a thermostat when it has a value for it there (`engine.value_on`, the
+    in an HVAC mode on a thermostat when it has a value for it there (`Preset.value_on`, the
     card's `valueOn`). The slot popover, the override block and the integration agree, and a
     test says so. The cell stays as it is.
   - **The second review of the layout** (#91):
@@ -1782,6 +2109,10 @@ The last row belongs to Home Assistant, which keeps these pages for admins.
   actions wait behind ⋮: open the thermostat, open its devices, forget it.
   **Amended by the UX review**: only a paused thermostat has a badge, *Paused*, the
   exception. The whole row opens the page, and *Pause* or *Control* moves to the row's ⋮ menu.
+  **Extended by #187**: a schedule's page and the *Presets* tab list the thermostats by name
+  too, by the name they show. They followed the order in which the thermostats were added, and
+  a user with nine thermostats searched for them. A dashboard card keeps the order of its
+  configuration: its user chose that order.
 - **Devices are named by their name and model everywhere**, for example "Bureau (Thermostat
   programmé)", in the ⋮ menu of the *Thermostats* tab too. The labels "Its Chauffage device" and
   "The thermostat's device" are gone: the model says which device is which.
@@ -2047,6 +2378,8 @@ A review of every surface, before the merge into `main`, settled these choices.
   The weeks stacked on a thermostat's page take one of them, `week_only`: the week alone, without
   chips, tabs, hint, paused note, legend or save bar, today marked in the active schedule only.
   Eight options always set together used to do it.
+  **Amended in phase C6**: the panel sets the card's `sheet` and `schedule` properties instead,
+  and shows its views without the card.
 
 ### Open questions
 
@@ -2131,6 +2464,36 @@ A review of every surface, before the merge into `main`, settled these choices.
 - **The demos are recorded in French only.** The development HA and its sample data are in
   French, and one recording per demo keeps `scripts/demo.sh` simple. The English README shows
   the same GIFs. The card follows the user's language, so an English recording stays possible.
+- **Every pull request gets a review, scoped by the `review-pr` skill** (the owner). Green CI is
+  not enough: every pull request gets at least an agent review before the merge. A generic
+  review also asks for new cases and new checks, and a fix for such a finding adds a rule. On
+  #97, the review fixes of a7133c9 added a refusal of a heat/cool range that no user had met.
+  The refusal was dropped for lack of a real case. Fixes add complexity in other ways too.
+  `before_off` came from the exploratory tests of #97 (3816c03). The review of 03d9af6 found
+  that `before_off` broke. 5321133 removed it. So the skill keeps the generic `/code-review` for
+  bugs, and filters its findings with the rules of this repository. A regression or a bug needs
+  a test that proves it. A finding that adds a rule or a case needs a real case, and goes to the
+  owner.
+- **The `review-pr` skill runs `/code-review` and the scoped review side by side** (proposal).
+  A skill can't wrap the built-in `code-review` skill: the built-in skill keeps its own brief
+  and its own effort level. So two fresh agents review the pull request in parallel, and the
+  findings of both go through the same filter.
+- **A pull request from an outside contributor gets a published review, not fixes** (the
+  owner). The `review-external-pr` skill reviews one pull request, and `triage-external-prs`
+  hands each pending pull request to a session of its own. In December 2026, four pull requests
+  of one contributor took one side chat each, then one discussion session each, and every side
+  chat posted its review its own way. One skill per pull request keeps each review simple. The
+  triage skill only sorts the pull requests and delegates. The owner runs both skills by hand:
+  no GitHub Action and no scheduled task. A GitHub Action would put a write token next to
+  unreviewed code. A GitHub Action and a scheduled task would both spend tokens on every push.
+  The triage sorts a pull request by who spoke last: a new commit, the maintainer, or the
+  contributor. This rule also covers a pull request that the maintainer answered by hand.
+- **The owner decides whether the code of an outside pull request runs** (the owner). The
+  skills propose, and the owner answers once for all the pull requests of a triage. The code
+  runs in the CI and on the owner's machine during the review. The tests of a pull request get
+  no secret and a read-only token, so the risk is small. Still, the proposal follows a fixed
+  list of paths, never the pull request's text, because that text comes from a stranger. The
+  list of paths is a proposal.
 
 ### Trying a commit on a real installation (scripts/deploy.sh)
 
@@ -2159,3 +2522,167 @@ behind the back of HACS. The docs present the script as a hack, to undo or relea
   in it.
 - **The backup does not hold `.storage/core.config_entries`.** That file belongs to every
   integration.
+
+### The rewrite (2026-11)
+
+The owner wants a clean and maintainable codebase, and considers the procedural code of the
+runtime and the card unmaintainable. A plan, `docs/rewrite-plan.md`, laid out a rewrite in phases.
+The owner decided these points on 2026-11-25:
+
+- **Step by step, not in one go.** Each phase ships with the tests green.
+- **The rewrite happens on the `rewrite` branch.** Claude merges each phase into `rewrite` once
+  the CI is green and an independent agent has reviewed it. Nothing goes into `main` before the
+  end, and `main` only gets fixes meanwhile.
+- **One alpha at the end.** The alpha is published from `rewrite` and installed on a real Home
+  Assistant. The owner decides when `rewrite` goes into `main`.
+- **A review of the rewrite only reports three things**: a behavior that differs from `main`,
+  proved by a test, a breach of a design decision, and code more complex than needed. A fix
+  restores the behavior of `main` or removes code. A fix that would add a rule, a flag or a
+  stored state goes to the owner. Agent reviews tend to ask for more cases, and the coding agent
+  then adds complexity, while the goal is simple rules and simple code.
+- **The rewrite changes the structure, not the behavior.** The behavior rules the owner chose
+  to simplify are applied in the first step, on the current code:
+  - weeks are saved against the revision of each thermostat only;
+  - the legacy `kind` and `value` fields of the override events go with the release of the
+    rewrite, and the *Planned preset* sensor still goes in 0.12;
+  - the more-info block uses its defaults, not the options of the last configured card;
+  - the integration alone computes what a preset is worth on a thermostat, and the card asks
+    for it (phases I6 and C5).
+  The owner reversed one of these rules on 2026-11-26: Chauffage again says which rule chose the
+  end of an override, in `ends_at` (see *The user chooses how a change by hand ends*).
+- **The three resend mechanisms stay.** Each one has its own job: the retry after a failed
+  call, the commands pending for 24 hours, and the forced apply of one thermostat. The pending
+  commands belong to `ThermostatGateway`. The retry and the forced apply choose what to send, so
+  they belong to the scheduler (`app/scheduler.py`).
+- **The card is built now, in TypeScript, with Lit and esbuild.** The tests run on the
+  TypeScript sources through Node's type stripping, so the sources use erasable syntax only.
+- **HACS installs a ZIP built by the CI** (`zip_release`). The repository holds no built file.
+- **The week editor gets no new feature while it is rewritten** (phase C5).
+- **Versatile Thermostat 10.5 is the minimum supported version.** Every supported VTherm then
+  publishes `requested_state`, so the code for older versions goes.
+- **The rewrite removes the v0.1 import, in its first step.** A v0.1 user first installs a
+  release that still imports.
+- **The rewrite went into `main` on 2026-11-29**, after two alphas on a real Home Assistant, and
+  shipped as 0.11.0. The plan was then removed: it described phases that were all delivered.
+  The git history keeps it. 0.10.x fixes go on the `release/0.10.x` branch.
+
+#### Phase C0: the build of the card
+
+Claude made these choices while splitting the card. The owner confirmed them on 2026-11-27:
+
+- **The sources live in `frontend/src/`, at the root of the repository.** The integration's
+  folder holds only what Home Assistant runs, so the release ZIP needs no filtering.
+- **The card takes its version from `manifest.json`.** The card imports the manifest, and
+  esbuild puts the version in the bundle. A release sets one version, in the manifest.
+- **The types stay loose until the card is rewritten.** `tsc` checks the modules with
+  `strict` off. The fields of the elements, the event parameters and the queried elements are
+  `any`. Each later phase types the code it rewrites.
+- **The bundle keeps the code as written**: no minification, no syntax lowering (`esnext`), as
+  the file the integration served before.
+- **The integration's `frontend/` folder stays in git**, with a `.gitignore` for the built card.
+  Home Assistant registers this folder when the integration starts, so the folder must exist
+  before the first build.
+- **The release ZIP holds the integration's files at its root**, as HACS expects with
+  `zip_release`. Without HACS, a user unzips it into `custom_components/chauffage/`.
+- **`scripts/deploy.sh` builds the card of the commit it deploys**, with Node or Docker.
+
+#### Where the integration's rewrite put the tests and the store (phase I7)
+
+Claude proposed these two choices. The owner confirmed them on 2026-11-27.
+
+- **The tests of the domain stay in `tests/integration/test_domain.py`**, not in
+  `tests/unit/domain/` as the plan says. `scripts/test.sh` and the CI run them as before, with no
+  second suite to set up. The cases and their names are those of `test_engine.py`.
+- **`store.py` stays at the root**, with its frozen migrations, not in `storage/store.py` and
+  `storage/migrations.py`. The plan also says to keep `test_store.py` as it is, and this test
+  imports `custom_components.chauffage.store`.
+
+#### The end of phase I7 (2026-11)
+
+The owner decided these points on 2026-11-26, after a review of the whole rewrite:
+
+- **`Installation` stays a thin wrapper around the stored dictionaries.** Each stored key is a
+  property over the live dictionary, and the services change these dictionaries in place.
+  Making `Installation` own real objects would add code: each object would need its own
+  conversion to and from the stored format, for no change of behavior.
+- **`Installation` answers the queries on the stored data**, for example `scheduled`,
+  `presets_by_id` and `weeks`. These queries only read the dictionaries, so they need no
+  service of their own.
+- **`storage/schema.py` holds the stored format, its validation and its defaults.** `model.py`
+  is gone: the input is validated in one module.
+- **A service gets its collaborators, not the runtime, when it needs only a few.** `Settings`
+  takes Home Assistant and the config entry. `Learner` and `ThermostatGateway` take Home
+  Assistant and the installation. The services
+  that coordinate several others, such as the scheduler and the overrides, still reach them
+  through the runtime, but only through public members.
+
+#### The week editor in Lit (phase C5)
+
+Claude made these choices while rewriting the week editor. The owner confirmed them on
+2026-11-27.
+
+- **The card asks the integration what a preset is worth only for what its data lacks.** The
+  data of `chauffage/subscribe` gives `targets` for every thermostat Chauffage schedules. The
+  card asks `chauffage/preset/preview` for a thermostat it doesn't schedule yet, and for the
+  defaults of a cell of the presets tab. The page's client keeps each answer while the
+  thermostat lists the same modes and presets, and the cards draw again when an answer comes.
+- **While an answer is on its way, the card shows nothing for it.** The popover of a slot of a
+  thermostat not scheduled yet offers no preset for a moment, the first time. The legend asks
+  first, so the answer is usually there when the user opens a popover.
+- **An answer not known is not "no value".** The card never says "Not used when heating" for an
+  answer on its way, and never greys out an HVAC mode for it. An answer that fails reads the
+  same way. The card asks again only after a page reload, or when the thermostat lists other
+  modes or presets. A cell saved before the
+  answer waits for it: one of the thermostat's own presets that turns out to be the default is
+  not stored.
+- **The parts of the week editor are elements only where they have a life of their own.** Only
+  the two popovers are elements, drawn again with the card. The week grid, the legend, a row of
+  days and a bar are templates: the card holds their state, and the drags change the bars in
+  place.
+- **The temperature of an override follows the thermostat, except while it is typed in.** The
+  field stays, and nothing puts back what was typed: a redraw doesn't touch a field being typed
+  in.
+
+#### The clean-up of the card (phase C6)
+
+Claude made these choices while cleaning up the card. The owner confirmed them on 2026-11-27.
+
+- **The panel puts each view in a frame.** The frame, `chauffage-view-frame`, is a card around
+  the view, with the cards' stylesheet in its own shadow root. The panel's stylesheet can't hold
+  the views: both style `.head`, `.menu`, `.btn` or `.sep`, differently. The panel creates the
+  views and sets their properties itself. The programme card no longer draws a view. The frame
+  takes the place of the programme card that hosted a view before, so the nesting under the
+  panel stays the same.
+- **A view takes the entity ids of its thermostats**, and nothing else from the panel. A view
+  only exists in the panel, so it needs no `panel` property, and no thermostat name from a
+  configuration.
+- **A sheet of the panel sets two properties of the programme card**, `sheet` and `schedule`,
+  not options. `sheet` is `schedule` (every thermostat's week in one schedule, without tabs) or
+  `thermostat` (one week alone). A dashboard's YAML can't set them. Eight panel-only options
+  did this, behind a private method.
+- **The panel uses a small public surface of the card**: `dirty`, `week()`, `toSave()`,
+  `recordRevisions()`, `saved()`, `discard()`, `receiveWeek()`, `setWeekHvac()`,
+  `setWeekView()` and `openScheduleMenu()`. It no longer reads the card's draft.
+- **Every push of the integration draws the card again.** A new hass draws it again only when
+  what the card shows from hass changed: the states of its thermostats, the registry, the user,
+  the language and formats, the integration's services. The card compares these parts by
+  identity, as Home Assistant's own cards do. Home Assistant sends a new hass for every state of
+  the house: drawing every card each time would cost too much on a phone.
+- **No redraw while a slot or the end of an override is dragged**, in one place:
+  `shouldUpdate`, next to the rule for a time being typed. The card draws again when the drag
+  ends, whether the finger commits it or drops it. So a push that came during the drag is drawn
+  at once.
+- **No stamps of the integration's data.** The cards compare the parts of the data by identity.
+  The page's client keeps the former `overrides` and `thermostats` of a push when the new ones
+  are equal, so a push that changes something else keeps them. The weeks shown reload when the
+  revision changes, unless a draft is being edited. The more-info block draws again on every
+  push.
+- **Each control takes its tap with Lit's `@click`**, bound to the method that does its action.
+  No code reads a `data-act` string to find what to do. `data-act` stays on the controls as
+  their name, because the tests, `dev/review/` and `dev/demo/` select on it.
+- **One listener does what a tap does before any control**, in the card and in each view of the
+  panel. A menu open: a tap elsewhere only closes it. Then a link is followed. Then a popover open
+  closes, and a tap on a button does what the button does too. The gestures on the week (a tap
+  or a double tap on a slot, a drag, a long press) stay listeners of the card.
+- **A control is drawn only when the user may use it.** The access level is not checked again
+  when the control is tapped: the card draws again as soon as the access level changes.

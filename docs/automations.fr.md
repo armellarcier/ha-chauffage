@@ -27,21 +27,27 @@ ouvre la page du thermostat dans le panneau Chauffage.
 | Entité | Ce qu'elle indique |
 |---|---|
 | **Pilotage** (interrupteur) | Éteint quand le pilotage du thermostat est **suspendu**. |
-| **Préréglage prévu** (capteur) | Déprécié : utilisez **Prochain changement**. Le préréglage prévu maintenant. |
+| **Préréglage prévu** (capteur) | Le préréglage du créneau en cours, sans la dérogation. |
 | **Dérogation** (capteur binaire) | Allumé tant que le thermostat a une dérogation. |
 | **Fin de dérogation** (capteur, désactivé par défaut) | La fin de la dérogation en cours, sous forme d'horodatage. |
 | **Prochain changement** (capteur) | Le moment où Chauffage changera le thermostat, et ce qu'il enverra. Pour les outils de préchauffage, voir [Outils de préchauffage](preheating.fr.md). |
+| **Ne suit pas son planning** (capteur binaire) | Allumé tant que le thermostat ne fait pas ce que demandent son planning ou sa dérogation. |
 
-Les capteurs sont indisponibles pendant la pause du thermostat.
+Pendant la pause du thermostat, ses autres capteurs sont indisponibles, et *Ne suit pas son planning*
+est éteint : Chauffage ne demande rien à un thermostat en pause.
 
 **Attributs du capteur du préréglage prévu.**
 
-- `preset_name` et `target`.
-- `hvac_mode` : le mode HVAC du créneau, par exemple `off` ou `cool`. Le créneau d'un radiateur
-  n'a pas de mode HVAC. Pendant un créneau sans préréglage, l'état du capteur est inconnu.
-- `next_preset`, `next_preset_name`, `next_hvac_mode` et `next_start`.
-- `temperatures` : la température de chaque préréglage sur ce thermostat. Pendant un créneau qui
-  climatise, c'est la température en clim.
+- `preset_name` : le nom du préréglage.
+- `hvac_mode`, `preset_mode` et `temperature` : ce que le créneau en cours envoie au thermostat,
+  avec les noms des attributs d'une entité climate. Un créneau chaud/froid donne
+  `target_temp_low` et `target_temp_high` à la place de `temperature`. Pendant un créneau sans
+  préréglage, l'état du capteur est inconnu.
+**Attributs dépréciés.** Chauffage retirera `next_preset`, `next_preset_name`,
+`next_hvac_mode`, `next_start`, `target` et `temperatures` dans une future version, la 0.12 au
+plus tôt. Pour le créneau suivant, lisez le capteur **Prochain changement**. Si une
+automatisation, un script ou une entrée de modèle en lit un, une réparation le signale dans
+**Paramètres → Réparations**.
 
 **Attributs du capteur de dérogation.**
 
@@ -49,7 +55,21 @@ Les capteurs sont indisponibles pendant la pause du thermostat.
   `{"preset_mode": "boost"}`.
 - `preset` : le préréglage Chauffage demandé, s'il y en a un.
 - `end`.
-- `kind` et `value` : le format d'avant la 0.10, gardé pour les anciennes automatisations.
+
+**Attributs du capteur *Ne suit pas son planning*.** Quand le capteur est allumé :
+
+- `preset` : le préréglage Chauffage attendu, s'il y en a un.
+- `expected` : ce que Chauffage envoie au thermostat, par exemple `{"preset_mode": "comfort"}`.
+- `actual` : ce qu'affiche le thermostat, par exemple `{"hvac_mode": "off", "preset_mode":
+  "comfort", "temperature": 20}`.
+- `cause` : pourquoi le thermostat se protège, s'il le dit. Par exemple, `window` pour un
+  Versatile Thermostat dont la fenêtre est ouverte.
+- `since` : depuis quand le thermostat ne suit plus son planning.
+- `until` : quand la cause s'arrête, si le thermostat le dit. Par exemple, la fin d'un boost lancé
+  depuis la carte de Versatile Thermostat.
+
+Pour être prévenu quand un radiateur reste éteint, déclenchez une automatisation sur ce capteur,
+par exemple quand il reste allumé 30 minutes.
 
 **Installé avant la 0.6 ?** Le capteur du préréglage prévu garde son ancien identifiant,
 `sensor.<thermostat>_planning` en français.
@@ -69,9 +89,9 @@ actif. `rules_choice` est le planning que donnent les règles d'activation. Sans
 `rules_choice` est vide.
 
 Vous ne pouvez pas éteindre l'interrupteur du planning actif. Allumez plutôt l'interrupteur d'un
-autre planning. Pour changer l'icône de l'interrupteur d'un planning, ouvrez le menu ⋮ du
-planning dans la carte, puis *Changer l'icône…*. La carte affiche cette icône sur l'onglet du
-planning.
+autre planning. Pour changer l'icône de l'interrupteur d'un planning, affichez le planning dans
+la carte, ouvrez le menu des plannings, puis touchez *Changer l'icône…*. La carte affiche cette
+icône à côté du planning, dans le menu des plannings.
 
 [Choisir combien de temps dure une
 dérogation](overrides.fr.md#choisir-combien-de-temps-dure-une-dérogation) et [Éteindre un
@@ -162,16 +182,17 @@ Les trois événements des dérogations portent `entity_id`, `start` et `end`.
 
 - `target`, par exemple `{"temperature": 21.5}`, et `preset` ;
 - `source` : `thermostat` (changé à la main), `card`, `panel` (le panneau Chauffage) ou
-  `service` ;
-- `kind` et `value`, le format d'avant la 0.10.
+  `service`.
 
 `chauffage_override_ended` porte aussi `reason`, par exemple `expired`, `thermostat` (remis sur
 son planning à la main) ou `card`. Les autres raisons sont `panel`, `service`, `paused`,
 `forgotten` et `hvac_mode_not_controlled`. Cette dernière arrête une dérogation d'arrêt quand
 Chauffage ne contrôle plus le mode HVAC.
 
-Quand Chauffage sait pourquoi la dérogation s'arrête à ce moment, les événements portent
-`ends_at` : `duration`, `next_slot` ou `no_next_slot`.
+Quand Chauffage a choisi la fin de la dérogation, `ends_at` indique la règle qui l'a choisie :
+`duration`, `next_slot` ou `no_next_slot`. Par exemple, un changement à la main qui dure jusqu'au
+prochain créneau porte `next_slot`. Quand vous choisissez la fin vous-même, les événements ne
+portent pas de `ends_at`.
 
 ### Événement du planning
 

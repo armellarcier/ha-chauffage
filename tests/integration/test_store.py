@@ -7,7 +7,10 @@ import pytest
 from homeassistant.core import HomeAssistant
 
 from custom_components.chauffage import store as store_module
+from custom_components.chauffage.const import DOMAIN
 from custom_components.chauffage.store import STORAGE_MINOR_VERSION, STORAGE_VERSION, ChauffageStore, migrate
+
+from conftest import Bench
 
 FIXTURES = Path(__file__).parents[1] / "fixtures"
 CURRENT = f"{STORAGE_VERSION}.{STORAGE_MINOR_VERSION}" if STORAGE_MINOR_VERSION > 1 else STORAGE_VERSION
@@ -148,3 +151,33 @@ def test_the_weeks_of_layers_lost_during_a_downgrade_do_not_come_back():
     data = fixture("7.2")["data"]
     data["thermostats"]["climate.salon"]["layer_weeks"] = {"gone": [[["00:00", "boost"]]] * 7}
     assert migrate(data, 7, minor_version=1)["thermostats"]["climate.salon"]["layer_weeks"] == {}
+
+
+# ----- the stored data goes through Chauffage unchanged -----
+
+async def test_the_stored_data_of_0_10_stays_readable_by_0_10(bench: Bench):
+    """An override stored by 0.10 keeps its ends_at, and the file keeps its version: going back
+    to 0.10 needs no backup (docs/decisions.md, "The key stays ends_at")."""
+    stored = fixture(7)
+    salon = {**stored["data"]["overrides"]["climate.salon"], "ends_at": "duration"}
+    stored["data"]["overrides"]["climate.salon"] = salon
+    bench.storage[DOMAIN] = stored
+    await bench.go_to("10:00")
+    await bench.setup()
+    await bench.activate_schedule("Absent")
+    assert (await bench.stored())["overrides"]["climate.salon"] == salon
+    assert bench.storage[DOMAIN]["version"] == 7
+
+
+@pytest.mark.parametrize("version", range(1, STORAGE_VERSION + 1))
+async def test_the_stored_data_is_saved_back_as_it_was_read(bench: Bench, version: int):
+    """Chauffage reads a file stored by any version and saves it back in the current format,
+    without losing a value, even a key it doesn't know."""
+    stored = fixture(version)
+    stored["data"]["from_a_later_version"] = {"kept": True}
+    bench.storage[DOMAIN] = stored
+    await bench.go_to("10:00")
+    await bench.setup()
+    await bench.activate_schedule("Absent")
+    expected = {**fixture(CURRENT)["data"], "active_schedule": "absent", "from_a_later_version": {"kept": True}}
+    assert await bench.stored() == expected

@@ -16,9 +16,9 @@ The panel has three tabs:
   [activation rules](activation-rules.md) below the list of schedules.
 - **Presets.** Set what each preset does on each thermostat. See [Presets](presets.md).
 
-**Settings.** Open the ⚙ at the top right of the panel to set whether Chauffage controls the HVAC mode, the
-override duration, the end of overrides, how long a thermostat turned off stays off, and the
-access level. See [Overrides](overrides.md) and
+**Settings.** Open the ⚙ at the top right of the panel to set whether Chauffage controls the
+HVAC mode, the override duration, the end of overrides, how long a thermostat turned off stays
+off, and the access level. See [Overrides](overrides.md) and
 [Turn rooms on and off yourself](overrides.md#turn-rooms-on-and-off-yourself). To change the other [options](#options), click *Other Chauffage
 options* at the foot of the settings. The link opens the integration's page, where you click
 *Configure*. Only administrators see the link.
@@ -36,8 +36,32 @@ week to another schedule, and show the thermostat's *History*.
 With the access level *Plan*, *Edit its week* opens the dashboard that holds the thermostat's
 schedule card, not the panel.
 
-The ⚙ at the top of the page opens the thermostat's setting *Control the HVAC mode*. This
-setting says whether Chauffage turns this thermostat on and off. See [Turn rooms on and off yourself](overrides.md#turn-rooms-on-and-off-yourself).
+The ⚙ of the page opens the thermostat's settings: its [name](#name-a-thermostat), and *Control
+the HVAC mode*, whether Chauffage turns this thermostat on and off. See
+[Turn rooms on and off yourself](overrides.md#turn-rooms-on-and-off-yourself).
+
+## Name a thermostat
+
+Chauffage shows each thermostat with the thermostat's own name in Home Assistant. To show
+another name in the panel and in every card, give the thermostat a name in Chauffage:
+
+1. In the *Thermostats* tab, open the thermostat's ⋮ menu, then *Rename*. You can also open
+   the thermostat's page, then its ⚙.
+2. Type the name in *Name*.
+
+From Home Assistant 2025.11, the *Name* field also builds a name from pieces, for example the
+area and then the entity. The name then follows the area when you rename the area.
+
+**Name every thermostat the same way.** Once the name is made of pieces, click *Apply to all
+thermostats*. Every thermostat gets the same pieces, for example its own area and then its own
+entity. If some thermostats already have a name of their own, Chauffage lists them first. Each thermostat keeps the name
+as its own: you can still rename one thermostat afterwards.
+
+To show the thermostat's own name again, empty the field.
+
+**A card can show another name.** The `name` of a thermostat in a card comes first, in that card
+only. For example, a card of the bedrooms can show *Upstairs* where the panel shows
+*Upstairs bedroom*.
 
 Each page has its own address, for example `/chauffage/thermostats/climate.living_room`. You can
 link to a page from a dashboard or a notification.
@@ -93,7 +117,8 @@ To change the options, go to Settings → Devices & services → Chauffage → *
 - **End of overrides.** *For the override duration* by default. See
   [Choose how long an override lasts](overrides.md#choose-how-long-an-override-lasts).
 - **Turned off.** How long a thermostat turned off stays off, *Until the next slot* by default.
-$1- **Control the HVAC mode.** On by default. See
+  See [Turn a thermostat off by hand](overrides.md#turn-a-thermostat-off-by-hand).
+- **Control the HVAC mode.** On by default. See
   [Turn rooms on and off yourself](overrides.md#turn-rooms-on-and-off-yourself).
 - **Use the thermostats' presets.** On by default. Turn this option off to drive every
   thermostat with temperatures that you set in Chauffage.
@@ -106,4 +131,5 @@ $1- **Control the HVAC mode.** On by default. See
 - **Access level of users who are not administrators.** *Use* by default. See
   [Who may change what](#who-may-change-what).
 
-You can also change the first three options from the ⚙ of the panel, or with their entities.
+You can also change the first four options from the ⚙ of the panel. The first three also have
+entities.

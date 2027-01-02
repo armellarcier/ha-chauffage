@@ -33,6 +33,11 @@ The setting applies to every thermostat. You can also change the setting in the
 the Chauffage device. For example, an automation can choose *Until the next slot* during the
 holidays.
 
+**A timed preset of a Versatile Thermostat is not an override.** For example, you start a
+30-minute boost from the VTherm card. Chauffage leaves the thermostat alone during the boost,
+and the card says until when. When the boost ends, the thermostat gets its slot, or the
+override it had before. To stop a boost early, cancel it from the VTherm card.
+
 ## Keep a change longer
 
 To give an override more time in one tap, tap *+30 min*, *+1 h* or *+2 h* under the override.
@@ -112,11 +117,10 @@ HVAC mode*. Chauffage then leaves the HVAC mode to you, as before version 0.10.
 A setpoint changed by hand is still an override.
 
 **Where to set it.** For the whole house, open the ⚙ of the Chauffage panel, or the
-integration's options in Settings → Devices & services → Chauffage → *Configure*. For one thermostat,
-open its page in the panel, tap its ⚙, then choose *As the house*, *On* or *Off*.
+integration's options in Settings → Devices & services → Chauffage → *Configure*. For one
+thermostat, open its page in the panel, then its ⚙, and choose *As the house*, *On* or *Off*.
 
 **Your weeks change.** Before the setting turns off, the panel or the options list the slots that
-change. You
-then confirm or cancel. A slot without a preset, such as *Off* or *Fan only*, is removed, and
+change. You then confirm or cancel. A slot without a preset, such as *Off* or *Fan only*, is removed, and
 the slot before it goes on. A *Heat* or *Cool* slot keeps its preset and loses its HVAC mode.
 Turning the setting back on changes nothing in the weeks.

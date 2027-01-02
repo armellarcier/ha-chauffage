@@ -79,9 +79,9 @@ async def test_a_slot_that_sends_the_same_thing_is_not_a_change(bench: Bench):
     Chauffage sends 20 °C twice: boost is no change. With presets, it sends boost."""
     await start(bench, {"climate.salon": {"normal": every_day(
         ("00:00", "eco"), ("17:30", "comfort"), ("20:00", "boost"), ("22:30", "eco"))}})
-    presets = [dict(p) for p in bench.runtime.data["presets"]]
+    presets = [dict(p) for p in bench.presets()]
     next(p for p in presets if p["id"] == "boost")["temperature"] = 20.0
-    await bench.runtime.set_presets(presets)
+    await bench.runtime.schedules.set_presets(presets)
     await bench.go_to("18:00")
     state = bench.hass.states.get(SENSOR)
     if bench.kind == "plain":
@@ -130,7 +130,7 @@ async def test_the_next_change_of_an_air_conditioner_gives_what_it_will_cool_at(
 
 async def test_the_next_change_of_a_paused_thermostat_is_unavailable(bench: Bench):
     await start(bench)
-    await bench.runtime.set_paused("climate.salon", True)
+    await bench.runtime.registry.set_paused("climate.salon", True)
     await bench.hass.async_block_till_done()
     assert bench.hass.states.get(SENSOR).state == "unavailable"
 
@@ -176,3 +176,43 @@ async def test_a_heat_cool_slot_gives_its_range(bench: Bench):
     assert state.attributes["hvac_mode"] == "heat_cool"
     assert (state.attributes["target_temp_low"], state.attributes["target_temp_high"]) == (20.0, 25.0)
     assert state.attributes["temperature"] is None
+
+
+# The *Planned preset* sensor gives the slot running now with the same attributes (#125)
+PLANNED = "sensor.salon_planned_preset"
+
+
+async def test_the_planned_preset_sensor_gives_what_the_current_slot_sends_like_a_climate(bench: Bench):
+    await start(bench)
+    await bench.go_to("18:00")
+    state = bench.hass.states.get(PLANNED)
+    assert state.state == "comfort"
+    assert state.attributes["hvac_mode"] == "heat"
+    assert (state.attributes["preset_mode"], state.attributes["temperature"]) == COMFORT[bench.kind]
+
+
+async def test_the_planned_preset_sensor_gives_the_slot_not_the_override(bench: Bench):
+    await start(bench)
+    await bench.go_to("18:00")
+    await bench.manual_setpoint("climate.salon", 23.5)
+    state = bench.hass.states.get(PLANNED)
+    assert state.state == "comfort"
+    assert (state.attributes["preset_mode"], state.attributes["temperature"]) == COMFORT[bench.kind]
+
+
+async def test_the_planned_preset_sensor_of_an_off_slot_has_no_temperature(bench: Bench):
+    await start(bench, {"climate.salon": {"normal": every_day(("00:00", None, OFF))}})
+    attributes = bench.hass.states.get(PLANNED).attributes
+    assert attributes["hvac_mode"] == "off"
+    assert attributes["preset_mode"] is None and attributes["temperature"] is None
+
+
+async def test_the_planned_preset_sensor_of_a_cooling_slot_gives_what_it_cools_at(bench: Bench):
+    await start_ac(bench, day=COOL_WEEKDAY, state="cool")
+    await bench.go_to("18:00")
+    attributes = bench.hass.states.get(PLANNED).attributes
+    assert attributes["hvac_mode"] == "cool"
+    if bench.kind == "plain":
+        assert attributes["temperature"] == PRESETS["comfort"]["cool_temperature"]
+    else:
+        assert attributes["preset_mode"] == PRESETS["comfort"].get("cool_preset_mode", "comfort")

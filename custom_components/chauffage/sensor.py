@@ -1,7 +1,8 @@
 """Per-thermostat sensors (unavailable while it is paused), attached to the thermostat's device.
 
-- planned preset (enabled by default): the preset planned now; attributes: the next preset and
-  its start time, the temperature of each preset on this thermostat;
+- planned preset (enabled by default): the preset planned now; attributes: what the slot sends,
+  named like a climate's, and the deprecated next preset, its name, HVAC mode and start, target and
+  temperatures;
 - override end (disabled by default: the override binary sensor carries the end): when the
   current override ends (unknown without override);
 - next change (enabled by default, for preheating tools, #82): when Chauffage next changes the
@@ -19,7 +20,8 @@ from homeassistant.components.sensor import SensorDeviceClass, SensorEntity
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from . import ChauffageConfigEntry, engine
+from . import ChauffageConfigEntry
+from .domain.timeline import parse_datetime
 from .const import NEXT_CHANGE_KEY, OVERRIDE_END_KEY, PLANNED_PRESET_KEY
 from .entity import ThermostatSensorEntity, async_follow_thermostats
 
@@ -35,8 +37,9 @@ async def async_setup_entry(
 
 
 class PlannedPresetSensor(ThermostatSensorEntity, SensorEntity):
-    """Deprecated for *Next change* (#125, docs/decisions.md, "Entities"). Still enabled by
-    default, as Hestia Confort reads it: a repair warns while one is enabled."""
+    """The preset of the slot running now, without the override. Some of its attributes are
+    deprecated (#125, docs/decisions.md, "Entities"): a repair lists the automations and the
+    scripts that read them."""
     key = PLANNED_PRESET_KEY
     name_key = "planned_preset"
     update_on_tick = True
@@ -44,30 +47,31 @@ class PlannedPresetSensor(ThermostatSensorEntity, SensorEntity):
 
     @property
     def options(self) -> list[str]:
-        return [preset["id"] for preset in self.runtime.data["presets"]]
+        return [preset["id"] for preset in self.runtime.installation.presets]
 
     def _name(self, preset_id: str | None) -> str | None:
-        return next((p["name"] for p in self.runtime.data["presets"] if p["id"] == preset_id), None)
+        return next((p["name"] for p in self.runtime.installation.presets if p["id"] == preset_id), None)
 
     @property
     def native_value(self) -> str | None:
-        current, _, _ = self.runtime.planned(self.climate)
+        current, _, _ = self.runtime.read_model.planned(self.climate)
         return current.preset if current and current.preset in self.options else None
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
-        planned = self.runtime.planned_targets(self.climate)
+        planned = self.runtime.read_model.planned_targets(self.climate)
         return {
             "preset_name": self._name(planned["preset"]),
-            # The HVAC mode the slot chooses, as it runs on the thermostat (#91): none on a heater
-            "hvac_mode": planned["hvac_mode"],
+            # What the slot running now sends, named like a climate's attributes (#125)
+            **self.runtime.read_model.current_slot_info(self.climate),
+            # Deprecated (#125): next_preset, next_preset_name, next_hvac_mode, next_start, target and temperatures
             "target": planned["target"],
             "next_preset": planned["next_preset"],
             "next_preset_name": self._name(planned["next_preset"]),
             "next_hvac_mode": planned["next_hvac_mode"],
             "next_start": planned["next_start"],
             # What each preset gives in the slot's HVAC mode: the cooling values while it cools
-            "temperatures": self.runtime.preset_temperatures_of(self.climate, planned["hvac_mode"] == "cool"),
+            "temperatures": self.runtime.read_model.preset_temperatures_of(self.climate, planned["hvac_mode"] == "cool"),
         }
 
 
@@ -78,13 +82,13 @@ class OverrideEndSensor(ThermostatSensorEntity, SensorEntity):
 
     @property
     def native_value(self) -> datetime | None:
-        end = self.runtime.override_info(self.climate)["end"]
-        return engine.parse_datetime(end) if end else None
+        end = self.runtime.overrides.info(self.climate)["end"]
+        return parse_datetime(end) if end else None
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
-        info = self.runtime.override_info(self.climate)
-        return {key: info[key] for key in ("target", "kind", "value", "preset")}
+        info = self.runtime.overrides.info(self.climate)
+        return {key: info[key] for key in ("target", "preset")}
 
 
 class NextChangeSensor(ThermostatSensorEntity, SensorEntity):
@@ -97,12 +101,12 @@ class NextChangeSensor(ThermostatSensorEntity, SensorEntity):
 
     @property
     def native_value(self) -> datetime | None:
-        return self.runtime.next_change_info(self.climate)["start"]
+        return self.runtime.read_model.next_change_info(self.climate)["start"]
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
-        info = self.runtime.next_change_info(self.climate)
-        name = next((p["name"] for p in self.runtime.data["presets"] if p["id"] == info["preset"]), None)
+        info = self.runtime.read_model.next_change_info(self.climate)
+        name = next((p["name"] for p in self.runtime.installation.presets if p["id"] == info["preset"]), None)
         # Named like a climate entity's attributes, to apply with the climate services as they are
         return {"preset": info["preset"], "preset_name": name,
                 **{key: value for key, value in info.items() if key not in ("start", "preset")}}

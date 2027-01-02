@@ -18,6 +18,408 @@ empty lists. A version without layers still reads the file.
 
 - **Layers.** A layer changes a schedule for some rooms and some hours, while a condition is true.
 
+## [0.12.3] - 2026-12-13
+
+**A paused thermostat no longer shows as a problem in Home Assistant's *Maintenance*
+dashboard.** No stored data is migrated.
+
+### Upgrading
+
+**From 0.12.x:** update from HACS, then restart Home Assistant.
+
+**From 0.11.x:** follow the upgrade steps of 0.12.0, below.
+
+To go back to 0.12.2, reinstall it from HACS. You need no backup.
+
+### Fixed
+
+- **A paused thermostat no longer shows as a problem** in Home Assistant's *Maintenance*
+  dashboard. While you pause a thermostat, its *Not following its schedule* sensor is off, not
+  unavailable (#218).
+
+## [0.12.2] - 2026-12-13
+
+**The card tells you when a thermostat doesn't follow its schedule, and three fixes for
+overrides: a VTherm's timed preset, an unclean restart, and VTherm's central frost
+protection.** No stored data is migrated.
+
+### Upgrading
+
+**From 0.12.x:** update from HACS, then restart Home Assistant and reload the page. Each
+thermostat gets a new *Not following its schedule* binary sensor.
+
+**From 0.11.x:** follow the upgrade steps of 0.12.0, below.
+
+To go back to 0.12.1, reinstall it from HACS. You need no backup.
+
+### Added
+
+- **The card tells you when a thermostat doesn't follow its schedule** (#118). For example, the
+  card shows "⚠ Expected Comfort · actual Eco" when an automation moved the thermostat away
+  from its slot. Chauffage waits an hour after a command before it warns you, because a battery
+  valve may apply a command late. A Versatile Thermostat with its window open now says "Window
+  open · expected Comfort · actual Off", in place of "Window open · Comfort". A Versatile
+  Thermostat in central frost protection says "Central frost protection".
+  A thermostat unavailable for an hour says "Unavailable · expected Comfort".
+- **A *Not following its schedule* binary sensor on each thermostat** (#118). It is on while the
+  card shows the warning. Its attributes say what Chauffage expects and what the thermostat
+  does. Use it to be told when a radiator stays off.
+
+### Fixed
+
+- **A Versatile Thermostat's timed preset is no longer an override** (#101). For example, you
+  start a 30-minute boost from the VTherm card. Chauffage leaves the thermostat alone during
+  the boost, and the card says "Timed preset until 21:30". When the boost ends, Chauffage sends
+  its slot or its override. Before, the boost became a 2-hour override, and at its end VTherm
+  could put back an old preset until the next slot. To stop a boost early, cancel it from the
+  VTherm card. No stored data is migrated. Thanks to @arno0392, whose #197 found these cases.
+- **An override comes back after an unclean restart (#154).** If Home Assistant stops without a
+  clean shutdown, a thermostat can come back with its state from before the override. When Home
+  Assistant starts, Chauffage now sends the override again to such a thermostat. A thermostat
+  that still shows its override gets nothing. Reloading Chauffage sends no override again.
+- **A VTherm gets its slot when its central mode leaves frost protection** (#103). In central
+  frost protection, Versatile Thermostat refuses every preset but *frost*, without an error. A
+  slot that started then was lost: back in *Auto*, the VTherm went back to its old preset until
+  the next slot. Chauffage now leaves a VTherm alone while its central mode is in frost
+  protection. When the central mode changes, Chauffage sends the VTherm its slot or its
+  override.
+
+## [0.12.1] - 2026-12-12
+
+**Three fixes: the browser's back button on a thermostat's page, the preset names in the
+logbook, and the option *Use the thermostats' presets*.** No stored data is migrated.
+
+### Upgrading
+
+**From 0.12.0:** update from HACS, then restart Home Assistant and reload the page.
+
+**From 0.11.x:** follow the upgrade steps of 0.12.0, below.
+
+To go back to 0.12.0, reinstall it from HACS. You need no backup.
+
+### Fixed
+
+- **The browser's back button on a thermostat's page with weeks not saved yet asks first** (#153).
+  The save bar asks you to stay, leave without saving, or save and leave, as for the links of the
+  page. Before, the page stayed without asking, and *Save* then failed with "not a climate
+  entity".
+- **The logbook names Chauffage's preset when you change a thermostat's preset by hand** (#155).
+  For example, the logbook says "Boost", the name of your Chauffage preset, rather than the
+  thermostat's own `boost`. An override from the card or a service already did.
+- **Changing *Use the thermostats' presets* reaches the thermostats at once** (#156). Before,
+  the thermostats kept the old kind of target until their next slot. For example, a Versatile
+  Thermostat stayed on its preset after you turned the option off. Now Chauffage sends every
+  thermostat its slot as soon as you save the option. A thermostat with an override keeps its
+  override until it ends. Changing another option still sends nothing to the thermostats.
+
+## [0.12.0] - 2026-12-12
+
+**A shorter header for the schedule card, a view of one day, and a name for each thermostat.**
+This release gathers 0.12.0-beta.1, 0.12.0-beta.2 and 0.12.0-beta.3, below, with the two
+changes listed here. No stored data is migrated.
+
+### Upgrading
+
+**From 0.11.x:** update from HACS, then restart Home Assistant and reload the page. The header
+of the schedule card changed: 0.12.0-beta.1, below, says where each control moved.
+
+**From 0.12.0-beta.1, 0.12.0-beta.2 or 0.12.0-beta.3:** update from HACS, then restart Home
+Assistant and reload the page.
+
+**From 0.10.x:** follow the upgrade steps of 0.11.0, below.
+
+To go back to 0.11.3, reinstall it from HACS. You need no backup. The names you chose stay in
+the stored data, and 0.11.3 does not show them.
+
+### Changed
+
+- **The thermostats menu stays open after *Only*** (#181). You can then tick other thermostats
+  without opening the menu again.
+- **Untick *All* to show the first thermostat alone** (#181). Before, unticking *All* did nothing.
+
+## [0.12.0-beta.3] - 2026-12-12
+
+**A beta: name each thermostat in the panel** (#200). Install it to try it. The integration and
+the card change. No stored data is migrated.
+
+### Upgrading
+
+**From 0.12.0-beta.2, 0.12.0-beta.1 or 0.11.x:** update from HACS, with beta versions enabled,
+then restart Home Assistant and reload the page.
+
+**From 0.10.x:** follow the upgrade steps of 0.11.0, below.
+
+To go back to 0.11.3, reinstall it from HACS. You need no backup. The names you chose stay in
+the stored data, and 0.11.3 does not show them.
+
+### Added
+
+- **Name a thermostat in the panel** (#200). In the *Thermostats* tab, open the thermostat's ⋮
+  menu, then *Rename*, and type a name. The panel and every card show this name. From Home
+  Assistant 2025.11, the name can also be made of pieces, for example the area and then the
+  entity. *Apply to all thermostats* gives every thermostat the same pieces. A card's own `name`
+  for a thermostat still comes first, in that card. See
+  [Name a thermostat](docs/panel.md#name-a-thermostat).
+
+### Fixed
+
+- **A thermostat without a name shows its own name again** (#200). From Home Assistant 2025.10,
+  the panel and the cards put the device's name before the thermostat's, for example *Bedroom
+  valve Bedroom*. The *Presets* tab was then too wide for a phone. Chauffage now shows the
+  thermostat's name, as Home Assistant shows it.
+
+## [0.12.0-beta.2] - 2026-12-05
+
+**A beta: the panel lists the thermostats by name on every page** (#187), as 0.11.3 does. The
+card changes, the integration does not. No stored data is migrated.
+
+### Upgrading
+
+**From 0.12.0-beta.1 or 0.11.x:** update from HACS, with beta versions enabled, then restart
+Home Assistant and reload the page.
+
+**From 0.10.x:** follow the upgrade steps of 0.11.0, below.
+
+To go back to 0.11.3, reinstall it from HACS. You need no backup.
+
+### Changed
+
+- **The panel lists the thermostats by name on every page** (#187). A schedule's page and the
+  *Presets* tab now sort the thermostats by name, as the *Thermostats* tab does. Before, they
+  showed the thermostats in the order you added them. A card on a dashboard keeps the order of
+  its configuration.
+
+## [0.12.0-beta.1] - 2026-12-05
+
+**A beta: a shorter header for the schedule card, and a view of one day** (#181). Install it to
+try it. The card changes, the integration does not. No stored data is migrated.
+
+### Upgrading
+
+**From 0.11.x:** update from HACS, with beta versions enabled, then restart Home Assistant and
+reload the page.
+
+**From 0.10.x:** follow the upgrade steps of 0.11.0, below.
+
+To go back to 0.11.2, reinstall it from HACS. You need no backup.
+
+### Added
+
+- **See one day for every thermostat** (#181). Tap *Day* in the header of the schedule card. The
+  card shows today, with one row for each thermostat. Tap another day in the line of days to see
+  that day, for example Saturday. Each device remembers *Week* or *Day*.
+- **Show one thermostat alone in one tap** (#181). Tap *Only* on a thermostat's row, in the
+  thermostats menu.
+
+### Changed
+
+- **The header of the schedule card is shorter** (#181). On a phone, the header took half the
+  screen. Some controls moved:
+  - The chips of the thermostats, *Multiple* and *All* became the thermostats menu. Tick the
+    thermostats to show, or tap *Only* or *All*. Ctrl-click and Shift-click on a chip are gone.
+  - The tabs of the schedules became the schedule menu, at the top left. The actions of a
+    schedule's ⋮, for example *Rename…*, and *New schedule* are in the schedule menu too.
+  - The links to the thermostats moved to the thermostats menu, on each thermostat's row.
+  - *History* became an icon, at the top right.
+
+## [0.11.2] - 2026-12-01
+
+**The repair about the *Planned preset* sensor no longer warns everyone** (#125). No stored data
+is migrated.
+
+### Upgrading
+
+**From 0.11.0 or 0.11.1:** update from HACS, then restart Home Assistant.
+
+**From 0.10.x:** follow the upgrade steps of 0.11.0, below.
+
+To go back to 0.11.1, reinstall it from HACS. You need no backup.
+
+### Fixed
+
+- **The repair about the *Planned preset* sensor no longer warns everyone** (#125). The repair
+  showed as soon as the sensor was enabled, and said that Chauffage would remove the sensor.
+  The sensor stays. The repair now shows only when an automation, a script or a template helper
+  reads one of the deprecated attributes below, and it lists them.
+
+### Added
+
+- **The *Planned preset* sensor says what the slot running now sends** (#125). Its new
+  `preset_mode` and `temperature` attributes are named like a climate entity's, as on the
+  *Next change* sensor. For example, an automation can set a heater without presets to the
+  temperature of the slot that just started.
+
+### Changed
+
+- **The `hvac_mode` attribute of the *Planned preset* sensor gives `heat` on a heater**, as a
+  climate entity does. It gave nothing before.
+
+### Deprecated
+
+- **Six attributes of the *Planned preset* sensor** (#125): `next_preset`, `next_preset_name`,
+  `next_hvac_mode`, `next_start`, `target` and `temperatures`. Chauffage will remove them in
+  0.12 at the earliest. For the next slot, read the *Next change* sensor. The sensor itself is
+  no longer deprecated.
+
+## [0.11.1] - 2026-11-30
+
+**This release fixes a Versatile Thermostat that Chauffage could stop scheduling.** No stored data is
+migrated: the data stays in version 7.
+
+### Upgrading
+
+**From 0.11.0:** update from HACS, then restart Home Assistant.
+
+**From 0.10.0 or 0.10.1:** follow the upgrade steps of 0.11.0, below.
+
+To go back to 0.11.0, reinstall it from HACS. You need no backup.
+
+### Fixed
+
+- **A Versatile Thermostat over a valve gets its slots and its overrides again** (#177). A
+  VTherm can copy an HVAC mode of its valve that the VTherm does not offer. For example, the
+  button of a Sonoff TRVZB switches the valve to its own Auto mode. Chauffage then sent this
+  thermostat no slot, and a change on the thermostat started no override. Chauffage now
+  ignores an HVAC mode that the VTherm does not offer, and reads the HVAC mode the VTherm
+  shows.
+
+## [0.11.0] - 2026-11-29
+
+**The code of Chauffage is rewritten, to make it easier to maintain.** Chauffage behaves as
+0.10.1 does, with the two changes below. This release gathers 0.11.0-alpha.1 and 0.11.0-alpha.2, below, with the fix listed
+here. No stored data is migrated: the data stays in version 7. Chauffage now requires Versatile
+Thermostat 10.5 or later.
+
+### Upgrading
+
+**From 0.10.0, 0.10.1-beta.1 or 0.10.1:**
+
+1. **Update Versatile Thermostat to 10.5 or later first**, if you use it. An older Versatile
+   Thermostat turned off by itself would be taken for one turned off by hand.
+2. Update from HACS, then restart Home Assistant and reload the page.
+3. Watch your thermostats for a day. If one does something you don't expect, its logbook says
+   what Chauffage sent and why. Please report it in an issue.
+
+To go back, reinstall 0.10.1 from HACS. You need no backup.
+
+Also check these points:
+
+- **From the v0.1 package, install 0.10.1 first.** Chauffage no longer imports the data of the
+  v0.1 package. Install 0.10.1, follow its upgrade steps, then update to this release.
+- **Read the target of an override in your automations.** The override events and the override
+  sensors no longer carry `kind` and `value`, the format before 0.10. Read `target` instead, for
+  example `{"temperature": 21.5}`.
+- **Installed without HACS? Unzip `ha-chauffage.zip` into `custom_components/chauffage/`.** The
+  ZIP of a release now holds the files of the integration at its root, with the card built.
+
+**From 0.11.0-alpha.1 or 0.11.0-alpha.2:** update from HACS, then restart Home Assistant and
+reload the page.
+
+### Added
+
+- **Turn rooms on and off yourself** (#159), new since 0.10.0 and also in 0.10.1. Turn off the
+  setting *Control the HVAC mode*, and Chauffage leaves the HVAC mode to you.
+
+### Changed
+
+- **The more-info dialog follows your Home Assistant profile.** Its week uses the language of
+  your profile and groups identical days, whatever the options of your dashboard cards.
+- **An override from the card says when it ends.** After the card's *Off*, or "until the next
+  slot", the card shows that the override ends at the next slot, as for a change by hand.
+
+### Removed
+
+- **The import of the v0.1 package.**
+- **The support of Versatile Thermostat before 10.5.**
+
+### Fixed
+
+- **The options no longer fail while Chauffage is stopped** (#159). If Chauffage is not running,
+  the options keep *Control the HVAC mode* as it is and say why. Your other settings still
+  save. A name in the list of the slots that change is now shown as you typed it.
+
+## [0.11.0-alpha.2] - 2026-11-28
+
+**A second alpha: install it only to try it.** It brings the rewrite the setting of
+0.10.1-beta.1: you can turn rooms on and off yourself again (#159). The stored data does not
+change format.
+
+### Upgrading
+
+Update from HACS, with beta versions enabled, then restart Home Assistant and reload the page.
+You can upgrade from 0.11.0-alpha.1 directly. No stored data is migrated.
+
+From 0.10.0, follow the upgrade steps of 0.11.0-alpha.1 below.
+
+### Added
+
+- **Turn rooms on and off yourself** (#159). Turn off the new setting *Control the HVAC mode*,
+  and Chauffage leaves the HVAC mode to you, as before 0.10. Turning a thermostat off or on by
+  hand is then not an override, and a thermostat that you turned off stays off. A Versatile
+  Thermostat keeps getting its slots while it is off.
+  - Set it for the house in the ⚙ of the Chauffage panel or in the integration's options, or
+    for one thermostat behind the ⚙ of its page in the panel.
+  - Before the setting turns off, the panel or the options list the slots that change. A slot without a
+    preset, such as *Off*, is removed. A *Heat* or *Cool* slot loses its HVAC mode.
+  - The setting is on by default: nothing changes when you upgrade.
+
+## [0.11.0-alpha.1] - 2026-11-27
+
+**An alpha: install it only to try it.** The code of the integration and of the card is
+rewritten, to make Chauffage easier to maintain. Chauffage should behave as 0.10.0 does. The
+automated tests and two test campaigns on test Home Assistants pass, but no real installation
+has run it yet.
+
+No stored data is migrated: the data stays in version 7, as in 0.10.0. To go back, reinstall
+0.10.0 from HACS. You need no backup.
+
+### Upgrading
+
+**From 0.10.0:**
+
+1. **Update Versatile Thermostat to 10.5 or later first**, if you use it. Chauffage now
+   requires Versatile Thermostat 10.5. An older Versatile Thermostat turned off by itself would
+   be taken for one turned off by hand.
+2. Update from HACS, with beta versions enabled, then restart Home Assistant and reload the
+   page.
+3. Watch your thermostats for a day. If one does something you don't expect, its logbook says
+   what Chauffage sent and why. Please report it in an issue.
+
+Also check these points:
+
+- **From the v0.1 package, install 0.10.0 first.** Chauffage no longer imports the data of the
+  v0.1 package. Version 0.10.0 is the last release that imports it. Install 0.10.0, follow its
+  upgrade steps, then update to this release.
+- **Read the target of an override in your automations.** The override events and the override
+  sensors no longer carry `kind` and `value`, the format before 0.10. Read `target` instead, for
+  example `{"temperature": 21.5}`.
+- **Installed without HACS? Unzip `ha-chauffage.zip` into `custom_components/chauffage/`.** The
+  ZIP of a release now holds the files of the integration at its root, with the card built.
+  HACS installs this ZIP by itself.
+
+### Changed
+
+- **The more-info dialog follows your Home Assistant profile.** Its week uses the language of
+  your profile and groups identical days, whatever the options of your dashboard cards.
+- **An override from the card says when it ends.** After the card's *Off*, or "until the next
+  slot", the card shows that the override ends at the next slot, as for a change by hand.
+
+### Removed
+
+- **The import of the v0.1 package.** The setup no longer offers to import the package, and the
+  repair that explains how to remove the package is gone.
+- **The support of Versatile Thermostat before 10.5.**
+
+## [0.10.1] - 2026-11-29
+
+**You can turn rooms on and off yourself again** (#159). This release is 0.10.1-beta.1, below,
+without changes. The stored data does not change format.
+
+### Upgrading
+
+Update from HACS, then restart Home Assistant and reload the page. You can upgrade from 0.10.0
+or 0.10.1-beta.1 directly. No stored data is migrated.
+
 ## [0.10.1-beta.1] - 2026-11-28
 
 **A beta: you can turn rooms on and off yourself again** (#159). Install it to try it. The

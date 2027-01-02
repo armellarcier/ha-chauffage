@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Troubleshooting
+    url: https://github.com/armellarcier/ha-chauffage/blob/main/docs/troubleshooting.md
+    about: A thermostat didn't do what you expected? Start here.
+  - name: Dépannage
+    url: https://github.com/armellarcier/ha-chauffage/blob/main/docs/troubleshooting.fr.md
+    about: Un thermostat n'a pas fait ce que vous attendiez ? Commencez ici.

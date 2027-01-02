@@ -19,8 +19,10 @@ await record('override', {
     await page.mouse.move(195, 650);
     await pause(600);
 
-    // The living room's dialog, from its chip on the card
-    await click(page.locator(`${CARD} .chip[data-climate="${SALON}"] .chip-open`));
+    // The living room's dialog, from its ↗ in the thermostats menu of the card
+    await click(page.locator(`${CARD} [data-act="thermostats-menu"]`));
+    await pause(500);
+    await click(page.locator(`${CARD} .thermo-menu [data-more-info="${SALON}"]`));
     await pause(700);
     // A change by hand: one degree more, with the dialog's +
     const step = await page.evaluate((c) =>

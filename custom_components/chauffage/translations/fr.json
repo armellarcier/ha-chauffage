@@ -4,15 +4,10 @@
       "user": {
         "title": "Chauffage",
         "description": "Des plannings de chauffe pour la semaine de vos thermostats. Ensuite, ouvrez Chauffage dans la barre latérale pour choisir vos thermostats."
-      },
-      "import_package": {
-        "title": "Import depuis le package",
-        "description": "Le package ha-chauffage (v0.1) est installé. Ses plannings ({thermostats} thermostats, {schedules} plannings), ses dérogations en cours et le planning actif seront importés, et ses deux automatisations désactivées pour qu'un seul programmateur pilote vos thermostats. On vous expliquera ensuite comment retirer le package."
       }
     },
     "abort": {
-      "single_instance_allowed": "Déjà configuré. Une seule configuration possible.",
-      "package_too_new": "Le package installé a enregistré ses plannings dans un format plus récent que celui que cette version de l'intégration comprend. Mettez d'abord l'intégration à jour."
+      "single_instance_allowed": "Déjà configuré. Une seule configuration possible."
     }
   },
   "options": {
@@ -93,6 +88,12 @@
         "state_attributes": {
           "target": { "name": "Cible" }, "kind": { "name": "Type" }, "value": { "name": "Valeur" }, "preset": { "name": "Préréglage" }, "end": { "name": "Fin" }
         }
+      },
+      "not_following": {
+        "name": "Ne suit pas son planning",
+        "state_attributes": {
+          "preset": { "name": "Préréglage" }, "expected": { "name": "Attendu" }, "actual": { "name": "Réel" }, "cause": { "name": "Cause" }, "since": { "name": "Depuis" }
+        }
       }
     },
     "sensor": {
@@ -103,6 +104,10 @@
           "preset_name": { "name": "Nom du préréglage" },
           "target": { "name": "Consigne" },
           "hvac_mode": { "name": "Mode HVAC" },
+          "preset_mode": { "name": "Préréglage du thermostat" },
+          "temperature": { "name": "Température" },
+          "target_temp_low": { "name": "Température cible basse" },
+          "target_temp_high": { "name": "Température cible haute" },
           "next_preset": { "name": "Préréglage suivant" },
           "next_hvac_mode": { "name": "Mode HVAC suivant" },
           "next_preset_name": { "name": "Nom du préréglage suivant" },
@@ -129,17 +134,9 @@
     }
   },
   "issues": {
-    "package_installed": {
-      "title": "Retirer le package ha-chauffage",
-      "description": "L'intégration Chauffage programme désormais vos thermostats ; les automatisations du package ont été désactivées. Pour terminer : supprimez `packages/chauffage/` et `www/chauffage/` de votre dossier de configuration, retirez la ligne `/local/chauffage/chauffage-loader.js` de `frontend: extra_module_url` et les trois lignes `sensor.*_chauffage` de `recorder: exclude` dans `configuration.yaml`, puis redémarrez Home Assistant. Dans vos propres automatisations, remplacez `input_select.mode_chauffage` par `{schedule_entity}`."
-    },
-    "deprecated_planned_preset": {
-      "title": "Le capteur Préréglage prévu est déprécié",
-      "description": "Chauffage retirera le capteur *Préréglage prévu* dans une future version. Utilisez plutôt le capteur *Prochain changement* de chaque thermostat.\n\nCes capteurs sont activés :\n{sensors}\n\nLes désactiver ferme cet avertissement. Avant, vérifiez qu'aucune autre intégration ne les lit."
-    },
-    "deprecated_planned_preset_used": {
-      "title": "Le capteur Préréglage prévu est déprécié",
-      "description": "Chauffage retirera le capteur *Préréglage prévu* dans une future version. Utilisez plutôt le capteur *Prochain changement* de chaque thermostat.\n\nCes capteurs sont activés :\n{sensors}\n\nCes automatisations et scripts les utilisent :\n{users}\n\nModifiez-les. Désactiver les capteurs fermera ensuite cet avertissement. Avant, vérifiez qu'aucune autre intégration ne les lit."
+    "deprecated_planned_preset_attributes": {
+      "title": "Préréglage prévu : attributs dépréciés utilisés",
+      "description": "Ces attributs du capteur *Préréglage prévu* sont dépréciés : `next_preset`, `next_preset_name`, `next_hvac_mode`, `next_start`, `target` et `temperatures`.\n\nIls sont lus par :\n{users}\n\nPour le créneau suivant, utilisez le capteur *Prochain changement*. Pour le créneau en cours, utilisez `hvac_mode`, `preset_mode` et `temperature`.\n\nLes modèles écrits en YAML et les tableaux de bord ne sont pas vérifiés."
     },
     "missing": {
       "title": "Le thermostat programmé {entity_id} a disparu",

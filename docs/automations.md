@@ -24,21 +24,27 @@ thermostat's page in the Chauffage panel.
 | Entity | What it says |
 |---|---|
 | **Control** (switch) | Off while the thermostat is **paused**. |
-| **Planned preset** (sensor) | Deprecated: use **Next change**. The preset planned now. |
+| **Planned preset** (sensor) | The preset of the slot running now, without the override. |
 | **Override** (binary sensor) | On while the thermostat has an override. |
 | **Override end** (sensor, disabled by default) | The end of the current override, as a timestamp. |
 | **Next change** (sensor) | When Chauffage next changes the thermostat, and to what. For preheating tools, see [Preheating tools](preheating.md). |
+| **Not following its schedule** (binary sensor) | On while the thermostat doesn't do what its schedule or its override asks. |
 
-The sensors are unavailable while the thermostat is paused.
+While the thermostat is paused, its other sensors are unavailable, and *Not following its
+schedule* is off: Chauffage asks nothing of a paused thermostat.
 
 **Attributes of the planned preset sensor.**
 
-- `preset_name`, and `target`.
-- `hvac_mode`: the slot's HVAC mode, for example `off` or `cool`. A heater's slot has no HVAC
-  mode. During a slot without a preset, the sensor's state is unknown.
-- `next_preset`, `next_preset_name`, `next_hvac_mode` and `next_start`.
-- `temperatures`: the temperature of each preset on this thermostat. During a slot that cools,
-  this is the temperature when cooling.
+- `preset_name`: the name of the preset.
+- `hvac_mode`, `preset_mode` and `temperature`: what the slot running now sends to the
+  thermostat, named like a climate entity's attributes. A heat/cool slot gives
+  `target_temp_low` and `target_temp_high` instead of `temperature`. During a slot without a
+  preset, the sensor's state is unknown.
+
+**Deprecated attributes.** Chauffage will remove `next_preset`, `next_preset_name`,
+`next_hvac_mode`, `next_start`, `target` and `temperatures` in a future version, 0.12 at the
+earliest. For the next slot, read the **Next change** sensor. If an automation, a script or a
+template helper reads one of them, a repair in **Settings → Repairs** lists it.
 
 **Attributes of the override sensor.**
 
@@ -46,7 +52,21 @@ The sensors are unavailable while the thermostat is paused.
   `{"preset_mode": "boost"}`.
 - `preset`: the Chauffage preset asked for, if any.
 - `end`.
-- `kind` and `value`: the format before 0.10, kept for older automations.
+
+**Attributes of the *Not following its schedule* sensor.** While the sensor is on:
+
+- `preset`: the Chauffage preset expected, if any.
+- `expected`: what Chauffage sends the thermostat, for example `{"preset_mode": "comfort"}`.
+- `actual`: what the thermostat shows, for example `{"hvac_mode": "off", "preset_mode": "comfort",
+  "temperature": 20}`.
+- `cause`: why the thermostat protects itself, when it says it. For example, `window` for a
+  Versatile Thermostat with its window open.
+- `since`: when the thermostat stopped following its schedule.
+- `until`: when the cause ends, when the thermostat says it. For example, the end of a boost
+  started from the Versatile Thermostat card.
+
+To be told when a radiator stays off, trigger an automation on this sensor, for example when it
+stays on for 30 minutes.
 
 **Installed before 0.6?** The planned preset sensor keeps its former id,
 `sensor.<thermostat>_schedule` in English.
@@ -65,8 +85,8 @@ The *Active schedule* select has two attributes. `schedule_id` is the active sch
 `rules_choice` is the schedule that the activation rules give, and is empty without rules.
 
 You cannot turn off the active schedule's switch. Turn on another schedule's switch instead. To
-change the icon of a schedule's switch, open the schedule's ⋮ menu in the card, then *Change
-the icon…*. The card shows this icon on the schedule's tab.
+change the icon of a schedule's switch, show the schedule in the card, open the schedule menu,
+then tap *Change the icon…*. The card shows this icon next to the schedule, in the schedule menu.
 
 [Choose how long an override lasts](overrides.md#choose-how-long-an-override-lasts) and [Turn a
 thermostat off by hand](overrides.md#turn-a-thermostat-off-by-hand) explain the *End of
@@ -152,16 +172,16 @@ The three override events carry `entity_id`, `start` and `end`.
 `chauffage_override_started` and `chauffage_override_end_changed` also carry:
 
 - `target`, for example `{"temperature": 21.5}`, and `preset`;
-- `source`: `thermostat` (changed by hand), `card`, `panel` (the Chauffage panel) or `service`;
-- `kind` and `value`, the format before 0.10.
+- `source`: `thermostat` (changed by hand), `card`, `panel` (the Chauffage panel) or `service`.
 
 `chauffage_override_ended` also carries `reason`, for example `expired`, `thermostat` (set back
 to its schedule by hand) or `card`. The other reasons are `panel`, `service`, `paused`,
 `forgotten` and `hvac_mode_not_controlled`. The last one ends an off override when Chauffage
 stops controlling the HVAC mode.
 
-When Chauffage knows why the override ends at that time, the events carry `ends_at`: `duration`,
-`next_slot` or `no_next_slot`.
+When Chauffage chose the end of the override, `ends_at` says which rule chose it: `duration`,
+`next_slot` or `no_next_slot`. For example, a change by hand that lasts until the next slot
+carries `next_slot`. When you pick the end yourself, the events carry no `ends_at`.
 
 ### Schedule event
 

@@ -29,8 +29,14 @@ vie en demande, par exemple *Normal*, *Télétravail* ou *Vacances*, et activez-
 Chauffage peut aussi changer de planning pour vous, par exemple selon la couleur Tempo d'EDF du
 jour ou selon un calendrier.
 
-Activez *Historique*, et la carte montre sous chaque semaine la température de la pièce sur les
-7 derniers jours. Vous vérifiez ainsi d'un coup d'œil que la pièce a suivi son planning.
+![La vue Semaine, puis la vue Jour sur aujourd'hui, sur samedi, puis de nouveau sur aujourd'hui. Ensuite le menu des thermostats, avec Seul et Tous](docs/media/day.gif)
+
+Touchez *Jour* pour voir une journée de toutes les pièces, aujourd'hui par défaut. Choisissez
+les pièces à afficher dans le menu des thermostats, ou touchez *Seul* pour voir une pièce seule.
+
+Touchez l'icône de l'historique, et la carte montre sous chaque semaine la température de la
+pièce sur les 7 derniers jours. Vous vérifiez ainsi d'un coup d'œil que la pièce a suivi son
+planning.
 
 Voir [Plannings](docs/schedules.fr.md) et [Règles d'activation](docs/activation-rules.fr.md).
 

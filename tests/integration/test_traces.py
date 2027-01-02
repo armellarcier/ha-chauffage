@@ -12,7 +12,7 @@ from homeassistant.core import Context, Event, callback
 from conftest import CTX_USER, KINDS, WEEKDAY, Bench, every_day
 from custom_components.chauffage import diagnostics, logbook, websocket
 
-LOGGER = "custom_components.chauffage.runtime"
+LOGGER = "custom_components.chauffage"  # the runtime and the gateway
 COMPONENT = Path(__file__).parents[2] / "custom_components" / "chauffage"
 WEEKS = {"climate.salon": {"normal": [WEEKDAY] * 7, "away": every_day(("00:00", "frost"))}}
 
@@ -28,7 +28,7 @@ def log(caplog):
     caplog.set_level(logging.INFO, logger=LOGGER)
 
     def read() -> list[str]:
-        messages = [r.getMessage() for r in caplog.records if r.name == LOGGER and r.levelno == logging.INFO]
+        messages = [r.getMessage() for r in caplog.records if r.name.startswith(LOGGER) and r.levelno == logging.INFO]
         caplog.clear()
         return messages
     return read
@@ -89,7 +89,7 @@ async def test_an_override_on_a_vtherm_logs_the_setpoint_it_was_asked_for(bench:
     bench.needs("vtherm")
     bench.versatile_thermostat("climate.salon")
     await start(bench, "10:00")
-    await bench.runtime.set_mapping("climate.salon", {"eco": {"temperature": 17.5}, "comfort": {"temperature": 19.0}})
+    await bench.runtime.schedules.set_mapping("climate.salon", {"eco": {"temperature": 17.5}, "comfort": {"temperature": 19.0}})
     await bench.hass.async_block_till_done()
 
     def window_open(asked: float) -> None:
@@ -122,7 +122,7 @@ async def test_an_off_override_ended_by_the_hvac_mode_control_is_logged(bench: B
     await start(bench, "10:00")
     await service(bench, "set_override", entity_id="climate.salon", hvac_mode="off")
     log()
-    await bench.runtime.set_hvac_mode_control(False)
+    await bench.runtime.schedules.set_hvac_mode_control(False)
     await bench.hass.async_block_till_done()
     assert log()[0].startswith("climate.salon: override ended (hvac_mode_not_controlled): ")
     assert described(bench, "chauffage_override_ended", entity_id="climate.salon",
@@ -365,6 +365,35 @@ async def test_the_events_of_a_change_by_hand_carry_why_it_ends(bench: Bench):
         "expired", "duration", "2026-10-12T10:00:00+02:00", "2026-10-12T12:00:00+02:00")
 
 
+async def test_the_logbook_names_the_chauffage_preset_of_a_preset_changed_by_hand(bench: Bench):
+    """#155: the name of Chauffage's preset, not the thermostat's preset_mode."""
+    bench.needs("vtherm", "standard")
+    bench.hass.config.language = "fr"
+    await start(bench, "10:00")
+    events = []
+    bench.hass.bus.async_listen("chauffage_override_started", lambda event: events.append(event))
+    bench.thermostat("climate.salon", "boost", context=CTX_USER)
+    await bench.hass.async_block_till_done()
+    (event,) = events
+    assert describers(bench)["chauffage_override_started"](event)["message"].startswith("dérogation : Boost jusqu'à ")
+
+
+async def test_the_logbook_names_a_preset_changed_by_hand_as_the_thermostat_is_mapped(bench: Bench, ws_client):
+    """#155: the preset that sets this preset_mode on this thermostat; none: the preset_mode."""
+    bench.needs("vtherm", "standard")
+    bench.hass.config.language = "fr"
+    await start(bench, "10:00")
+    client = await ws_client(bench.hass)
+    await client.send_json_auto_id({"type": "chauffage/mapping/set", "entity_id": "climate.salon",
+                                    "mapping": {"eco": {"preset_mode": "sleep"}}})
+    assert (await client.receive_json())["success"]
+    change = {"entity_id": "climate.salon", "preset": None, "end": "2026-10-12T12:00:00+02:00", "source": "thermostat"}
+    assert described(bench, "chauffage_override_started", **change, target={"preset_mode": "sleep"})["message"] \
+        == "dérogation : Eco jusqu'à lundi 12:00 (changée à la main)"
+    assert described(bench, "chauffage_override_started", **change, target={"preset_mode": "eco"})["message"] \
+        == "dérogation : eco jusqu'à lundi 12:00 (changée à la main)"
+
+
 async def test_the_events_of_an_override_from_the_card_say_no_reason(bench: Bench):
     await start(bench, "10:00")
     events = []
@@ -457,9 +486,9 @@ async def test_the_logbook_names_the_panel_when_a_change_comes_from_it(bench: Be
 def test_every_source_and_reason_in_the_code_has_a_logbook_text_in_every_language():
     """A new source of overrides or schedules, or a new reason for an override to end, is told
     in the logbook (CONTRIBUTING.md, "Conventions")."""
-    code = "\n".join(p.read_text(encoding="utf-8") for p in COMPONENT.glob("*.py"))
+    code = "\n".join(p.read_text(encoding="utf-8") for p in COMPONENT.rglob("*.py"))
     sources = set(re.findall(r'source="(\w+)"', code)) | set(websocket.SOURCES)  # sent by the card or the panel
-    reasons = set(re.findall(r'_drop_override\([^,()]+, "(\w+)"\)', code)) | {"service", "thermostat"} | set(websocket.SOURCES)
+    reasons = set(re.findall(r'overrides\.drop\([^,()]+, "(\w+)"\)', code)) | {"service", "thermostat"} | set(websocket.SOURCES)
     assert {"card", "service", "entity", "rules", "thermostat"} <= sources  # the scan finds them
     assert {"paused", "forgotten", "expired"} <= reasons
     for language, texts in logbook.TEXTS.items():
@@ -504,7 +533,7 @@ def layer_events(bench: Bench) -> list:
 async def test_a_layer_starting_and_stopping_are_told_by_events(bench: Bench):
     await start(bench)
     await presence(bench, "off")
-    await bench.runtime.set_layers("normal", [OCCUPIED_LAYER])
+    await bench.runtime.layers.set("normal", [OCCUPIED_LAYER])
     events = layer_events(bench)
     await presence(bench, "on")
     await presence(bench, "on")  # no change, no event
@@ -517,9 +546,9 @@ async def test_a_layer_enabled_or_removed_is_told_too(bench: Bench):
     await start(bench)
     await presence(bench, "on")
     events = layer_events(bench)
-    [saved] = await bench.runtime.set_layers("normal", [OCCUPIED_LAYER])
+    [saved] = await bench.runtime.layers.set("normal", [OCCUPIED_LAYER])
     await bench.hass.async_block_till_done()
-    await bench.runtime.set_layers("normal", [{**saved, "enabled": False}])
+    await bench.runtime.layers.set("normal", [{**saved, "enabled": False}])
     await bench.hass.async_block_till_done()
     assert [event for event, _ in events] == ["chauffage_layer_started", "chauffage_layer_ended"]
 

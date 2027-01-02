@@ -34,6 +34,24 @@ Download the diagnostics: Settings → Devices & services → Chauffage → ⋮ 
 Attach this file to your issue. The file holds your schedules and the current state of the
 thermostats.
 
+## The card says a thermostat doesn't follow its schedule
+
+The card shows "⚠ Expected Comfort · actual Eco" when the thermostat doesn't do what its slot or
+its override asks. The *Not following its schedule* sensor of the thermostat turns on at the same
+time.
+
+Chauffage waits an hour after a command before it warns you, because a battery valve may apply
+a command late. A thermostat that says why it protects itself, for example a Versatile
+Thermostat with its window open, shows the reason within a minute: "Window open · expected Comfort ·
+actual Off".
+
+A thermostat that has been unavailable or not ready for an hour also shows the warning, for example
+"Unavailable · expected Comfort". Check the device and its connection.
+
+Chauffage sends nothing more because of this warning. To find what changed the thermostat, look
+at the thermostat's history and at the logbook. For example, an automation, a lock on the
+thermostat or a feature of the device can change it.
+
 ## An override starts when nobody touched the thermostat
 
 Your thermostat probably rounds the setpoint it receives, for example to the whole degree.

@@ -7,6 +7,7 @@ panel has shown what changes."""
 import dataclasses
 
 import pytest
+from homeassistant.core import Context
 from homeassistant.exceptions import ServiceValidationError
 
 from conftest import CTX_USER, KINDS, WEEKDAY, Bench
@@ -14,7 +15,12 @@ from hvac_helpers import (
     AC_MODES, BUREAU, COOL, HEAT, NIGHT_OFF, OFF, SALON, ac, clear, override, salon, sent_to, start_ac,
 )
 
-from custom_components.chauffage import config_flow, engine, model
+from custom_components.chauffage import config_flow
+from custom_components.chauffage.domain.manual_change import NewOverride, NoChange, classify
+from custom_components.chauffage.domain.slot import slot_hvac_mode
+from custom_components.chauffage.domain.target import Target
+from custom_components.chauffage.domain.thermostat import Thermostat, ignored
+from custom_components.chauffage.storage import schema
 
 
 @pytest.fixture(params=KINDS)
@@ -42,9 +48,13 @@ async def turn_off_by_hand(bench: Bench, entity_id: str = SALON, **attributes) -
 
 
 async def set_control(bench: Bench, value: bool | None, entity_id: str | None = None, preview: bool = False) -> list:
-    changes = await bench.runtime.set_hvac_mode_control(value, entity_id, preview=preview)
+    changes = await bench.runtime.schedules.set_hvac_mode_control(value, entity_id, preview=preview)
     await bench.hass.async_block_till_done()
     return changes
+
+
+def controls(bench: Bench, entity_id: str) -> bool:
+    return bench.runtime.controls_hvac_mode(entity_id)
 
 
 # ----- the setting -----
@@ -52,8 +62,8 @@ async def set_control(bench: Bench, value: bool | None, entity_id: str | None = 
 async def test_chauffage_controls_the_hvac_mode_by_default(bench: Bench):
     """Nothing changes on upgrade: a thermostat turned off by hand is an off override."""
     await start(bench, options=None)
-    assert bench.runtime.hvac_mode_control is True
-    assert bench.runtime.controls_hvac_mode(SALON) is True
+    assert bench.runtime.settings.hvac_mode_control is True
+    assert controls(bench, SALON) is True
     await turn_off_by_hand(bench)
     assert bench.overrides()[SALON]["target"] == OFF
 
@@ -65,8 +75,8 @@ async def test_a_thermostat_follows_the_house_or_says_on_or_off(bench: Bench):
     await bench.setup(NO_CONTROL)
     await bench.save_weeks({e: {"normal": [WEEKDAY] * 7} for e in (SALON, BUREAU)})
     await set_control(bench, True, SALON)
-    assert (bench.runtime.controls_hvac_mode(SALON), bench.runtime.controls_hvac_mode(BUREAU)) == (True, False)
-    snapshot = bench.runtime.snapshot()
+    assert (controls(bench, SALON), controls(bench, BUREAU)) == (True, False)
+    snapshot = bench.snapshot()
     assert snapshot["hvac_mode_control"] is False
     assert snapshot["thermostats"][SALON]["hvac_mode_control"] is True
     assert snapshot["thermostats"][BUREAU]["hvac_mode_control"] is None
@@ -74,8 +84,8 @@ async def test_a_thermostat_follows_the_house_or_says_on_or_off(bench: Bench):
     await turn_off_by_hand(bench, BUREAU)
     assert list(bench.overrides()) == [SALON]
     await set_control(bench, None, SALON)  # follows the house again
-    assert bench.runtime.controls_hvac_mode(SALON) is False
-    assert "hvac_mode_control" not in bench.runtime.thermostats[SALON]
+    assert controls(bench, SALON) is False
+    assert "hvac_mode_control" not in (await bench.stored())["thermostats"][SALON]
 
 
 async def test_the_setting_is_kept_through_a_restart(bench: Bench):
@@ -85,7 +95,7 @@ async def test_the_setting_is_kept_through_a_restart(bench: Bench):
     await bench.hass.config_entries.async_reload(bench.entry.entry_id)
     await bench.hass.async_block_till_done()
     assert bench.entry.options["hvac_mode_control"] is False
-    assert bench.runtime.thermostats[SALON]["hvac_mode_control"] is False
+    assert (await bench.stored())["thermostats"][SALON]["hvac_mode_control"] is False
 
 
 async def test_the_setting_is_changed_from_the_panel(bench: Bench, ws_client):
@@ -94,13 +104,13 @@ async def test_the_setting_is_changed_from_the_panel(bench: Bench, ws_client):
     await client.send_json({"id": 1, "type": "chauffage/hvac_mode_control/set", "value": False, "preview": True})
     response = await client.receive_json()
     assert response["success"] and response["result"] == {"changes": []}
-    assert bench.runtime.hvac_mode_control is True  # a preview changes nothing
+    assert bench.runtime.settings.hvac_mode_control is True  # a preview changes nothing
     await client.send_json({"id": 2, "type": "chauffage/hvac_mode_control/set", "value": False})
     assert (await client.receive_json())["success"]
     await client.send_json({"id": 3, "type": "chauffage/hvac_mode_control/set", "entity_id": SALON, "value": True})
     assert (await client.receive_json())["success"]
     await bench.hass.async_block_till_done()
-    assert bench.runtime.hvac_mode_control is False and bench.runtime.controls_hvac_mode(SALON) is True
+    assert bench.runtime.settings.hvac_mode_control is False and controls(bench, SALON) is True
     # Only a thermostat says "follow the house"
     await client.send_json({"id": 4, "type": "chauffage/hvac_mode_control/set", "value": None})
     assert not (await client.receive_json())["success"]
@@ -114,7 +124,7 @@ async def test_users_who_may_not_set_up_cannot_change_the_setting(bench: Bench, 
     client = await ws_client(bench.hass, "household")
     await client.send_json({"id": 1, "type": "chauffage/hvac_mode_control/set", "value": False})
     assert not (await client.receive_json())["success"]
-    assert bench.runtime.hvac_mode_control is True
+    assert bench.runtime.settings.hvac_mode_control is True
 
 
 # ----- off: no HVAC mode sent, none taken -----
@@ -144,7 +154,7 @@ async def test_without_control_chauffage_never_turns_a_thermostat_on(bench: Benc
     await start(bench, state="off")
     assert bench.powered() == {} and bench.applied() == {}
     await bench.go_to("17:30")
-    await bench.set_override(SALON, bench.runtime.new_override(bench.runtime.targets_of(SALON)["comfort"])
+    await bench.set_override(SALON, bench.runtime.overrides.new(bench.runtime.read_model.targets_of(SALON)["comfort"])
                              | {"preset": "comfort"})
     assert bench.powered() == {} and bench.applied() == {}
     assert salon(bench) == "off"
@@ -196,6 +206,18 @@ async def test_without_control_an_hvac_mode_changed_by_hand_waits_for_the_next_s
         assert bench.applied() == {SALON: "eco"}
 
 
+async def test_without_control_a_thermostat_turned_off_teaches_no_preset_temperature(bench: Bench):
+    """Left alone while off, as in 0.9: a setpoint shown on its preset then is not the preset's
+    temperature."""
+    bench.needs("standard")
+    await start(bench)
+    learned = (await bench.learned_temperatures()).get(SALON, {}).get("eco")
+    await turn_off_by_hand(bench)
+    bench.thermostat(SALON, "eco", 19.0, state="off", context=Context())
+    await bench.hass.async_block_till_done()
+    assert (await bench.learned_temperatures()).get(SALON, {}).get("eco") == learned
+
+
 async def test_without_control_a_setpoint_changed_by_hand_is_still_an_override(bench: Bench):
     await start(bench)
     await bench.manual_setpoint(SALON, 21.0)
@@ -207,8 +229,8 @@ async def test_without_control_an_override_with_an_hvac_mode_is_refused(bench: B
     with pytest.raises(ServiceValidationError) as refused:
         await override(bench, hvac_mode="off")
     assert refused.value.translation_key == "hvac_mode_not_controlled"
-    with pytest.raises(model.InvalidData):
-        await bench.set_override(SALON, bench.runtime.new_override({"hvac_mode": "cool", "temperature": 24.0}))
+    with pytest.raises(schema.InvalidData):
+        await bench.set_override(SALON, bench.runtime.overrides.new(Target({"hvac_mode": "cool", "temperature": 24.0})))
     assert bench.overrides() == {}
     await override(bench, temperature=21.0)  # a setpoint is still fine
     assert bench.overrides()[SALON]["target"] == {"temperature": 21.0}
@@ -217,9 +239,9 @@ async def test_without_control_an_override_with_an_hvac_mode_is_refused(bench: B
 async def test_without_control_a_week_with_an_hvac_mode_is_refused(bench: Bench):
     await start(bench)
     for day in (NIGHT_OFF, [["00:00", "eco", HEAT]]):
-        with pytest.raises(model.InvalidData):
+        with pytest.raises(schema.InvalidData):
             await bench.save_weeks({SALON: {"normal": [day] * 7}})
-    assert bench.runtime.weeks[SALON]["normal"][0] == WEEKDAY
+    assert bench.weeks()[SALON]["normal"][0] == WEEKDAY
 
 
 # ----- turning the setting off converts the weeks -----
@@ -238,8 +260,8 @@ async def test_turning_the_control_off_shows_the_slots_that_change_first(bench: 
     their HVAC mode. The heater's off slots are removed too."""
     await start_converting(bench)
     changes = await set_control(bench, False, preview=True)
-    assert bench.runtime.hvac_mode_control is True
-    assert bench.runtime.weeks[SALON]["normal"][0] == AC_DAY
+    assert bench.runtime.settings.hvac_mode_control is True
+    assert bench.weeks()[SALON]["normal"][0] == AC_DAY
     monday = [c for c in changes if c["day"] == 0 and c["schedule"] == "normal"]
     assert [(c["entity_id"], c["start"], c["preset"], c["hvac_mode"], c["change"]) for c in monday] == [
         (SALON, "00:00", None, "off", "removed"),
@@ -263,18 +285,18 @@ async def test_turning_the_control_off_converts_the_weeks(bench: Bench):
     before at midnight. A heat, cool or heat/cool slot keeps its preset, and its fan."""
     await start_converting(bench)
     await set_control(bench, False)
-    assert bench.runtime.weeks[SALON]["normal"][1] == [
+    assert bench.weeks()[SALON]["normal"][1] == [
         ["00:00", "comfort"], ["06:30", "comfort", FAN], ["08:30", "eco"], ["17:30", "comfort"]]
-    assert bench.runtime.weeks[BUREAU]["normal"][1] == [
+    assert bench.weeks()[BUREAU]["normal"][1] == [
         ["00:00", "comfort"], ["06:30", "comfort", FAN], ["08:30", "eco"], ["17:30", "comfort"]]
-    assert bench.runtime.thermostats[SALON]["revision"] == 2  # a card's copy is outdated
+    assert bench.scheduled()[SALON]["revision"] == 2  # a card's copy is outdated
 
 
 async def test_a_week_of_slots_without_a_preset_becomes_the_week_of_a_new_schedule(bench: Bench):
     """Nothing comes before an off slot that fills the whole week."""
     await start_ac(bench, "10:00", [["00:00", None, OFF]])
     await set_control(bench, False, SALON)
-    assert bench.runtime.weeks[SALON]["normal"] == [[["00:00", "eco"]]] * 7
+    assert bench.weeks()[SALON]["normal"] == [[["00:00", "eco"]]] * 7
 
 
 async def test_turning_the_control_off_for_one_thermostat_converts_its_weeks_only(bench: Bench):
@@ -282,7 +304,7 @@ async def test_turning_the_control_off_for_one_thermostat_converts_its_weeks_onl
     changes = await set_control(bench, False, SALON, preview=True)
     assert {c["entity_id"] for c in changes} == {SALON}
     await set_control(bench, False, SALON)
-    assert bench.runtime.weeks[BUREAU]["normal"][0] == AC_DAY
+    assert bench.weeks()[BUREAU]["normal"][0] == AC_DAY
 
 
 async def test_turning_the_control_off_for_the_house_spares_a_thermostat_that_says_on(bench: Bench):
@@ -294,10 +316,10 @@ async def test_turning_the_control_off_for_the_house_spares_a_thermostat_that_sa
 async def test_turning_the_control_on_again_converts_nothing(bench: Bench):
     await start_converting(bench)
     await set_control(bench, False)
-    weeks = bench.runtime.weeks[SALON]["normal"]
+    weeks = bench.weeks()[SALON]["normal"]
     assert await set_control(bench, True, preview=True) == []
     await set_control(bench, True)
-    assert bench.runtime.weeks[SALON]["normal"] == weeks
+    assert bench.weeks()[SALON]["normal"] == weeks
 
 
 async def test_an_override_loses_its_hvac_mode_when_the_control_is_turned_off(bench: Bench):
@@ -309,78 +331,101 @@ async def test_an_override_loses_its_hvac_mode_when_the_control_is_turned_off(be
     assert bench.overrides() == {SALON: {**bench.overrides()[SALON], "target": {"temperature": 24.0}}}
 
 
-async def test_turning_the_control_off_realigns_the_thermostats(bench: Bench):
-    """The weeks changed: as when they are saved. A thermostat turned off stays off."""
-    await start_ac(bench, "23:00", NIGHT_OFF, state="off")
-    await set_control(bench, False)
-    assert bench.powered() == {} and bench.applied() == {}
+# ----- the options flow (the owner's decision of 2026-11-28) -----
 
-
-# ----- the options of the integration (the owner's decision of 2026-11-28) -----
-
-async def options_with(bench: Bench, **user_input) -> dict:
-    """The options flow, its form submitted with the options as they are, and `user_input`."""
+async def options_with_control(bench: Bench, value: bool) -> dict:
+    """The options form submitted with the house's setting `value`, the rest as it is."""
     options = bench.hass.config_entries.options
     flow = await options.async_init(bench.entry.entry_id)
-    defaults = {str(key): key.default() for key in flow["data_schema"].schema if callable(getattr(key, "default", None))}
-    result = await options.async_configure(flow["flow_id"], {**defaults, **user_input})
+    result = await options.async_configure(flow["flow_id"], {"hvac_mode_control": value})
     await bench.hass.async_block_till_done()
     return result
 
 
-async def test_the_options_offer_the_control_of_the_hvac_mode_next_to_the_overrides(bench: Bench):
+async def test_the_options_form_holds_the_house_setting_after_the_other_override_settings(bench: Bench):
     await start(bench, options=None)
     flow = await bench.hass.config_entries.options.async_init(bench.entry.entry_id)
     keys = [str(key) for key in flow["data_schema"].schema]
-    assert keys[keys.index("off_override_end") + 1] == "hvac_mode_control"
-    key = next(k for k in flow["data_schema"].schema if str(k) == "hvac_mode_control")
-    assert key.default() is True
-    bench.hass.config_entries.options.async_abort(flow["flow_id"])
+    assert keys.index("hvac_mode_control") == keys.index("off_override_end") + 1
+    defaults = {str(key): key.default() for key in flow["data_schema"].schema if callable(getattr(key, "default", None))}
+    assert defaults["hvac_mode_control"] is True
 
 
 async def test_turning_the_control_off_in_the_options_lists_the_slots_that_change_first(bench: Bench):
-    """As the panel does: by thermostat and schedule, a slot's days together. Submitting the
-    list converts the weeks."""
+    """A confirmation step lists them, as the panel does. Nothing changes before it is submitted."""
+    await start_converting(bench)
+    result = await options_with_control(bench, False)
+    assert result["type"] == "form" and result["step_id"] == "hvac_mode_control"
+    changes = result["description_placeholders"]["changes"]
+    assert "Normal" in changes
+    assert "- Mon–Sun · 06:30 · Comfort, Cool → Comfort" in changes
+    assert "- Mon–Sun · 22:30 · Off → removed" in changes
+    assert bench.runtime.settings.hvac_mode_control is True
+    assert bench.weeks()[SALON]["normal"][0] == AC_DAY
+    done = await bench.hass.config_entries.options.async_configure(result["flow_id"], {})
+    await bench.hass.async_block_till_done()
+    assert done["type"] == "create_entry"
+    assert bench.runtime.settings.hvac_mode_control is False
+    assert bench.weeks()[SALON]["normal"][1] == [
+        ["00:00", "comfort"], ["06:30", "comfort", FAN], ["08:30", "eco"], ["17:30", "comfort"]]
+
+
+async def test_the_confirmation_of_the_options_puts_a_slot_s_days_together(bench: Bench):
+    """As the panel: "Mon–Fri", "Sat, Sun"."""
+    await start_converting(bench)
+    await bench.save_weeks({SALON: {"normal": [AC_DAY] * 5 + [WEEKDAY] * 2}})
+    changes = (await options_with_control(bench, False))["description_placeholders"]["changes"]
+    assert "- Mon–Fri · 22:30 · Off → removed" in changes
+    assert "- Sat, Sun · 06:30 · Comfort, Heat → Comfort" in changes
+
+
+async def test_the_list_of_the_options_is_by_thermostat_and_schedule(bench: Bench):
     await start(bench, day=NIGHT_OFF, options=None, friendly_name="Salon")
-    result = await options_with(bench, hvac_mode_control=False)
-    assert (result["type"], result["step_id"]) == ("form", "hvac_mode_control")
+    result = await options_with_control(bench, False)
     assert result["description_placeholders"]["changes"] == (
         "- **Salon** · Normal\n"
         "  - Mon–Sun · 00:00 · Off → removed\n"
         "  - Mon–Sun · 22:30 · Off → removed")
-    assert bench.runtime.hvac_mode_control is True, "nothing changed yet"
-    assert bench.runtime.weeks[SALON]["normal"][0] == NIGHT_OFF
-    result = await bench.hass.config_entries.options.async_configure(result["flow_id"], {})
-    await bench.hass.async_block_till_done()
-    assert result["type"] == "create_entry"
-    assert bench.runtime.hvac_mode_control is False
-    assert bench.runtime.weeks[SALON]["normal"][0] == [["00:00", "comfort"], ["06:30", "comfort"], ["08:30", "eco"], ["17:30", "comfort"]]
-
-
-async def test_the_list_of_the_options_says_which_slots_lose_their_hvac_mode(bench: Bench):
-    await start_ac(bench, day=[["00:00", "eco"], ["06:30", "comfort", COOL]])
-    result = await options_with(bench, hvac_mode_control=False)
-    assert result["description_placeholders"]["changes"].splitlines()[1:3] == [
-        "  - Mon–Sun · 00:00 · Eco, Heat → Eco",
-        "  - Mon–Sun · 06:30 · Comfort, Cool → Comfort"]
     bench.hass.config_entries.options.async_abort(result["flow_id"])
+
+
+async def test_the_list_of_the_options_speaks_the_language_of_home_assistant(bench: Bench):
+    """An options flow does not know the user's profile: the list is in Home Assistant's language."""
+    bench.hass.config.language = "fr"
+    await start(bench, day=NIGHT_OFF, options=None, friendly_name="Salon")
+    result = await options_with_control(bench, False)
+    assert result["description_placeholders"]["changes"].splitlines()[1] == "  - Lun–Dim · 00:00 · Éteint → supprimé"
+    bench.hass.config_entries.options.async_abort(result["flow_id"])
+
+
+async def stop_chauffage(bench: Bench) -> None:
+    await bench.hass.config_entries.async_unload(bench.entry.entry_id)
+    await bench.hass.async_block_till_done()
 
 
 async def test_the_options_cannot_change_the_control_while_chauffage_is_not_running(bench: Bench):
     """Its weeks could not be converted: the setting stays as it is, and the form says why."""
     await start(bench, day=NIGHT_OFF, options=None)
-    await bench.hass.config_entries.async_unload(bench.entry.entry_id)
-    await bench.hass.async_block_till_done()
-    result = await options_with(bench, hvac_mode_control=False)
+    await stop_chauffage(bench)
+    result = await options_with_control(bench, False)
     assert result["type"] == "form" and result["errors"] == {"hvac_mode_control": "not_running"}
     assert bench.entry.options.get("hvac_mode_control", True) is True
 
 
+async def test_the_options_save_the_other_settings_while_chauffage_is_not_running(bench: Bench):
+    await start(bench, day=NIGHT_OFF, options=None)
+    await stop_chauffage(bench)
+    options = bench.hass.config_entries.options
+    flow = await options.async_init(bench.entry.entry_id)
+    result = await options.async_configure(flow["flow_id"], {"hvac_mode_control": True, "override_duration": 90})
+    assert result["type"] == "create_entry"
+    assert bench.entry.options["override_duration"] == 90
+
+
 async def test_chauffage_stopped_during_the_list_of_the_options_changes_nothing(bench: Bench):
     await start(bench, day=NIGHT_OFF, options=None)
-    result = await options_with(bench, hvac_mode_control=False)
-    await bench.hass.config_entries.async_unload(bench.entry.entry_id)
-    await bench.hass.async_block_till_done()
+    result = await options_with_control(bench, False)
+    await stop_chauffage(bench)
     result = await bench.hass.config_entries.options.async_configure(result["flow_id"], {})
     assert (result["type"], result["reason"]) == ("abort", "not_running")
     assert bench.entry.options.get("hvac_mode_control", True) is True
@@ -397,73 +442,75 @@ def test_the_days_of_a_slot_in_a_row_are_a_range():
     assert config_flow.days_text([0, 2, 3, 4, 6], names) == "Mon, Wed–Fri, Sun"
 
 
-async def test_closing_the_list_in_the_options_changes_nothing(bench: Bench):
-    await start(bench, day=NIGHT_OFF, options=None)
-    result = await options_with(bench, hvac_mode_control=False, override_duration=30)
+async def test_closing_the_confirmation_of_the_options_changes_nothing(bench: Bench):
+    await start_converting(bench)
+    result = await options_with_control(bench, False)
     bench.hass.config_entries.options.async_abort(result["flow_id"])
     await bench.hass.async_block_till_done()
-    assert bench.runtime.hvac_mode_control is True
-    assert bench.runtime.override_duration != 30
-    assert bench.runtime.weeks[SALON]["normal"][0] == NIGHT_OFF
+    assert bench.runtime.settings.hvac_mode_control is True
+    assert bench.weeks()[SALON]["normal"][0] == AC_DAY
 
 
-async def test_with_nothing_to_convert_the_options_turn_the_control_off_at_once(bench: Bench):
-    """No list to show: the options are saved. An override loses its HVAC mode, as from the panel."""
+async def test_turning_the_control_off_in_the_options_with_nothing_to_convert_is_saved_at_once(bench: Bench):
+    """No slot changes: no confirmation. An off override still ends, as from the panel."""
     await start(bench, options=None)
-    await override(bench, entity_id=SALON, hvac_mode="off")
-    result = await options_with(bench, hvac_mode_control=False)
+    await override(bench, hvac_mode="off")
+    result = await options_with_control(bench, False)
     assert result["type"] == "create_entry"
-    assert bench.runtime.hvac_mode_control is False
+    assert bench.runtime.settings.hvac_mode_control is False
     assert bench.overrides() == {}
 
 
-async def test_the_options_turn_the_control_on_again(bench: Bench):
-    await start(bench)
-    result = await options_with(bench, hvac_mode_control=True)
+async def test_turning_the_control_on_again_in_the_options_converts_nothing(bench: Bench):
+    await start_converting(bench)
+    await set_control(bench, False)
+    weeks = bench.weeks()[SALON]["normal"]
+    result = await options_with_control(bench, True)
     assert result["type"] == "create_entry"
-    assert bench.runtime.hvac_mode_control is True
+    assert bench.runtime.settings.hvac_mode_control is True
+    assert bench.weeks()[SALON]["normal"] == weeks
 
 
-async def test_the_list_of_the_options_speaks_the_language_of_home_assistant(bench: Bench):
-    bench.hass.config.language = "fr"
-    await start(bench, day=NIGHT_OFF, options=None, friendly_name="Salon")
-    result = await options_with(bench, hvac_mode_control=False)
-    assert result["description_placeholders"]["changes"].splitlines()[1] == "  - Lun–Dim · 00:00 · Éteint → supprimé"
+async def test_turning_the_control_off_realigns_the_thermostats(bench: Bench):
+    """The weeks changed: as when they are saved. A thermostat turned off stays off."""
+    await start_ac(bench, "23:00", NIGHT_OFF, state="off")
+    await set_control(bench, False)
+    assert bench.powered() == {} and bench.applied() == {}
 
 
-# ----- the engine -----
+# ----- the domain -----
 
 def test_a_thermostat_without_control_carries_no_hvac_mode():
-    cooling = engine.Thermostat("cool", "comfort", 20.0, ("eco", "comfort"), hvac_modes=tuple(AC_MODES),
-                                hvac_control=False)
-    assert engine.slot_hvac_mode({"hvac_mode": "cool"}, cooling) is None
-    assert engine.slot_hvac_mode({"hvac_mode": "off"}, cooling) is None
-    off = engine.Thermostat("off", "comfort", 20.0, hvac_modes=tuple(AC_MODES), hvac_control=False)
-    assert engine.ignored(off)
-    assert not engine.ignored(engine.Thermostat("off", "comfort", 20.0, vtherm=True, hvac_control=False))
-    assert engine.complete({"temperature": 20.0, "cool_temperature": 25.0}, cooling) == {"temperature": 25.0}
-    assert engine.hvac_satisfied({"temperature": 20.0}, engine.Thermostat("fan_only", None, 20.0, hvac_control=False))
+    cooling = Thermostat("cool", "comfort", 20.0, ("eco", "comfort"), hvac_modes=tuple(AC_MODES),
+                         hvac_control=False)
+    assert slot_hvac_mode({"hvac_mode": "cool"}, cooling) is None
+    assert slot_hvac_mode({"hvac_mode": "off"}, cooling) is None
+    off = Thermostat("off", "comfort", 20.0, hvac_modes=tuple(AC_MODES), hvac_control=False)
+    assert ignored(off)
+    assert not ignored(Thermostat("off", "comfort", 20.0, keeps_setpoint_while_off=True, hvac_control=False))
+    assert Target({"temperature": 20.0, "cool_temperature": 25.0}).completed_for(cooling) == {"temperature": 25.0}
+    assert Target({"temperature": 20.0}).hvac_satisfied_by(Thermostat("fan_only", None, 20.0, hvac_control=False))
 
 
 def test_a_change_of_hvac_mode_by_hand_is_no_override_without_control():
     before = ac("heat")
-    after = engine.Thermostat("cool", "comfort", 20.0, ("eco", "comfort"), hvac_modes=tuple(AC_MODES))
+    after = Thermostat("cool", "comfort", 20.0, ("eco", "comfort"), hvac_modes=tuple(AC_MODES))
     expected = {"preset_mode": "eco"}
-    assert engine.manual_change(before, after, by_user=True, expected=expected) is not None
+    assert classify(before, after, by_user=True, expected=expected) != NoChange()
     before, after = (dataclasses.replace(t, hvac_control=False) for t in (before, after))
-    assert engine.manual_change(before, after, by_user=True, expected=expected) is None
+    assert classify(before, after, by_user=True, expected=expected) == NoChange()
     # A preset picked in the same change is an override, without an HVAC mode
     boosted = dataclasses.replace(after, preset="boost", presets=("eco", "comfort", "boost"))
-    assert engine.manual_change(before, boosted, by_user=True, expected=expected) == {"preset_mode": "boost"}
+    assert classify(before, boosted, by_user=True, expected=expected) == NewOverride(Target({"preset_mode": "boost"}))
     # A VTherm off gets its setpoints: one picked while off is an override (#74)
-    off = engine.Thermostat("off", "eco", 17.0, ("eco", "boost"), vtherm=True, hvac_control=False)
-    assert engine.manual_change(off, dataclasses.replace(off, preset="boost"), by_user=True,
-                                expected={"preset_mode": "eco"}) == {"preset_mode": "boost"}
+    off = Thermostat("off", "eco", 17.0, ("eco", "boost"), keeps_setpoint_while_off=True, hvac_control=False)
+    assert classify(off, dataclasses.replace(off, preset="boost"), by_user=True,
+                    expected={"preset_mode": "eco"}) == NewOverride(Target({"preset_mode": "boost"}))
 
 
 def test_a_week_without_hvac_modes():
     week = [[["00:00", None, OFF], ["07:00", "comfort", {**COOL, **FAN}]], [["00:00", "eco"], ["12:00", None, OFF]],
             *[[["00:00", "eco"]]] * 5]
-    assert model.without_hvac_modes(week, ["eco"]) == [
+    assert schema.without_hvac_modes(week, ["eco"]) == [
         [["00:00", "eco"], ["07:00", "comfort", FAN]], [["00:00", "eco"]], *[[["00:00", "eco"]]] * 5]
-    assert model.without_hvac_modes([[["00:00", None, OFF]]] * 7, ["comfort", "eco"]) == [[["00:00", "eco"]]] * 7
+    assert schema.without_hvac_modes([[["00:00", None, OFF]]] * 7, ["comfort", "eco"]) == [[["00:00", "eco"]]] * 7
