@@ -1,3 +1,5 @@
+import { parseLayerDay } from '../layers.ts';
+import type { Layer } from '../layers.ts';
 import { accessAllows, accessLevelOf, isAdmin, parseDate } from '../common.ts';
 import { VERSION } from '../version.ts';
 import { client } from './chauffage-client.ts';
@@ -99,6 +101,14 @@ export function makeSnapshot(hass, raw, available: boolean) {
       return out;
     },
     overrides: () => ({ ...(d ? d.overrides : {}) }),
+    // A schedule's layers, top first
+    layers: (id): Layer[] => (schedules.find((s) => s.id === id) || {}).layers || [],
+    // The active schedule's layers that apply now, top first
+    layersApplying: (): string[] => (d && d.layers_applying) || [],
+    // A thermostat's weeks by layer id, as the integration stores them
+    layerWeeks: (climate): Record<string, any[]> => (d && d.layer_weeks && d.layer_weeks[climate]) || {},
+    // A thermostat's day in a layer (parseLayerDay), [] when the layer leaves it alone
+    layerDay: (climate, layer, day): any[] => parseLayerDay((((d && d.layer_weeks && d.layer_weeks[climate]) || {})[layer] || [])[day]),
     // A paused thermostat is kept but not driven (docs/decisions.md, "Scheduled thermostats")
     paused: (climate) => !!(d && d.thermostats && d.thermostats[climate] && d.thermostats[climate].paused),
     // What a thermostat does instead of its schedule, when it doesn't follow it (#118): the preset and
@@ -154,8 +164,10 @@ export function makeSnapshot(hass, raw, available: boolean) {
     coolPresetTemperature: (climate, preset) => ((d && d.cool_preset_temperatures && d.cool_preset_temperatures[climate]) || {})[preset],
     usedPresets: () => {
       const used = new Set();
-      for (const bySchedule of Object.values(d ? d.weeks : {})) {
-        for (const week of Object.values(bySchedule)) for (const day of week) for (const [, preset] of day) used.add(preset);
+      for (const weeks of d ? [d.weeks, d.layer_weeks || {}] : []) {
+        for (const byId of Object.values(weeks)) {
+          for (const week of Object.values(byId)) for (const day of week) for (const [, preset] of day) used.add(preset);
+        }
       }
       return [...used];
     },

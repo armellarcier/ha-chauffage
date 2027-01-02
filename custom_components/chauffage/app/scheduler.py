@@ -8,6 +8,7 @@ thermostat (`realign`). The commands pending for a day are the gateway's.
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Sequence
 from datetime import datetime
 from typing import TYPE_CHECKING
 
@@ -33,16 +34,22 @@ class Scheduler:
 
     def plan(self) -> Plan:
         """What the active thermostats follow: paused ones are left out."""
+        return self.plan_of(self._runtime.installation.active)
+
+    def plan_of(self, entity_ids: Sequence[str]) -> Plan:
+        """What these thermostats follow, paused or not."""
         runtime = self._runtime
         installation = runtime.installation
         return Plan(
-            {entity_id: installation.thermostats[entity_id]["weeks"] for entity_id in installation.active},
+            {entity_id: installation.thermostats[entity_id]["weeks"] for entity_id in entity_ids},
             installation.active_schedule,
             installation.presets_by_id,
             installation.mappings,
             installation.overrides,
             runtime.settings.use_presets,
-            {entity_id: own for entity_id in installation.active if (own := runtime.gateway.own_settings(entity_id))},
+            {entity_id: own for entity_id in entity_ids if (own := runtime.gateway.own_settings(entity_id))},
+            {entity_id: installation.thermostats[entity_id]["layer_weeks"] for entity_id in entity_ids},
+            runtime.layers.applying,
         )
 
     def override_target(self, entity_id: str, target: Target, current: Thermostat | None,

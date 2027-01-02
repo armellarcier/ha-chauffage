@@ -378,7 +378,7 @@ export class ChauffagePresetsView extends ChauffageView {
     for (const [climate, bySchedule] of Object.entries(src.weeks())) {
       const own = src.mapping(climate)[id] || {};
       const number = (mode === 'cool' ? 'cool_temperature' : 'temperature') in own;
-      for (const week of Object.values(bySchedule)) {
+      for (const week of [...Object.values(bySchedule), ...Object.values(src.layerWeeks(climate))]) {
         for (const slot of week.flat().map(parseSlot)) {
           if (slot.preset !== id || hasNoPreset(slot)) continue;
           const on = slotModeOn(this.hass, climate, slot) || 'heat';

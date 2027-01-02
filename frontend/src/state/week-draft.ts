@@ -1,5 +1,7 @@
 import { NEW_DAY } from '../common.ts';
 import { parseDay, serializeDay } from '../slots.ts';
+import { layerBlocks, layerSlots, parseLayerDay } from '../layers.ts';
+import type { Block } from '../layers.ts';
 import type { Snapshot } from '../client/snapshot.ts';
 import { storeClip, storedClip } from './preferences.ts';
 
@@ -8,6 +10,8 @@ import { storeClip, storedClip } from './preferences.ts';
 export class WeekDraft {
   // { climate: { schedule: 7 days of slots } }
   weeks: Record<string, Record<string, any[][]>> = {};
+  // The blocks of each thermostat in the layers of every schedule: { climate: { layer: 7 days } }
+  layers: Record<string, Record<string, Block[][]>> = {};
   // The revision of each thermostat's weeks when loaded: a save is checked against it
   revisions: Record<string, number | null> = {};
   // The revision of the list of schedules
@@ -18,6 +22,7 @@ export class WeekDraft {
   selection: { climate: string; day: number; idx: number } | null = null;
   // The weeks as loaded or saved last, serialized (see serialized)
   private loaded: Record<string, string> | null = null;
+  private loadedLayers: Record<string, string> = {};
   // The weeks drawn but not edited, see week
   private drawn = new Set<string>();
   // The day copied by this card, when the browser's storage keeps nothing
@@ -38,7 +43,45 @@ export class WeekDraft {
       }
       this.revisions[climate] = src.revisionOf(climate);
     }
+    this.layers = {};
+    for (const climate of Object.keys(this.weeks)) {
+      this.layers[climate] = Object.fromEntries(Object.entries(src.layerWeeks(climate))
+        .map(([layer, week]) => [layer, [0, 1, 2, 3, 4, 5, 6].map((i) => layerBlocks(parseLayerDay(week[i])))]));
+    }
     this.loaded = this.serialized();
+    this.loadedLayers = this.serializedLayers();
+  }
+
+  // A thermostat's blocks in a layer on a day, edited in place
+  layerBlocks(climate: string, layer: string, day: number): Block[] {
+    const byLayer = (this.layers[climate] ||= {});
+    byLayer[layer] ||= [0, 1, 2, 3, 4, 5, 6].map(() => []);
+    return byLayer[layer][day];
+  }
+
+  // {climate: JSON of its weeks by layer}. A layer with no block is left out, unless it had some:
+  // the card made it only to draw it (see layerBlocks)
+  serializedLayers() {
+    const out: Record<string, string> = {};
+    for (const [climate, byLayer] of Object.entries(this.layers)) {
+      const had = JSON.parse(this.loadedLayers[climate] || '{}');
+      const weeks = Object.keys(byLayer).sort().filter((layer) => layer in had || byLayer[layer].some((blocks) => blocks.length))
+        .map((layer) => [layer, byLayer[layer].map(layerSlots)]);
+      if (weeks.length) out[climate] = JSON.stringify(Object.fromEntries(weeks));
+    }
+    return out;
+  }
+
+  // The weeks in layers that differ from the ones loaded or saved last: { climate: { layer: week } }.
+  // Only these layers: another card of a thermostat's page may edit the others
+  changedLayers(now = this.serializedLayers()): Record<string, any> {
+    const out = {};
+    for (const climate of Object.keys(now).filter((c) => now[c] !== this.loadedLayers[c])) {
+      const had = JSON.parse(this.loadedLayers[climate] || '{}');
+      out[climate] = Object.fromEntries(Object.entries(JSON.parse(now[climate]))
+        .filter(([layer, week]) => JSON.stringify(week) !== JSON.stringify(had[layer])));
+    }
+    return out;
   }
 
   // A thermostat's week in a schedule; a week it does not have yet is drawn as a new schedule's
@@ -74,7 +117,7 @@ export class WeekDraft {
     return out;
   }
 
-  // The thermostats whose weeks differ from the ones loaded or saved last
+  // The thermostats whose weeks differ from the ones loaded or saved last, without their layers
   changed(now = this.serialized()) {
     const loaded = this.loaded || {};
     return Object.keys(now).filter((c) => now[c] !== loaded[c]);
@@ -82,7 +125,8 @@ export class WeekDraft {
 
   // Edits undone: nothing is left to save
   forgetUndoneEdits() {
-    if (this.dirty && this.loaded && JSON.stringify(this.serialized()) === JSON.stringify(this.loaded)) this.dirty = false;
+    if (this.dirty && this.loaded && JSON.stringify(this.serialized()) === JSON.stringify(this.loaded)
+      && !Object.keys(this.changedLayers()).length) this.dirty = false;
   }
 
   // What a save sends: only the thermostats changed, each against its revision (another card may
@@ -90,10 +134,14 @@ export class WeekDraft {
   saveRequest() {
     const now = this.serialized();
     const changed = this.changed(now);
+    const layers = this.serializedLayers();
+    const layerWeeks = this.changedLayers(layers);
     return {
       weeks: Object.fromEntries(changed.map((c) => [c, JSON.parse(now[c])])),
-      revisions: Object.fromEntries(changed.map((c) => [c, this.revisions[c] ?? null])),
+      revisions: Object.fromEntries([...new Set([...changed, ...Object.keys(layerWeeks)])].map((c) => [c, this.revisions[c] ?? null])),
+      layerWeeks,
       serialized: now,
+      serializedLayers: layers,
     };
   }
 
@@ -104,8 +152,9 @@ export class WeekDraft {
   }
 
   // The weeks saved: nothing left to save
-  saved(serialized = this.serialized()) {
+  saved(serialized = this.serialized(), layers = this.serializedLayers()) {
     this.loaded = serialized;
+    this.loadedLayers = layers;
     this.dirty = false;
   }
 

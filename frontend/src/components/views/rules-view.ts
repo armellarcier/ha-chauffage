@@ -1,52 +1,37 @@
 import { html, nothing } from 'lit';
 import { live } from 'lit/directives/live.js';
 import { errorText, plainRule } from '../../common.ts';
+import { TemplatePreview } from '../../controllers/template-preview.ts';
 import { RulesDraft } from '../../state/rules-draft.ts';
 import { ChauffageView } from './view.ts';
 
 // What Home Assistant reads as true or false in a template's text (any other text is false)
 const BOOLEAN_WORDS = ['true', 'false', 'on', 'off', 'yes', 'no', '1', '0', 'enable', 'disable'];
 
-// A try of the rules by the integration: the rules tried, and what each one gives now
-type Preview = { rules: { template: string; schedule: string | null }[]; data: any; unsub?: Promise<() => void> };
-
 // The "Rules" view: one row per rule (template, the schedule it activates or "given by the
 // template", what it gives now), then the schedule when no rule applies. The rules shown are tried
-// by the integration as they are typed (_syncPreview); otherwise its results for the saved ones.
+// by the integration as they are typed (TemplatePreview); otherwise its results for the saved ones.
 export class ChauffageRulesView extends ChauffageView {
   // The activation rules being edited
   _draft = new RulesDraft();
-  // How long a pause in the typing lasts before the rules are tried, in ms
-  _previewDelay = 400;
-  // The last try shown, kept while the next one starts: rules unchanged still show it
-  _preview: Preview | null = null;
-  _previewSub: Preview | null = null;
-  _previewKey: string | null = null;
-  _previewTimer: any;
+  // The rules shown are tried by the integration
+  _tried = new TemplatePreview(this, () => {
+    const src = this._source();
+    return src.ready && src.editable ? this._draft.shown(src).rules.map(plainRule) : [];
+  });
 
   constructor() {
     super();
     this.addEventListener('input', (e: any) => {
       if (!e.target.hasAttribute('data-rule-template')) return;
       this._edit((d) => { d.rules[Number(e.target.dataset.ruleTemplate)].template = e.target.value; });
-      this._syncPreview();
+      this._tried.sync();
     });
     this.addEventListener('change', (e: any) => {
       const el = e.target;
       if (el.hasAttribute('data-rule-schedule')) this._edit((d) => { d.rules[Number(el.dataset.ruleSchedule)].schedule = el.value || null; });
       else if (el.hasAttribute('data-rules-default')) this._edit((d) => { d.def = el.value || null; });
     });
-  }
-
-  disconnectedCallback() {
-    super.disconnectedCallback();
-    clearTimeout(this._previewTimer);
-    this._closePreview();
-    this._previewKey = null;
-  }
-
-  updated() {
-    this._syncPreview();
   }
 
   render() {
@@ -58,10 +43,10 @@ export class ChauffageRulesView extends ChauffageView {
     const results = src.ruleResults();
     const schedules = src.schedules();
     const options = (selected) => schedules.map((id) => html`<option value=${id} ?selected=${id === selected}>${src.scheduleName(id)}</option>`);
-    const live_ = this._preview && this._preview.data;
+    const live_ = this._tried.shown && this._tried.shown.data;
     // What a rule gives now: tried while typed, or the integration's result for the same saved rule
     const stateOf = (rule, i) => {
-      const tried = live_ && this._preview.rules[i];
+      const tried = live_ && this._tried.shown.rules[i];
       if (tried && tried.template === rule.template && tried.schedule === (rule.schedule || null)) {
         return { result: live_.results[i], text: live_.texts[i], error: live_.errors[i], live: true };
       }
@@ -117,38 +102,6 @@ export class ChauffageRulesView extends ChauffageView {
       ${outcome ? html`<div class="rules-outcome">${outcome}</div>` : nothing}
       ${actions}
     </div>${this._msgTemplate(this._msg || (this._draft.edited ? t('unsaved') : ''))}`;
-  }
-
-  // The rules shown are tried by the integration (chauffage/rules/preview, canSetUp: a template
-  // can read any entity), again whenever their entities change; a new try once they are edited,
-  // after a short pause in the typing
-  _syncPreview() {
-    if (!this.hass) return;
-    const src = this._source();
-    const rules = src.ready && src.editable && this.hass.connection ? this._draft.shown(src).rules.map(plainRule) : [];
-    const key = JSON.stringify(rules);
-    if (key === this._previewKey) return;
-    this._previewKey = key;
-    clearTimeout(this._previewTimer);
-    this._closePreview();
-    if (!rules.length) return;
-    this._previewTimer = setTimeout(() => {
-      const sub: Preview = { rules, data: null };
-      this._previewSub = sub;
-      sub.unsub = this.hass.connection.subscribeMessage((data) => {
-        if (this._previewSub !== sub) return;
-        sub.data = data;
-        this._preview = sub;
-        this.requestUpdate();
-      }, { type: 'chauffage/rules/preview', rules });
-      sub.unsub.catch(() => {});
-    }, this._previewDelay);
-  }
-
-  _closePreview() {
-    if (!this._previewSub) return;
-    this._previewSub.unsub.then((unsub) => unsub()).catch(() => {});
-    this._previewSub = null;
   }
 
   // Edits the draft of the rules (see RulesDraft.edit)

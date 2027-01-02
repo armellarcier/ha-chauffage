@@ -110,6 +110,20 @@ class Installation:
         return {entity_id: t["weeks"] for entity_id, t in self.scheduled.items()}
 
     @property
+    def layer_weeks(self) -> dict[str, dict[str, Any]]:
+        """{thermostat: {layer id: week}}, the thermostats' own dictionaries."""
+        return {entity_id: t["layer_weeks"] for entity_id, t in self.scheduled.items()}
+
+    def layers(self, schedule_id: str) -> list[dict[str, Any]] | None:
+        """A schedule's layers, top first; None: no such schedule."""
+        return next((schedule["layers"] for schedule in self.schedules if schedule["id"] == schedule_id), None)
+
+    @property
+    def layer_ids(self) -> set[str]:
+        """The ids of every schedule's layers."""
+        return {layer["id"] for schedule in self.schedules for layer in schedule["layers"]}
+
+    @property
     def mappings(self) -> dict[str, dict[str, Any]]:
         return {entity_id: t["mapping"] for entity_id, t in self.thermostats.items() if t["mapping"]}
 
@@ -119,6 +133,14 @@ class Installation:
         """The thermostat's data, made for a thermostat the card brings: scheduled, active, once
         it has weeks."""
         return self.thermostats.setdefault(entity_id, new_thermostat())
+
+    def drop_layer_weeks(self, layer_ids: set[str]) -> None:
+        """The thermostats' weeks in layers that are gone."""
+        changed = [entity_id for entity_id, t in self.thermostats.items() if layer_ids & set(t["layer_weeks"])]
+        for entity_id in changed:
+            weeks = self.thermostats[entity_id]["layer_weeks"]
+            self.thermostats[entity_id]["layer_weeks"] = {k: v for k, v in weeks.items() if k not in layer_ids}
+        self.weeks_changed(changed)
 
     def weeks_changed(self, entity_ids: Iterable[str]) -> None:
         """New revisions for these thermostats: a copy of their weeks made before is outdated."""

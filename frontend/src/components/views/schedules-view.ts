@@ -8,7 +8,8 @@ import { ChauffageView } from './view.ts';
 
 // The panel's Schedules page: one row per schedule, as the Thermostats page, the active one
 // marked; a row opens the schedule's sheet. Its ⋮ activates, renames, moves and deletes it
-// (canSetUp, as the panel); + New schedule creates an empty one or a copy, as the card's +
+// (canSetUp, as the panel); + New schedule creates an empty one or a copy, as the card's +. Under each
+// schedule, its layers (ChauffageLayerList)
 export class ChauffageSchedulesView extends ChauffageView {
   _menu: ScheduleMenu | null = null;
   _error = '';
@@ -44,9 +45,9 @@ export class ChauffageSchedulesView extends ChauffageView {
       const open = this._menu && this._menu.kind === 'menu' && this._menu.id === id;
       const more = !src.editable ? null
         : html`<button class="icon-btn${open ? ' on' : ''}" data-act="schedule-menu" data-schedule=${id} @click=${(e) => toggleScheduleMenu(this._menuHost(), 'menu', id, e.currentTarget)} title=${t('scheduleMenu')} aria-label=${t('scheduleMenu')}><ha-icon icon="mdi:dots-vertical"></ha-icon></button>`;
-      return listRow({ schedule: id, to: panelPath(`schedules/${id}`), icon: src.scheduleIcon(id) || 'mdi:calendar-clock',
+      return html`${listRow({ schedule: id, to: panelPath(`schedules/${id}`), icon: src.scheduleIcon(id) || 'mdi:calendar-clock',
         title: html`${src.scheduleName(id)}${id === active ? html` <span class="badge on">${t('panelActive')}</span>` : nothing}`,
-        actions: more });
+        actions: more })}<chauffage-layer-list .hass=${this.hass} .schedule=${id}></chauffage-layer-list>`;
     });
     const add = src.editable ? html`<div class="th-add"><button class="btn" data-act="schedule-new" @click=${(e) => toggleScheduleMenu(this._menuHost(), 'new', null, e.currentTarget)}>+ ${t('newSchedule')}</button></div>` : nothing;
     return html`<div class="thermostats-view schedules-view"><div class="th-list">${rows}</div>${add}</div>${

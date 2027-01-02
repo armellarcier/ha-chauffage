@@ -5,7 +5,7 @@ import { slotTexts } from '../components/week/slot-bar.ts';
 import type { ChauffageProgrammeCard } from '../cards/programme-card.ts';
 
 // How far a finger moves sideways before it moves a time or a slot (#67), in pixels
-const TOUCH_SLOP = 8;
+export const TOUCH_SLOP = 8;
 
 // What a drag changes in place in a bar, to put back as Lit drew it: the attributes of its slots
 // and handles, and the texts of their times
@@ -47,7 +47,8 @@ export class SlotDrag implements ReactiveController {
       const bar = seg.parentElement;
       const climate = bar.dataset.climate;
       const day = Number(bar.dataset.day);
-      if (!card._mayEdit(climate)) return false; // read-only weeks: nothing moves
+      // Read-only weeks, or a row of a schedule with layers not opened: nothing moves
+      if (!card._mayEdit(climate) || bar.classList.contains('locked')) return false;
       const idx = Number(seg.dataset.idx);
       const segs = card.week(climate)[day];
       if (idx < 1 || idx >= segs.length - 1) return false;

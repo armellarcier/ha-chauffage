@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 
+from .layers import merge_days
 from .slot import Day, Slot, target_of
 from .target import Target
 from .thermostat import Thermostat, ignored
@@ -80,11 +81,20 @@ class Plan:
     use_presets: bool = True
     # {thermostat: the fan and the vanes it had before a slot or an override chose others}
     own_settings: dict[str, dict[str, str]] = field(default_factory=dict)
+    layer_weeks: dict[str, dict[str, Any]] = field(default_factory=dict)  # {thermostat: {layer id: week}}
+    layers: tuple[str, ...] = ()  # the layers of the active schedule that apply now, top first
 
     def week(self, entity_id: str) -> list[list[list[str]]] | None:
-        """The thermostat's week in the active schedule (None: none, or not 7 days)."""
+        """The thermostat's week in the active schedule, with the layers that apply on top
+        (None: none, or not 7 days)."""
         week = self.weeks.get(entity_id, {}).get(self.schedule)
-        return week if week and len(week) == 7 else None
+        if not week or len(week) != 7:
+            return None
+        own = self.layer_weeks.get(entity_id, {})
+        layers = [own[layer] for layer in self.layers if layer in own and len(own[layer]) == 7]
+        if not layers:
+            return week
+        return [merge_days([layer[day] for layer in layers] + [week[day]]) for day in range(7)]
 
     def slot_at(self, entity_id: str, now: datetime) -> tuple[Slot | None, bool]:
         week = self.week(entity_id)

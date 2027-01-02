@@ -3,7 +3,11 @@ builds the stored data. Nothing here imports Home Assistant. Vocabulary: docs/gl
 
 The stored data, as plain JSON-compatible dictionaries:
 
-    schedules:       [{"id": "normal", "name": "Normal"}, …]   renaming a schedule keeps its id
+    schedules:       [{"id": "normal", "name": "Normal", "layers": [layer, …]}, …]   renaming a
+                     schedule keeps its id; its layers, top first:
+                     {"id": "office_occupied", "name": "Office occupied", "enabled": True,
+                      "condition": "{{ … }}" | None}: a layer applies while it is enabled and
+                     its condition is true (None: always); its id is unique among all layers
     active_schedule: "normal"
     presets:         [{"id": "comfort", "name": "Confort", "color": "#f57c00", "temperature": 20.0,
                        "cool_temperature": 25.0 (optional), "cool_color": "#0288d1" (optional)}, …]
@@ -31,6 +35,9 @@ The stored data, as plain JSON-compatible dictionaries:
                              before #91) is read as heat on an air conditioner that heats and
                              cools, as cool on one that only cools, and carries none on a
                              heater (slot.slot_hvac_mode)
+        layer_weeks:         {layer id: [7 days]}, the thermostat's week in a layer (none:
+                             the layer leaves it alone); a slot without a preset nor settings
+                             is a gap, where the layer below shows through (layers.is_gap)
         mapping:             {preset id: value}, what a preset means for this thermostat, only
                              what was set by hand: the rest is the preset's default
                              (Preset.value_on). A value is
@@ -335,7 +342,7 @@ def make_schedules(names: list[str]) -> list[dict[str, str]]:
         name = str(name).strip()
         if not name or any(s["name"] == name for s in schedules):
             continue
-        schedules.append({"id": unique_id(name, {s["id"] for s in schedules}), "name": name})
+        schedules.append({"id": unique_id(name, {s["id"] for s in schedules}), "name": name, "layers": []})
     return schedules
 
 
@@ -346,6 +353,7 @@ def plan_schedules(items: Any, current: list[dict[str, str]], active: str) -> tu
     if not isinstance(items, list) or not items:
         raise InvalidData("at least one schedule is needed")
     names = {s["id"]: s["name"] for s in current}
+    layers = {s["id"]: s.get("layers", []) for s in current}
     taken = set(names)
     schedules: list[dict[str, str]] = []
     created: dict[str, str | None] = {}
@@ -368,7 +376,7 @@ def plan_schedules(items: Any, current: list[dict[str, str]], active: str) -> tu
             schedule_id = unique_id(name, taken)
             taken.add(schedule_id)
             created[schedule_id] = source
-        schedules.append({"id": schedule_id, "name": name})
+        schedules.append({"id": schedule_id, "name": name, "layers": layers.get(schedule_id, [])})
     if active not in {s["id"] for s in schedules}:
         raise InvalidData("the active schedule cannot be deleted")
     return schedules, created
@@ -402,7 +410,7 @@ def used_presets(weeks: dict[str, Any]) -> list[str]:
 def new_thermostat(weeks: dict[str, Any] | None = None, mapping: dict[str, Any] | None = None,
                    preset_temperatures: dict[str, float] | None = None) -> dict[str, Any]:
     """A scheduled thermostat, active."""
-    return {"paused": False, "weeks": weeks or {}, "mapping": mapping or {},
+    return {"paused": False, "weeks": weeks or {}, "layer_weeks": {}, "mapping": mapping or {},
             "preset_temperatures": preset_temperatures or {}, "revision": 0}
 
 
@@ -431,6 +439,17 @@ def without_hvac_modes(week: list[list[list[Any]]], preset_ids: list[str]) -> li
             day = [["00:00", *before[-1][1:]], *day]
         out.append(day)
     return out
+
+
+def layer_without_hvac_modes(week: list[list[list[Any]]]) -> list[list[list[Any]]]:
+    """A layer's week for a thermostat whose HVAC mode Chauffage does not control (#159), as
+    without_hvac_modes: a slot without a preset becomes a gap, the others lose their HVAC mode."""
+    def kept(raw: list[Any]) -> list[Any]:
+        if raw[1] is None:
+            return [raw[0], None]
+        return [raw[0], raw[1], {k: v for k, v in (raw[2] if len(raw) > 2 else {}).items() if k != "hvac_mode"}]
+
+    return [layer_day([kept(raw) for raw in day]) for day in week]
 
 
 def complete_weeks(weeks: dict[str, Any], schedule_ids: list[str], preset_ids: list[str]) -> dict[str, Any]:
@@ -466,6 +485,36 @@ def normalize_rules(rules: Any, default: Any, schedule_ids: set[str]) -> list[di
     return out
 
 
+def layer_day(raw: Any) -> list[list[Any]]:
+    """A layer's day: its slots as a schedule's (day), and its gaps: a slot without a
+    preset nor settings, where the layer below shows through (layers.is_gap). Nothing set at
+    midnight is a gap until the first slot; gaps in a row are one; an empty day is a gap all day."""
+    by_start: dict[str, list[Any] | None] = {}
+    for slot in raw if isinstance(raw, list) else []:
+        if not isinstance(slot, (list, tuple)) or len(slot) not in (2, 3):
+            continue
+        start = str(slot[0])
+        if len(start) == 4:  # "6:30"
+            start = "0" + start
+        if not HHMM.match(start):
+            continue
+        if slot[1] is None and not (len(slot) == 3 and slot[2]):
+            by_start[start] = None
+            continue
+        if slot[1] is not None and not str(slot[1]).strip():
+            continue
+        by_start[start] = day([["00:00", *slot[1:]]]).to_stored()[0][1:]
+    out: list[list[Any]] = []
+    for start in sorted(by_start):
+        value = by_start[start]
+        if value is None and out and out[-1][1:] == [None]:
+            continue
+        out.append([start, None] if value is None else [start, *value])
+    if not out or out[0][0] != "00:00":
+        out.insert(0, ["00:00", None])
+    return out
+
+
 def normalize_weeks(weeks: Any, schedule_ids: set[str], preset_ids: set[str] | None = None) -> dict[str, dict[str, Any]]:
     """Validated copy of the weeks sent by the card or an import."""
     if not isinstance(weeks, dict):
@@ -484,4 +533,59 @@ def normalize_weeks(weeks: Any, schedule_ids: set[str], preset_ids: set[str] | N
         unknown_presets = set(used_presets(out)) - preset_ids
         if unknown_presets:
             raise InvalidData(f"unknown presets {sorted(unknown_presets)}")
+    return out
+
+
+def normalize_layers(layers: Any, current: set[str], taken: set[str]) -> list[dict[str, Any]]:
+    """Validated layers of a schedule, top first (the templates themselves are checked by the
+    runtime, with HA). `{"id"}` keeps one of the schedule's `current` layers; without an id, a
+    layer is new and gets an id not in `taken` (the ids of every layer)."""
+    if not isinstance(layers, list):
+        raise InvalidData("layers must be a list")
+    taken = set(taken)
+    out: list[dict[str, Any]] = []
+    for layer in layers:
+        if not isinstance(layer, dict):
+            raise InvalidData(f"invalid layer: {layer!r}")
+        name, enabled, condition = layer.get("name"), layer.get("enabled", True), layer.get("condition")
+        if not isinstance(name, str) or not name.strip():
+            raise InvalidData("a layer needs a name")
+        name = name.strip()
+        if any(other["name"].casefold() == name.casefold() for other in out):
+            raise InvalidData(f"two layers named {name}")
+        if not isinstance(enabled, bool):
+            raise InvalidData(f"{name}: enabled must be true or false")
+        if condition is not None and not isinstance(condition, str):
+            raise InvalidData(f"{name}: the condition must be a template")
+        layer_id = layer.get("id")
+        if layer_id is None:
+            layer_id = unique_id(name, taken)
+            taken.add(layer_id)
+        elif layer_id not in current or any(other["id"] == layer_id for other in out):
+            raise InvalidData(f"unknown or repeated layer: {layer_id}")
+        out.append({"id": layer_id, "name": name, "enabled": enabled, "condition": (condition or "").strip() or None})
+    return out
+
+
+def normalize_layer_weeks(weeks: Any, layer_ids: set[str], preset_ids: set[str]) -> dict[str, dict[str, Any]]:
+    """Validated copy of the layer weeks sent by the card: {thermostat: {layer id: week}}."""
+    if not isinstance(weeks, dict):
+        raise InvalidData("layer weeks must be a dictionary")
+    out: dict[str, dict[str, Any]] = {}
+    for entity_id, by_layer in weeks.items():
+        if not isinstance(entity_id, str) or not entity_id.startswith("climate."):
+            raise InvalidData(f"not a climate entity: {entity_id}")
+        if not isinstance(by_layer, dict):
+            raise InvalidData(f"{entity_id}: the weeks by layer must be a dictionary")
+        if set(by_layer) - layer_ids:
+            raise InvalidData(f"{entity_id}: unknown layers {sorted(set(by_layer) - layer_ids)}")
+        out[entity_id] = {}
+        for layer_id, week in by_layer.items():
+            if not isinstance(week, list) or len(week) != 7:
+                raise InvalidData("a week must have 7 days")
+            out[entity_id][layer_id] = [layer_day(raw) for raw in week]
+    unknown = {preset for by_layer in out.values() for week in by_layer.values()
+               for day in week for slot in day if (preset := slot[1]) is not None} - preset_ids
+    if unknown:
+        raise InvalidData(f"unknown presets {sorted(unknown)}")
     return out

@@ -6,6 +6,8 @@
   thermostat applies late (battery valve) does not (manual_changes.py);
 - activation rules: their templates are tracked, and a change of their outcome activates a
   schedule (rule_engine.py);
+- layers: the conditions of the active schedule's layers are tracked, and the thermostats follow
+  those that apply (layers.py);
 - scheduled thermostats: kept whatever the cards show, paused or forgotten on purpose; a repair
   proposes to forget one whose entity is gone, a renamed one is followed (thermostat_registry.py).
 - whether each thermostat follows its schedule, for the card and a binary sensor; nothing is
@@ -37,6 +39,7 @@ from ..store import ChauffageStore
 from ..storage.installation import Installation
 from ..thermostats.gateway import ThermostatGateway
 from .following import Following
+from .layers import Layers
 from .learner import Learner
 from .manual_changes import ManualChanges
 from .overrides import OverrideService
@@ -69,6 +72,7 @@ class ChauffageRuntime:
         self.scheduler = Scheduler(self)
         self.schedules = Schedules(self)
         self.rules = RuleEngine(self)
+        self.layers = Layers(self)
         self.registry = ThermostatRegistry(self)
         self.read_model = SnapshotBuilder(self)
         self.following = Following(self)  # whether each thermostat follows its schedule (#118)
@@ -110,6 +114,7 @@ class ChauffageRuntime:
         self.registry.check_planned_preset()  # once the automations and scripts are loaded
         self.rules.track()
         await self.rules.follow()
+        self.layers.restart()
         await self.scheduler.apply(Forced("Home Assistant started"))
 
     async def _reloaded(self) -> None:
@@ -138,6 +143,7 @@ class ChauffageRuntime:
         self._unsubs.clear()
         self.manual_changes.stop()
         self.rules.stop()
+        self.layers.stop()
 
     async def _tick(self, now: datetime) -> None:
         await self.scheduler.tick(now)

@@ -108,6 +108,8 @@ EVENT_OVERRIDE_ENDED = f"{DOMAIN}_override_ended"
 # An override that only got a new end: the logbook tells it; "started" stays for a new value
 EVENT_OVERRIDE_END_CHANGED = f"{DOMAIN}_override_end_changed"
 EVENT_SCHEDULE_ACTIVATED = f"{DOMAIN}_schedule_activated"
+EVENT_LAYER_STARTED = f"{DOMAIN}_layer_started"
+EVENT_LAYER_ENDED = f"{DOMAIN}_layer_ended"
 
 # The active-schedule select entity (same id whatever the language: automations refer to it)
 SCHEDULE_ENTITY = "select.chauffage_schedule"

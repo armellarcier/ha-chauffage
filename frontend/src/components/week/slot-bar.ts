@@ -5,6 +5,7 @@ import { OFF_COLOR, dayOn, hvacIconTemplate, hvacSlotStyle, modeName, settingsTe
 import { overrideNamedMode, overrideSummary, overrideUntilText } from '../../override-edit.ts';
 import { rowPiece } from '../../override.ts';
 import { MEASURE_RAMP } from '../../history.ts';
+import { stackStyle, stackTemplate } from './layer-blocks.ts';
 import type { ChauffageProgrammeCard } from '../../cards/programme-card.ts';
 
 // What a slot shows inside its block: its start and its name, each when the block is wide enough
@@ -113,7 +114,11 @@ export function slotBar(card: ChauffageProgrammeCard, climate: string, stored, d
   const loc = card._loc;
   const d = days[0];
   const segs = dayOn(card._hass, climate, stored); // an air conditioner's slots heat or cool
-  const editable = card._mayEdit(climate); // read-only: no handle, no slot to move
+  // A schedule with layers: a row is only shown, its layers over it, until opened
+  const open = card._isOpen(climate, d);
+  const locked = card._layered() && !open;
+  const stack = open ? [] : card._layerStack(climate, d);
+  const editable = card._mayEdit(climate) && !locked; // read-only: no handle, no slot to move
   const sel = card._draft.selection;
   const seg = (s, i) => {
     const end = i < segs.length - 1 ? segs[i + 1].start : DAY_MIN;
@@ -144,5 +149,5 @@ export function slotBar(card: ChauffageProgrammeCard, climate: string, stored, d
   const cs = clip && clip.src;
   const isSrc = cs && cs.climate === climate && cs.schedule === card._schedule && days.includes(cs.day);
   const zoomed = card._isZoomed(climate, d) ? ' zoom' : '';
-  return html`<div class=${`bar${isSrc ? ' clipsrc' : ''}${editable ? '' : ' ro'}${zoomed}${paused ? ' paused' : ''}${unscheduled}`} data-climate=${climate} data-day=${d}>${segs.map(seg)}${handles}${history(card, climate, d)}${override(card, climate, days)}${now}</div>`;
+  return html`<div class=${`bar${isSrc ? ' clipsrc' : ''}${card._mayEdit(climate) ? '' : ' ro'}${locked ? ' locked' : ''}${zoomed}${paused ? ' paused' : ''}${unscheduled}`} data-climate=${climate} data-day=${d} style=${stackStyle(stack) || nothing}>${segs.map(seg)}${handles}${stackTemplate(stack, card._presets(), loc)}${history(card, climate, d)}${override(card, climate, days)}${now}</div>`;
 }

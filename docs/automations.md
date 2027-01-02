@@ -160,6 +160,7 @@ Use these events with the *Event* trigger:
 | `chauffage_override_end_changed` | Only the end of an override changes. |
 | `chauffage_override_ended` | An override ends. |
 | `chauffage_schedule_activated` | A schedule is activated. |
+| `chauffage_layer_started`, `chauffage_layer_ended` | A [layer](layers.md) starts or stops applying. |
 
 The logbook says who changed the thermostat, used the card, called the action or chose the
 schedule.
@@ -189,6 +190,14 @@ carries `next_slot`. When you pick the end yourself, the events carry no `ends_a
 - `schedule` (the stable id), `schedule_name` and `previous_schedule`;
 - `entity_id`, the *Active schedule* select;
 - `source`: `card`, `panel`, `entity` (the select or a schedule switch), `service` or `rules`.
+
+### Layer events
+
+`chauffage_layer_started` and `chauffage_layer_ended` carry:
+
+- `layer` (the stable id) and `layer_name`;
+- `schedule`, the schedule that holds the layer;
+- `entity_id`, the *Active schedule* select.
 
 ### Example
 

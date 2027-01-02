@@ -10,13 +10,15 @@ import { notFollowingText } from './not-following.ts';
 import { COLS3_STYLE, FAN_STYLE, FIELD_BOX, OFF_COLOR, dayOn, fullNames, hasModeRow, hvacIconTemplate, hvacSlotStyle, parseDecimal, rowsOfDays } from './hvac.ts';
 import { makeLocale } from './i18n/locale.ts';
 import { leaveMoreInfo, navigate, openMoreInfo, panelPath, placements, weeksPath } from './links.ts';
-import { RESUME, activeWeek, focusedField, overrideBody, overrideSummary, overrideUntilText, overrideWithTemperature, planText, slotName, withoutAir } from './override-edit.ts';
+import { layerAt, layerBlocks, layerStack, layerTitle } from './layers.ts';
+import { blockStyle, blockTitle, stackStyle, stackTemplate } from './components/week/layer-blocks.ts';
+import { RESUME, scheduleWeek, focusedField, overrideBody, overrideSummary, overrideUntilText, overrideWithTemperature, planText, slotName, withoutAir } from './override-edit.ts';
 import { overridePieces, rowPiece } from './override.ts';
 import { presetOf, presetsOf } from './presets.ts';
 import { OverrideDraft } from './state/override-draft.ts';
 import { openSettings } from './settings-dialog.ts';
 import { serializeDay } from './slots.ts';
-import { LINK_STYLE, TIME_FIELD_STYLE } from './styles.ts';
+import { LAYER_BLOCK_STYLE, LINK_STYLE, TIME_FIELD_STYLE } from './styles.ts';
 
 // =====================================================================
 //  Block added to the more-info dialog of a scheduled thermostat: current day,
@@ -96,10 +98,12 @@ export const MORE_INFO_STYLE = `
   details { margin-top:10px; }
   summary { cursor:pointer; font-size:.88em; color:var(--secondary-text-color); }
   /* One grid for the rows: the column of the days is as wide as the longest name of a row */
-  .week { display:grid; grid-template-columns:fit-content(56px) 1fr; gap:4px 8px; align-items:center; margin-top:8px;
+  .week { display:grid; grid-template-columns:fit-content(84px) 1fr; gap:4px 8px; align-items:center; margin-top:8px;
     font-size:.8em; color:var(--secondary-text-color); }
   .row { display:contents; }
   .row span { line-height:1.2; }
+  .row.layer span { padding-left:8px; font-size:.92em; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+  ${LAYER_BLOCK_STYLE}
   .row.today span { color:var(--primary-color); font-weight:700; }
 `;
 
@@ -210,7 +214,20 @@ export class ChauffageMoreInfo extends LitElement {
     this._send({ ...chosen, end: (endsAt < min ? min : endsAt).toISOString() });
   }
 
-  _bar(stored, piece, showNow, big) {
+  // The layers that apply now over a day (today, or the day an override ends)
+  _stack(day) {
+    const src = dataSource(this.hass);
+    return layerStack(src, src.activeSchedule(), (layer) => layerBlocks(src.layerDay(this.entity, layer.id, day)));
+  }
+
+  // A layer's own row of the week: its blocks, nothing elsewhere
+  _layerRow(layer, blocks) {
+    const presets = presetsOf(dataSource(this.hass), this._loc);
+    return html`<div class="row layer"><span title=${layerTitle(layer)}>${layer.name}</span><div class="bar">${blocks.map((b) => html`<div class="seg"
+      style=${blockStyle(b, presets, this._loc)} title=${blockTitle(layer, b, presets, this._loc)}></div>`)}</div></div>`;
+  }
+
+  _bar(stored, piece, showNow, big, stack = []) {
     const loc = this._loc;
     const presets = presetsOf(dataSource(this.hass), loc);
     const segs = dayOn(this.hass, this.entity, stored); // an air conditioner's slots heat or cool
@@ -233,13 +250,13 @@ export class ChauffageMoreInfo extends LitElement {
       override = html`<div class="override" style="left:${pct(piece.start)}%;width:${pct(piece.end - piece.start)}%">${handle}</div>`;
     }
     const now = showNow ? html`<div class="now" style="left:${pct(nowMin())}%"></div>` : nothing;
-    return html`<div class="bar${big ? ' big' : ''}">${segs.map(seg)}${override}${now}</div>`;
+    return html`<div class="bar${big ? ' big' : ''}" style=${stackStyle(stack) || nothing}>${segs.map(seg)}${stackTemplate(stack, presets, loc)}${override}${now}</div>`;
   }
 
   render() {
     const t = this._loc.t;
     const src = dataSource(this.hass);
-    const week = activeWeek(src, this.entity);
+    const week = scheduleWeek(src, this.entity);
     this.style.display = week ? '' : 'none';
     if (!week) return nothing;
     const schedule = src.activeSchedule();
@@ -255,6 +272,7 @@ export class ChauffageMoreInfo extends LitElement {
     const names = fullNames(this._loc, this.hass, this.entity);
     const followText = planText(src.planned(this.entity), (id) => this._preset(id).name, names,
       hasModeRow(this.hass, this.entity));
+    const layerNow = layerAt(src, this.entity, new Date());
     const embedded = this.hasAttribute('embedded');
     // Not following its schedule (#118): what Chauffage expects, what it does, and why. A
     // thermostat card says it in its own state line
@@ -287,7 +305,7 @@ export class ChauffageMoreInfo extends LitElement {
       // Ends on another day: also show that day's large bar (with the handle)
       if (lastPiece && lastPiece.day !== today) {
         endDay = html`<div class="today-lbl">${this._loc.days[lastPiece.day]}</div>
-          ${this._bar(week[lastPiece.day], lastPiece, false, true)}`;
+          ${this._bar(week[lastPiece.day], lastPiece, false, true, this._stack(lastPiece.day))}`;
       }
     } else if (src.paused(this.entity)) {
       this._creating = false;
@@ -297,16 +315,21 @@ export class ChauffageMoreInfo extends LitElement {
       if (!this._creating) this._changeOpen = false; // the next override starts folded
       // "Temporary setpoint…" unfolds the same controls, to set one
       status = html`<div class="status${this._creating ? ' derogation' : ''}">
-        <div class="line"><span>${notFollowing ? nothing : html`<span class="muted">${t('followsSchedule')}</span> `}${followText}</span>
+        <div class="line"><span>${notFollowing ? nothing : html`<span class="muted">${t('followsSchedule')}</span> `}${followText}${layerNow ? html` <span class="muted">· ${layerNow.name}</span>` : nothing}</span>
           <button data-new-override @click=${() => { this._creating = !this._creating; this._render(); }}>${t('newOverride')}</button></div>
         ${this._creating ? body(null) : nothing}
       </div>`;
     }
 
-    // Identical days on one row, like the schedule card
-    const rows = rowsOfDays(this._loc.dayOrder, (day) => serializeDay(dayOn(this.hass, this.entity, week[day])).join(','))
+    // Identical days on one row, like the schedule card. The week is the plan: the schedule, then
+    // each enabled layer that has something that day, whatever applies now, the one that wins last
+    const enabled = src.layers(schedule).filter((l) => l.enabled).reverse();
+    const blocksOf = (layer, day) => layerBlocks(src.layerDay(this.entity, layer.id, day));
+    const rows = rowsOfDays(this._loc.dayOrder, (day) => serializeDay(dayOn(this.hass, this.entity, week[day])).join(',')
+      + JSON.stringify(enabled.map((l) => blocksOf(l, day))))
       .map((days) => html`<div class="row${days.includes(today) ? ' today' : ''}">
-        <span>${this._loc.daysLabel(days)}</span>${this._bar(week[days[0]], rowPiece(pieces, days), false, false)}</div>`);
+        <span>${this._loc.daysLabel(days)}</span>${this._bar(week[days[0]], rowPiece(pieces, days), false, false)}</div>
+        ${enabled.filter((l) => blocksOf(l, days[0]).length).map((l) => this._layerRow(l, blocksOf(l, days[0])))}`);
     const ticks = [0, 6, 12, 18, 24].map((h) => html`<span>${this._loc.tick(h)}</span>`);
     const weekPath = this._weekPath();
 
@@ -316,7 +339,7 @@ export class ChauffageMoreInfo extends LitElement {
         ${status}
         ${this._error ? html`<div class="msg">${this._error}</div>` : nothing}
         <div class="today-lbl">${t('todayTitle')}</div>
-        ${this._bar(week[today], rowPiece(pieces, [today]), true, true)}
+        ${this._bar(week[today], rowPiece(pieces, [today]), true, true, this._stack(today))}
         ${endDay}
         <div class="ticks">${ticks}</div>
         <details class="week-fold" .open=${this._weekOpen} @toggle=${(e) => { this._weekOpen = e.target.open; }}><summary>${t('week')}</summary>${weekPath

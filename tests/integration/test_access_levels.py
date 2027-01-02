@@ -38,6 +38,7 @@ def commands(bench: Bench) -> dict[str, tuple[str, dict]]:
         "set the presets": ("set_up", {"type": "chauffage/presets/set", "presets": bench.presets()}),
         "set a thermostat's presets": ("set_up", {"type": "chauffage/mapping/set", "entity_id": "climate.salon", "mapping": {}}),
         "write the rules": ("set_up", {"type": "chauffage/rules/set", "rules": [], "default_schedule": None}),
+        "set the layers": ("set_up", {"type": "chauffage/layers/set", "schedule": "normal", "layers": []}),
         "try the rules": ("set_up", {"type": "chauffage/rules/preview", "rules": []}),
         "change the settings of overrides": ("set_up", {"type": "chauffage/settings/set", "manual_override_end": "next_slot"}),
         "forget a thermostat": ("set_up", {"type": "chauffage/thermostat/forget", "entity_id": "climate.salon"}),
@@ -57,7 +58,7 @@ async def send(bench: Bench, ws_client, message: dict, user: str = "household") 
 @pytest.mark.parametrize("change", ["set an override", "pause a thermostat", "activate a schedule",
                                     "edit the weeks", "manage the schedules", "schedule another thermostat",
                                     "set the presets", "set a thermostat's presets", "write the rules",
-                                    "try the rules", "change the settings of overrides", "forget a thermostat",
+                                    "set the layers", "try the rules", "change the settings of overrides", "forget a thermostat",
                                     "name a thermostat", "name every thermostat"])
 async def test_a_user_who_is_not_an_admin_changes_what_the_access_level_allows(bench: Bench, ws_client, access_level, change):
     await start(bench, access_level)

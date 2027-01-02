@@ -167,7 +167,7 @@ export function fakeHass({ data, weeks, overrides, schedule, paused, planned, lo
       if (msg.type === 'chauffage/weeks/save') {
         // Like the integration: a new revision for each thermostat saved, and the global one
         globalRevision += 1;
-        const revisions = Object.fromEntries(Object.keys(msg.weeks).map((c) => [c, ((msg.revisions || {})[c] ?? 0) + 1]));
+        const revisions = Object.fromEntries(Object.keys({ ...msg.weeks, ...msg.layer_weeks }).map((c) => [c, ((msg.revisions || {})[c] ?? 0) + 1]));
         return { revision: globalRevision, revisions };
       }
       if (msg.type === 'chauffage/thermostat/name/set' && data) {

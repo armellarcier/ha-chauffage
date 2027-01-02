@@ -614,8 +614,9 @@ export class ChauffagePanel extends LitElement {
     if (!sent.length) return;
     const weeks = { [climate]: Object.fromEntries(sent.map(([id, , week]) => [id, week.week])) };
     const revisions = { [climate]: sent[0][2].revision };
+    const layers = Object.assign({}, ...sent.map(([, , week]) => week.layers));
     try {
-      const result = await commands(this.hass).saveWeeks(weeks, revisions);
+      const result = await commands(this.hass).saveWeeks(weeks, revisions, Object.keys(layers).length ? { [climate]: layers } : {});
       for (const card of weekCards) card.recordRevisions(result);
       for (const [, card] of sent) card.saved();
       this._saveError = null;

@@ -32,17 +32,21 @@ class Schedules:
     def __init__(self, runtime: ChauffageRuntime) -> None:
         self._runtime = runtime
 
-    async def save_weeks(self, weeks: Any, revisions: dict[str, int | None] | None = None) -> None:
+    async def save_weeks(self, weeks: Any, revisions: dict[str, int | None] | None = None,
+                         layer_weeks: Any = None) -> None:
         """The weeks of the thermostats sent; the others keep theirs: a thermostat a card does
         not show stays scheduled (#27), only forget() drops it. A thermostat keeps its weeks in
         the schedules not sent, and gets the week of a new schedule in those it had none in: a
         scheduled thermostat has a week in every schedule. Saved against the revision of each
         thermostat sent (`revisions`; None: not scheduled when the copy was made). StaleRevision
-        if one of them changed."""
+        if one of them changed. `layer_weeks`: the thermostats' weeks in layers ({thermostat:
+        {layer id: week}}), the others kept."""
         runtime = self._runtime
         installation = runtime.installation
         normalized = schema.normalize_weeks(weeks, installation.schedule_ids, installation.preset_ids)
-        if any(runtime.registry.renamed_to(entity_id) for entity_id in normalized):
+        in_layers = schema.normalize_layer_weeks(layer_weeks or {}, installation.layer_ids, installation.preset_ids)
+        sent = [*normalized, *(entity_id for entity_id in in_layers if entity_id not in normalized)]
+        if any(runtime.registry.renamed_to(entity_id) for entity_id in sent):
             raise StaleRevision  # a copy holding a former id: reloaded, the card sets it aside
         # A card may list a climate removed from Home Assistant: never schedule a ghost
         registry = er.async_get(runtime.hass)
@@ -51,23 +55,29 @@ class Schedules:
             if (entity_id not in scheduled and runtime.hass.states.get(entity_id) is None
                     and registry.async_get(entity_id) is None):
                 raise InvalidData(f"{entity_id} does not exist")
+        if unknown := set(in_layers) - set(normalized) - set(scheduled):
+            raise InvalidData(f"not scheduled: {sorted(unknown)}")
         if revisions is not None:
-            for entity_id in normalized:
+            for entity_id in sent:
                 current = scheduled.get(entity_id, {}).get("revision")
                 if revisions.get(entity_id) != current:
                     raise StaleRevision
         # A thermostat whose HVAC mode Chauffage does not control: its slots choose none (#159)
-        for entity_id, by_schedule in normalized.items():
+        for entity_id in sent:
+            weeks_sent = [*normalized.get(entity_id, {}).values(), *in_layers.get(entity_id, {}).values()]
             if not runtime.controls_hvac_mode(entity_id) and any(
                     len(slot) > 2 and "hvac_mode" in slot[2]
-                    for week in by_schedule.values() for day in week for slot in day):
+                    for week in weeks_sent for day in week for slot in day):
                 raise InvalidData(f"{entity_id}: Chauffage does not control its HVAC mode")
         schedule_ids = [schedule["id"] for schedule in installation.schedules]
         preset_ids = list(installation.presets_by_id)
         for entity_id, by_schedule in normalized.items():
             t = installation.thermostat(entity_id)
             t["weeks"] = schema.complete_weeks({**t["weeks"], **by_schedule}, schedule_ids, preset_ids)
-        installation.weeks_changed(normalized)
+        for entity_id, by_layer in in_layers.items():
+            t = installation.thermostat(entity_id)
+            t["layer_weeks"] = {**t["layer_weeks"], **by_layer}
+        installation.weeks_changed(sent)
         installation.revision += 1
         runtime.manual_changes.track()
         for entity_id in installation.active:
@@ -93,18 +103,23 @@ class Schedules:
             self._refuse_lost_temperature(preset)
         removed = installation.preset_ids - taken
         replacements = replacements or {}
-        used = set(schema.used_presets(installation.weeks))
+        used = set(schema.used_presets(installation.weeks)) | set(schema.used_presets(installation.layer_weeks))
         for preset_id in removed & used:
             if replacements.get(preset_id) not in taken:
                 raise InvalidData(f"{preset_id} is used in the weeks: choose a replacement")
         if removed & used:
             # Only the thermostats that used a removed preset: the others' weeks do not change
-            affected = {e: w for e, w in installation.weeks.items() if removed & set(schema.used_presets({e: w}))}
-            for by_schedule in affected.values():
+            def replaced(week: list) -> list:
+                return [[[slot[0], replacements.get(slot[1], slot[1]), *slot[2:]] for slot in day] for day in week]
+
+            affected = {e for weeks in (installation.weeks, installation.layer_weeks) for e, w in weeks.items()
+                        if removed & set(schema.used_presets({e: w}))}
+            for entity_id in affected:
+                by_schedule, by_layer = installation.weeks[entity_id], installation.layer_weeks[entity_id]
                 for schedule_id, week in by_schedule.items():
-                    by_schedule[schedule_id] = schema.week(
-                        [[[slot[0], replacements.get(slot[1], slot[1]), *slot[2:]] for slot in day] for day in week]
-                    ).to_stored()
+                    by_schedule[schedule_id] = schema.week(replaced(week)).to_stored()
+                for layer_id, week in by_layer.items():
+                    by_layer[layer_id] = [schema.layer_day(day) for day in replaced(week)]
             installation.weeks_changed(affected)
             installation.revision += 1
         for t in installation.thermostats.values():
@@ -132,7 +147,8 @@ class Schedules:
                 cell = installation.mappings.get(entity_id, {}).get(preset["id"]) or {}
                 current = self._runtime.gateway.read(self._runtime.hass.states.get(entity_id))
                 modes = {slot_hvac_mode(Slot.from_stored(slot).settings, current) or "heat"
-                         for week in by_schedule.values() for day in week for slot in day if slot[1] == preset["id"]}
+                         for week in [*by_schedule.values(), *installation.layer_weeks[entity_id].values()]
+                         for day in week for slot in day if slot[1] == preset["id"]}
                 # A heat/cool slot sends two numbers: a device preset set by hand gives none
                 if (mode in modes and not any(k in cell for k in own[mode])) or (HEAT_COOL in modes and key not in cell):
                     raise InvalidData(
@@ -202,6 +218,10 @@ class Schedules:
             weeks = installation.thermostats[e]["weeks"]
             for schedule_id, week in weeks.items():
                 weeks[schedule_id] = schema.without_hvac_modes(week, preset_ids)
+            # Not among the changes told: the card gives the blocks of a layer no HVAC mode
+            in_layers = installation.thermostats[e]["layer_weeks"]
+            for layer_id, week in in_layers.items():
+                in_layers[layer_id] = schema.layer_without_hvac_modes(week)
             override = installation.overrides.get(e)
             if override is not None and "hvac_mode" in override["target"]:
                 target = {key: v for key, v in override["target"].items() if key != "hvac_mode"}
@@ -234,6 +254,8 @@ class Schedules:
         if in_rules - kept:
             raise InvalidData(f"used by the activation rules: {sorted(in_rules - kept)}")
         preset_ids = list(installation.presets_by_id)
+        installation.drop_layer_weeks(
+            {layer["id"] for schedule in installation.schedules if schedule["id"] not in kept for layer in schedule["layers"]})
         for weeks in installation.weeks.values():
             for schedule_id in set(weeks) - kept:
                 del weeks[schedule_id]
@@ -258,6 +280,7 @@ class Schedules:
         if schedule_id == installation.active_schedule:
             return
         previous, installation.active_schedule = installation.active_schedule, schedule_id
+        runtime.layers.restart()
         installation.changed()
         runtime.hass.bus.async_fire(EVENT_SCHEDULE_ACTIVATED, {
             "schedule": schedule_id, "schedule_name": installation.schedule_name(schedule_id),

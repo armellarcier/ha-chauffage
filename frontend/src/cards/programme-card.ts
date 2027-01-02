@@ -6,7 +6,7 @@ import { commands } from '../client/commands.ts';
 import { client } from '../client/chauffage-client.ts';
 import { DismissController } from '../controllers/dismiss-controller.ts';
 import { SnapshotController } from '../controllers/snapshot-controller.ts';
-import { groupPreference, historyPreference, saveGroupPreference, saveHistoryPreference, saveShownPreference, saveViewPreference, shownPreference, viewPreference } from '../state/preferences.ts';
+import { allLayersPreference, groupPreference, saveAllLayersPreference, historyPreference, saveGroupPreference, saveHistoryPreference, saveShownPreference, saveViewPreference, shownPreference, viewPreference } from '../state/preferences.ts';
 import { WeekDraft } from '../state/week-draft.ts';
 import { HistoryStore } from '../state/history-store.ts';
 import { OverrideDraft } from '../state/override-draft.ts';
@@ -22,6 +22,7 @@ import { RESUME, focusedField, overrideWithTemperature, slotName, targetOf, with
 import { overridePieces, tagSide } from '../override.ts';
 import { presetOf, sortedPresets } from '../presets.ts';
 import { openSettings } from '../settings-dialog.ts';
+import { layerSlots, layerStack } from '../layers.ts';
 import { copyOfDay, joinAt, joined, normalize, serializeDay } from '../slots.ts';
 import { activateSchedule, scheduleMenu, toggleScheduleMenu } from '../components/shared/schedule-menu.ts';
 import type { ScheduleMenuHost } from '../components/shared/schedule-menu.ts';
@@ -29,6 +30,7 @@ import { entityLink } from '../components/shared/entity-link.ts';
 import { noPresetModes, weekLegend } from '../components/week/legend.ts';
 import { weekGrid } from '../components/week/week-grid.ts';
 import { OverrideEndDrag } from '../controllers/override-end-drag.ts';
+import { LayerDrag } from '../controllers/layer-drag.ts';
 import { SlotDrag } from '../controllers/slot-drag.ts';
 import { STYLE } from '../styles.ts';
 import { VERSION } from '../version.ts';
@@ -49,16 +51,18 @@ export class ChauffageProgrammeCard extends LitElement {
   // The gestures on the week: a slot or a handle moved, the end of an override moved
   _slotDrag = new SlotDrag(this);
   _overrideEnd = new OverrideEndDrag(this);
+  _layerDrag = new LayerDrag(this);
   // Data pushed by the integration: the card follows it, and draws again
   _snapshot = new SnapshotController(this, () => this._sync(true));
   // A press outside the card, or Escape, closes its menus and popovers
   _dismiss = new DismissController(this, () => {
-    if (!this._menu && !this._draft.selection && !this._overrideSel && !this._schedEd && !this._copyWeekMenu && !this._thermoMenu) return false;
+    if (!this._menu && !this._draft.selection && !this._layerSel && !this._overrideSel && !this._schedEd && !this._copyWeekMenu && !this._thermoMenu) return false;
     this._menu = null;
     this._copyWeekMenu = null;
     this._thermoMenu = null;
     this._schedEd = null;
     this._draft.selection = null;
+    this._layerSel = null;
     this._overrideSel = null;
     return true;
   });
@@ -70,6 +74,11 @@ export class ChauffageProgrammeCard extends LitElement {
   declare _hass: any;
   declare _history: HistoryStore;
   declare _lastClick: any;
+  // A schedule with layers: the thermostat's row open on its layers, the block whose popover is
+  // open, and whether the other rows show every layer or only those that apply now
+  declare _expanded: { climate: string; day: number } | null;
+  declare _layerSel: { climate: string; layer: string; day: number; idx: number } | null;
+  declare _layersAll: boolean;
   declare _loc: any;
   declare _menu: any;
   declare _moreOpen: any;
@@ -137,11 +146,13 @@ export class ChauffageProgrammeCard extends LitElement {
   }
 
   // A thermostat's week to save in the schedule shown, or null when the card has nothing to save:
-  // the slots the card cut are joined first. With the revision to save it against
+  // the slots the card cut are joined first. With the revision to save it against, and its weeks in
+  // the layers edited
   toSave(climate) {
     this._settle(true);
     if (!this._draft.dirty) return null;
-    return { week: this.week(climate).map(serializeDay), revision: this._draft.revisions[climate] ?? null };
+    return { week: this.week(climate).map(serializeDay), revision: this._draft.revisions[climate] ?? null,
+      layers: this._draft.changedLayers()[climate] || {} };
   }
 
   // The integration saved weeks, of this card or of another card: their new revisions
@@ -178,6 +189,9 @@ export class ChauffageProgrammeCard extends LitElement {
     this._history.shown = historyPreference();
     this._groupPref = groupPreference();
     this._view = viewPreference();
+    this._expanded = null;
+    this._layerSel = null;
+    this._layersAll = allLayersPreference();
     this._day = null;
   }
 
@@ -268,7 +282,7 @@ export class ChauffageProgrammeCard extends LitElement {
     if (this._setAside(src)) need = true;
     // The integration's weeks changed (a new revision): shown, unless the card has edits not saved
     // yet or a slot is dragged
-    if (src.revision !== this._revision && !this._draft.dirty && !this._slotDrag.active) {
+    if (src.revision !== this._revision && !this._draft.dirty && !this._slotDrag.active && !this._layerDrag.active) {
       this._load();
       this._revision = src.revision;
       need = true;
@@ -283,6 +297,8 @@ export class ChauffageProgrammeCard extends LitElement {
     // yet stay until Cancel. A new access level draws the card again: it comes with a push or a
     // new user
     if (this._slotDrag.active && !this._mayEdit(this._slotDrag.drag.climate)) this._slotDrag.cancel();
+    if (this._layerDrag.active && !this._mayEdit(this._layerDrag.drag.climate)) this._layerDrag.cancel();
+    if (this._layerSel && !this._mayEdit(this._layerSel.climate)) this._layerSel = null;
     if (this._draft.selection && !this._mayEdit(this._draft.selection.climate)) this._draft.selection = null;
     if (!src.plannable) {
       // The schedule menu of the header stays open on its list of schedules: everyone picks one
@@ -367,7 +383,7 @@ export class ChauffageProgrammeCard extends LitElement {
     this._previewChanged();
     // The time goes on: the current time, a new day, an override that ends
     this._timer = setInterval(() => {
-      if (this._slotDrag.active || this._overrideEnd.active) return;
+      if (this._slotDrag.active || this._overrideEnd.active || this._layerDrag.active) return;
       this._refreshHistory();
       this.requestUpdate();
     }, 30000);
@@ -444,9 +460,10 @@ export class ChauffageProgrammeCard extends LitElement {
     }
     const order = this._loc.dayOrder;
     this._rows = this._grouped()
-      ? rowsOfDays(order, (d) => this._shown.map((c) => serializeDay(dayOn(this._hass, c, this.week(c)[d])).join(',')).join('|'))
+      ? rowsOfDays(order, (d) => this._shown.map((c) => serializeDay(dayOn(this._hass, c, this.week(c)[d])).join(',')
+        + this._source().layers(this._schedule).map((l) => JSON.stringify(layerSlots(this._draft.layerBlocks(c, l.id, d)))).join('')).join('|'))
       : order.map((d) => [d]);
-    for (const ref of [this._draft.selection, this._menu]) if (ref) ref.day = this._rowOf(ref.day)[0];
+    for (const ref of [this._draft.selection, this._layerSel, this._menu]) if (ref) ref.day = this._rowOf(ref.day)[0];
   }
 
   // The days of the row a day is drawn in (the day alone before the first drawing)
@@ -523,6 +540,92 @@ export class ChauffageProgrammeCard extends LitElement {
     this.requestUpdate();
   }
 
+  // ---------- layers ----------
+
+  // The schedule shown has layers: its rows are shown, and edited once opened
+  _layered() {
+    return this._source().layers(this._schedule).length > 0;
+  }
+
+  // The row of a thermostat is open on its layers
+  _isOpen(climate, day) {
+    const e = this._expanded;
+    return !!e && this._layered() && e.climate === climate && this._rowOf(e.day)[0] === day;
+  }
+
+  _openRow(climate, day) {
+    this._expanded = { climate, day };
+    this._draft.selection = null;
+    this._layerSel = null;
+    this.requestUpdate();
+  }
+
+  _toggleRow(climate, day) {
+    if (!this._isOpen(climate, day)) return this._openRow(climate, day);
+    this._expanded = null;
+    this._draft.selection = null;
+    this._layerSel = null;
+    this.requestUpdate();
+  }
+
+  // The layers drawn over a thermostat's day, with the edits not saved yet: those that apply now, or
+  // all of them, those that do not apply dimmed
+  _layerStack(climate, day) {
+    return layerStack(this._source(), this._schedule, (layer) => this._draft.layerBlocks(climate, layer.id, day), this._layersAll);
+  }
+
+  _toggleAllLayers() {
+    this._layersAll = !this._layersAll;
+    saveAllLayersPreference(this._layersAll);
+    this._layerSel = null;
+    this.requestUpdate();
+  }
+
+  // An edit of a layer's day goes to every day of the row
+  _commitLayer(climate, layer, day) {
+    const blocks = this._draft.layerBlocks(climate, layer, day).sort((a, b) => a.start - b.start);
+    for (const d of this._rowOf(day)) if (d !== day) this._draft.layers[climate][layer][d] = clone(blocks);
+    this._focus = climate;
+    this._draft.dirty = true;
+    this._draft.forgetUndoneEdits();
+    this._msg = '';
+    this.requestUpdate();
+  }
+
+  // A new block where the layer has nothing: an hour, up to the next block
+  _addLayerBlock(climate, layer, day, m) {
+    if (!this._mayEdit(climate)) return;
+    const { step } = this._config;
+    const blocks = this._draft.layerBlocks(climate, layer, day);
+    const start = Math.min(DAY_MIN - step, Math.floor(m / step) * step);
+    if (blocks.some((b) => b.start <= start && start < b.end)) return;
+    const end = Math.min(start + 60, DAY_MIN, ...blocks.filter((b) => b.start > start).map((b) => b.start));
+    const ids = this._presets().map((x) => x.id);
+    blocks.push({ start, end, preset: ids.includes('comfort') ? 'comfort' : ids[0] });
+    this._layerSel = null;
+    this._commitLayer(climate, layer, day);
+  }
+
+  _closeLayerBlock() {
+    this._layerSel = null;
+    this.requestUpdate();
+  }
+
+  // The selected block set to a preset: its HVAC mode, if the integration gave it one, goes
+  _setLayerPreset(preset) {
+    const { climate, layer, day, idx } = this._layerSel;
+    const blocks = this._draft.layerBlocks(climate, layer, day);
+    blocks[idx] = { start: blocks[idx].start, end: blocks[idx].end, preset };
+    this._commitLayer(climate, layer, day);
+  }
+
+  _deleteLayerBlock() {
+    const { climate, layer, day, idx } = this._layerSel;
+    this._draft.layerBlocks(climate, layer, day).splice(idx, 1);
+    this._layerSel = null;
+    this._commitLayer(climate, layer, day);
+  }
+
   // ---------- overrides ----------
 
   _overrides() {
@@ -583,9 +686,9 @@ export class ChauffageProgrammeCard extends LitElement {
     const request = this._draft.saveRequest();
     try {
       // Edits undone: nothing to send (a save would realign every thermostat)
-      const result = Object.keys(request.weeks).length ? await this._commands().saveWeeks(request.weeks, request.revisions) : null;
+      const result = Object.keys(request.revisions).length ? await this._commands().saveWeeks(request.weeks, request.revisions, request.layerWeeks) : null;
       this._draft.recordRevisions(result);
-      this._draft.saved(request.serialized);
+      this._draft.saved(request.serialized, request.serializedLayers);
       this._msg = this._loc.t('saved');
       this.requestUpdate();
       return true;
@@ -646,6 +749,7 @@ export class ChauffageProgrammeCard extends LitElement {
   discard() {
     this._draft.dirty = false;
     this._draft.selection = null;
+    this._layerSel = null;
     this._msg = '';
     this._load();
     this.requestUpdate();
@@ -791,7 +895,7 @@ export class ChauffageProgrammeCard extends LitElement {
 
   // The weeks edited can be saved: the access level may have dropped since (U31)
   _maySave() {
-    return this._draft.changed().every((c) => this._mayEdit(c));
+    return [...this._draft.changed(), ...Object.keys(this._draft.changedLayers())].every((c) => this._mayEdit(c));
   }
 
   // Renders, then runs a change of the integration; its error, if any, is shown
@@ -834,6 +938,7 @@ export class ChauffageProgrammeCard extends LitElement {
     if (this._historyOf(m.climate, m.day)) groups.push(item('zoom', t(this._isZoomed(m.climate, m.day) ? 'showSmaller' : 'showLarger'), () => this._toggleZoom(m.climate, m.day), ICON_ZOOM));
     // A new override first: on today's row, it is what a tap on a phone or a wall panel looks for
     if (this._mayOverride(m.climate, m.day)) groups.unshift(item('override-new', t('newOverride'), () => this._newOverride(m.climate)));
+    if (this._layered() && !this._isOpen(m.climate, m.day)) groups.unshift(item('edit-row', t('editRow'), () => this._openRow(m.climate, m.day)));
     return html`<div class="menu row-menu" style=${`top:${m.top}px;right:${m.right}px`}>
       <div class="mh">${this._moreInfoLink(m.climate)} · ${this._rowLabel(m.day, 'long')}</div>
       ${groups.map((g, i) => html`${i ? html`<div class="sep"></div>` : nothing}${g}`)}
@@ -847,7 +952,7 @@ export class ChauffageProgrammeCard extends LitElement {
 
   // A day's ⋮ has something to offer: with read-only weeks, the history or a new override only
   _hasMenu(climate, day) {
-    return this._mayEdit(climate) || !!this._historyOf(climate, day) || this._mayOverride(climate, day);
+    return this._mayEdit(climate) || this._layered() || !!this._historyOf(climate, day) || this._mayOverride(climate, day);
   }
 
   // `top`: under the button or the pointer; `above` (optional): where the menu ends when it opens
@@ -918,8 +1023,8 @@ export class ChauffageProgrammeCard extends LitElement {
   // Places the popover open under its slot or its override (or above it when there is no room),
   // now. Returns false if the layout is not ready yet.
   _placeEditor() {
-    const popover: any = this.renderRoot.querySelector('chauffage-override-popover .editor, chauffage-slot-popover .editor');
-    return popover ? popover.closest('chauffage-override-popover, chauffage-slot-popover').placement.place() : true;
+    const popover: any = this.renderRoot.querySelector('chauffage-override-popover .editor, chauffage-layer-popover .editor, chauffage-slot-popover .editor');
+    return popover ? popover.closest('chauffage-override-popover, chauffage-layer-popover, chauffage-slot-popover').placement.place() : true;
   }
 
   // The popover open, if what it edits is still there: a slot of a thermostat shown, an override
@@ -930,6 +1035,9 @@ export class ChauffageProgrammeCard extends LitElement {
     const s = this._draft.selection;
     const segs = s && this._shown.includes(s.climate) && this.week(s.climate)[s.day];
     if (s && !(segs && segs[s.idx])) this._draft.selection = null;
+    const l = this._layerSel;
+    if (l && !(this._shown.includes(l.climate) && this._isOpen(l.climate, l.day) && this._source().layers(this._schedule).some((x) => x.id === l.layer)
+      && this._draft.layerBlocks(l.climate, l.layer, l.day)[l.idx])) this._layerSel = null;
   }
 
 
@@ -937,7 +1045,7 @@ export class ChauffageProgrammeCard extends LitElement {
   // draws the card when it ends. Not while a time is typed: the redraw would take its field away
   shouldUpdate() {
     if (!this._hass || !this._config) return false;
-    if (this._slotDrag.active || this._overrideEnd.active) return false;
+    if (this._slotDrag.active || this._overrideEnd.active || this._layerDrag.active) return false;
     if (focusedField(this.renderRoot, 'input.time')) { this._redrawLater = true; return false; }
     return true;
   }
@@ -998,7 +1106,8 @@ export class ChauffageProgrammeCard extends LitElement {
         ${weekGrid(this)}
         ${this._menuTemplate()}
         ${this._hint()}
-        ${this._overrideSel ? html`<chauffage-override-popover .card=${this}></chauffage-override-popover>` : html`<chauffage-slot-popover .card=${this}></chauffage-slot-popover>`}
+        ${this._overrideSel ? html`<chauffage-override-popover .card=${this}></chauffage-override-popover>`
+    : this._layerSel ? html`<chauffage-layer-popover .card=${this}></chauffage-layer-popover>` : html`<chauffage-slot-popover .card=${this}></chauffage-slot-popover>`}
         ${foot}
         <div class="msg">${maySave ? this._msg : tr('unauthorized')}</div>
         ${this._draft.dirty && !weekOnly ? html`<div class="savebar">
@@ -1037,6 +1146,7 @@ export class ChauffageProgrammeCard extends LitElement {
       ${thermostats}
       <span class="views" role="group">${viewButton('week', tr('week'))}${viewButton('day', tr('day'))}</span>
       ${dayView ? nothing : html`<button class=${`chip tool${this._grouped() ? ' on' : ''}`} data-act="group-days" aria-pressed=${String(this._grouped())} @click=${() => this._toggleGroupDays()} title=${tr('groupDaysTitle')}>${tr('groupDays')}</button>`}
+      ${this._layered() ? html`<button class=${`chip tool${this._layersAll ? ' on' : ''}`} data-act="layers-all" aria-pressed=${String(this._layersAll)} @click=${() => this._toggleAllLayers()} title=${tr('allLayersTitle')}>${tr('allLayers')}</button>` : nothing}
       <span class="head-icons push"><button class=${`head-icon${history.shown ? ' on' : ''}${history.loading ? ' loading' : ''}`} data-act="history" aria-pressed=${String(!!history.shown)}
         @click=${() => this._toggleHistory()} title=${tr('historyTitle')} aria-label=${tr('history')}><ha-icon icon="mdi:chart-line"></ha-icon></button>${this._panelOpen()}</span>
       ${dayView ? this._dayStrip() : nothing}
@@ -1167,18 +1277,26 @@ export class ChauffageProgrammeCard extends LitElement {
       // Where the finger went down on a row: a tap on a handle opens the slot there. On a touch
       // screen the browser may move the click that follows to the centre of the handle
       if (e.target.closest('.bar')) this._downAt = { x: e.clientX, t: Date.now() };
-      if (!this._overrideEnd.down(e)) this._slotDrag.down(e);
+      if (!this._overrideEnd.down(e) && !this._layerDrag.down(e)) this._slotDrag.down(e);
     });
     root.addEventListener('pointermove', (e: any) => {
-      if (!this._overrideEnd.move(e)) this._slotDrag.move(e);
+      if (this._layerDrag.active) this._layerDrag.move(e);
+      else if (!this._overrideEnd.move(e)) this._slotDrag.move(e);
     });
     root.addEventListener('pointerup', () => {
-      if (!this._overrideEnd.up()) this._slotDrag.up();
+      if (!this._layerDrag.up() && !this._overrideEnd.up()) this._slotDrag.up();
     });
     // The browser took the gesture over (a scroll): the slots go back as they were (#67)
     root.addEventListener('pointercancel', () => {
       if (this._slotDrag.active) this._slotDrag.cancel();
+      else if (this._layerDrag.active) this._layerDrag.cancel();
       else this._overrideEnd.up();
+    });
+    // A double click (double tap) where a layer has nothing: a new block there
+    root.addEventListener('dblclick', (e: any) => {
+      const lbar = e.target.closest('.lbar');
+      if (!lbar || e.target.closest('.lblock, .lhandle')) return;
+      this._addLayerBlock(lbar.dataset.climate, lbar.dataset.layer, Number(lbar.dataset.day), this._minuteAt(lbar, e.clientX));
     });
 
     // Right click (or long press on Android) on a row: opens the menu at the pointer
@@ -1268,6 +1386,7 @@ export class ChauffageProgrammeCard extends LitElement {
     if (mi) {
       e.stopPropagation();
       this._draft.selection = null;
+      this._layerSel = null;
       this._overrideSel = null;
       this._menu = null;
       this._schedEd = null;
@@ -1284,8 +1403,9 @@ export class ChauffageProgrammeCard extends LitElement {
     // A page of the panel, or a dashboard's view: its address (not from a row's actions)
     const to = !inRowActions(e) && t.closest('[data-navigate]');
     if (to) return navigate(to.dataset.navigate);
-    if ((this._draft.selection || this._overrideSel) && !t.closest('.editor, .seg, .handle, .override')) {
+    if ((this._draft.selection || this._layerSel || this._overrideSel) && !t.closest('.editor, .seg, .handle, .override, .lblock, .lhandle')) {
       this._draft.selection = null;
+      this._layerSel = null;
       this._overrideSel = null;
       if (!t.closest('button')) onlyClose();
     }
@@ -1300,8 +1420,27 @@ export class ChauffageProgrammeCard extends LitElement {
     if (override) {
       if (e.target.closest('.override-handle') || Date.now() - this._overrideEnd.endedAt < 300) return;
       this._draft.selection = null;
+      this._layerSel = null;
       this._overrideSel = { climate: override.dataset.climate, day: Number(override.dataset.day) };
       this.requestUpdate();
+      return;
+    }
+    const block = e.target.closest('.lblock');
+    if (block) {
+      const { climate, layer, day } = block.parentElement.dataset;
+      if (!this._mayEdit(climate) || Date.now() - this._layerDrag.movedAt < 300) return;
+      this._draft.selection = null;
+      this._overrideSel = null;
+      this._layerSel = { climate, layer, day: Number(day), idx: Number(block.dataset.idx) };
+      this.requestUpdate();
+      return;
+    }
+    // A row of a schedule with layers opens first, whoever may edit it: it shows its layers
+    const locked = e.target.closest('.bar.locked .seg, .bar.locked .layer-block');
+    if (locked) {
+      const { climate, day } = locked.parentElement.dataset;
+      this._overrideSel = null;
+      this._openRow(climate, Number(day));
       return;
     }
     const handle = e.target.closest('.handle');
@@ -1341,6 +1480,7 @@ export class ChauffageProgrammeCard extends LitElement {
     const sel = this._draft.selection;
     if (!sel || sel.climate !== climate || sel.day !== day || sel.idx !== idx) {
       this._overrideSel = null;
+      this._layerSel = null;
       this._draft.selection = { climate, day, idx };
       this._focus = climate;
       this.requestUpdate();

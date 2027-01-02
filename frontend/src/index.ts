@@ -12,6 +12,8 @@ import { ChauffageSummaryCard } from './cards/summary-card.ts';
 import { ChauffageThermostatCard, ChauffageThermostatCardEditor } from './cards/thermostat-card.ts';
 import { ChauffagePresetsView } from './components/views/presets-view.ts';
 import { ChauffageRulesView } from './components/views/rules-view.ts';
+import { ChauffageLayerList } from './components/views/layer-list.ts';
+import { ChauffageLayerPopover } from './components/week/layer-popover.ts';
 import { ChauffageSchedulesView } from './components/views/schedules-view.ts';
 import { ChauffageThermostatsView } from './components/views/thermostats-view.ts';
 import { ChauffageViewFrame } from './components/views/view-frame.ts';
@@ -56,6 +58,8 @@ function defineElements() {
   if (!customElements.get(SETTINGS_DIALOG)) customElements.define(SETTINGS_DIALOG, ChauffageSettingsDialog);
   if (!customElements.get('chauffage-presets-view')) customElements.define('chauffage-presets-view', ChauffagePresetsView);
   if (!customElements.get('chauffage-rules-view')) customElements.define('chauffage-rules-view', ChauffageRulesView);
+  if (!customElements.get('chauffage-layer-list')) customElements.define('chauffage-layer-list', ChauffageLayerList);
+  if (!customElements.get('chauffage-layer-popover')) customElements.define('chauffage-layer-popover', ChauffageLayerPopover);
   if (!customElements.get('chauffage-schedules-view')) customElements.define('chauffage-schedules-view', ChauffageSchedulesView);
   if (!customElements.get('chauffage-thermostats-view')) customElements.define('chauffage-thermostats-view', ChauffageThermostatsView);
   if (!customElements.get('chauffage-view-frame')) customElements.define('chauffage-view-frame', ChauffageViewFrame);

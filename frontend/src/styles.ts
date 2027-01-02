@@ -48,10 +48,24 @@ export const TIME_FIELD_STYLE = `
   }
 `;
 
+export const LAYER_BLOCK_STYLE = `
+  /* A layer that applies now, only shown, edited elsewhere. Every block sits on the bottom edge of
+     its day. Where blocks collide, the one that wins is in front, and each one behind it is a
+     step taller, so that it peeks out above. A day grows a little to hold them, leaving a strip
+     of the schedule on top */
+  .bar { min-height:calc(var(--count, 0) * 5px + 17px); }
+  .layer-block { position:absolute; bottom:0; height:calc(14px + var(--lane) * 5px);
+    box-sizing:border-box; overflow:hidden;
+    padding:0 5px; border:1px solid rgba(255,255,255,.85); box-shadow:0 1px 2px rgba(0,0,0,.25);
+    color:#fff; font-size:10.5px; line-height:1; white-space:nowrap;
+    display:flex; align-items:center; text-shadow:0 1px 1px rgba(0,0,0,.3); }
+  .layer-block span { overflow:hidden; text-overflow:ellipsis; }
+`;
+
 export const STYLE = `
   :host { display:block; }
   /* The popovers of the week editor draw in the card: they lay out nothing themselves */
-  chauffage-slot-popover, chauffage-override-popover { display:contents; }
+  chauffage-slot-popover, chauffage-layer-popover, chauffage-override-popover { display:contents; }
   ha-card { display:block; position:relative; padding:16px; overflow:visible; }
   ha-card.flat { padding:0; background:none; border:none; box-shadow:none; --ha-card-border-width:0; }
   /* The views of the panel's pages, each its own element in the card */
@@ -201,6 +215,36 @@ export const STYLE = `
   ${LINK_STYLE}
   .th-foot { margin:12px 8px 0; font-size:.9em; }
   .th-add { margin:16px 8px 0; }
+  /* A schedule's layers, under it, a line on the left holding them together */
+  chauffage-layer-list { display:block; container-type:inline-size; }
+  .layer-row, .layer-form, .layer-add { margin-left:36px; padding:8px 10px 8px 14px; border-left:2px solid var(--primary-color); }
+  .layer-row { display:grid; grid-template-columns:24px minmax(0, 1fr) 7em 36px; align-items:center; gap:8px; }
+  .layer-grip { all:unset; box-sizing:border-box; width:24px; height:32px; display:flex; align-items:center; justify-content:center;
+    cursor:grab; touch-action:none; color:var(--secondary-text-color); }
+  .layer-grip:focus-visible, .layer-text:focus-visible, .layer-switch:focus-visible { outline:2px solid var(--primary-color); outline-offset:2px; }
+  .layer-row.dragging { opacity:.5; }
+  .layer-row.drop-before { box-shadow:inset 0 2px 0 var(--primary-color); }
+  .layer-row.drop-after { box-shadow:inset 0 -2px 0 var(--primary-color); }
+  .layer-text { all:unset; box-sizing:border-box; display:block; min-width:0; cursor:pointer; }
+  div.layer-text { cursor:default; }
+  .layer-name, .layer-cond { display:block; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+  .layer-row.off .layer-name { text-decoration:line-through; opacity:.55; }
+  .layer-row.off .layer-cond { opacity:.55; }
+  .layer-cond { font-family:var(--code-font-family,monospace); font-size:.8em; color:var(--secondary-text-color); }
+  .layer-state { justify-self:end; white-space:nowrap; }
+  /* As Home Assistant's switches */
+  .layer-switch { all:unset; box-sizing:border-box; position:relative; width:36px; height:20px; border-radius:10px; cursor:pointer;
+    background:var(--disabled-color, #9e9e9e); transition:background .15s; }
+  .layer-switch::after { content:''; position:absolute; top:2px; left:2px; width:16px; height:16px; border-radius:50%;
+    background:#fff; box-shadow:0 1px 2px rgba(0,0,0,.4); transition:left .15s; }
+  .layer-switch[aria-checked="true"] { background:var(--primary-color); }
+  .layer-switch[aria-checked="true"]::after { left:18px; }
+  .layer-form { display:flex; flex-direction:column; gap:8px; }
+  .layer-form label { display:flex; flex-direction:column; gap:3px; font-size:.85em; color:var(--secondary-text-color); }
+  .layer-form input, .layer-form textarea { font:inherit; color:var(--primary-text-color); box-sizing:border-box; width:100%;
+    padding:6px 8px; border-radius:6px; border:1px solid var(--divider-color); background:var(--card-background-color); }
+  .layer-form textarea { font-family:var(--code-font-family,monospace); font-size:.9em; }
+  .layer-add { padding-top:4px; }
   .th-add-title { font-weight:500; margin-bottom:8px; }
   .th-add-row { display:flex; gap:8px; align-items:center; }
   .th-add select { flex:1; min-width:0; min-height:36px; }
@@ -223,6 +267,49 @@ export const STYLE = `
   .seg.last { border-radius:0 6px 6px 0; }
   .seg.first.last { border-radius:6px; }
   .seg .t { font-weight:600; }
+  ${LAYER_BLOCK_STYLE}
+  .layer-block { cursor:pointer; }
+  .layer-block.idle { opacity:.55; }
+  .layer-block.off { opacity:.35; }
+  .layer-block.off span { text-decoration:line-through; }
+  /* A row of a schedule with layers is only shown until opened */
+  .bar.locked .seg { cursor:pointer; }
+  /* A schedule with layers: a chevron opens a thermostat's row on its layers, one row each, its
+     blocks edited, nothing drawn where it has none; a line on the left holds them together */
+  .subs.layered .sub { grid-template-columns:18px fit-content(100px) 1fr 28px; }
+  .scale.layered, .multi .scale.layered { grid-template-columns:var(--day-w) 18px fit-content(100px) 1fr 28px; }
+  .chev { all:unset; box-sizing:border-box; width:18px; height:22px; display:flex; align-items:center; justify-content:center;
+    cursor:pointer; color:var(--secondary-text-color); border-radius:4px; transform:rotate(-90deg); transition:transform .15s; }
+  .chev svg { width:18px; height:18px; fill:currentColor; }
+  .chev.open { transform:none; color:var(--primary-color); }
+  .chev:focus-visible { outline:2px solid var(--primary-color); }
+  .opened { display:flex; flex-direction:column; gap:4px; }
+  /* The line of the current time goes through an open row; its ends stay at the ends of the day */
+  .opened > .sub .now { top:-10px; bottom:-10px; }
+  .subs > .opened > .sub .now::before, .subs > .opened > .sub .now::after { content:none; }
+  .subs > .opened:first-child > .sub:first-child .now { top:-3px; }
+  .subs > .opened:last-child > .sub:last-child .now { bottom:-3px; }
+  .subs > .opened:first-child > .sub:first-child .now::before { content:''; }
+  .subs > .opened:last-child > .sub:last-child .now::after { content:''; }
+  .opened > .sub:first-child .name { font-weight:600; color:var(--primary-text-color); }
+  .layer-sub .tree { align-self:stretch; justify-self:center; width:2px; margin:-4px 0; background:var(--primary-color); opacity:.5; }
+  .lname-text { display:block; overflow:hidden; text-overflow:ellipsis; }
+  .lname { font-size:.72em; padding-left:6px; text-align:left; }
+  .lname.idle { opacity:.55; }
+  .lname.off { opacity:.45; text-decoration:line-through; }
+  .sizer .lsize { font-size:.92em; padding-left:6px; }
+  .lbar { position:relative; height:20px; touch-action:manipulation; border-radius:4px; user-select:none; -webkit-user-select:none;
+    background:repeating-linear-gradient(45deg, transparent 0 6px, var(--divider-color, rgba(0,0,0,.12)) 6px 7px),
+      var(--secondary-background-color); }
+  .lname.off + .lbar, .lname.idle + .lbar { opacity:.6; }
+  .lblock { position:absolute; top:0; bottom:0; box-sizing:border-box; border:1px solid rgba(255,255,255,.85); cursor:pointer; }
+  .lblock.sel { box-shadow:inset 0 0 0 3px var(--primary-text-color); }
+  .lhandle { position:absolute; top:-3px; bottom:-3px; width:14px; margin-left:-7px; z-index:2; cursor:ew-resize; touch-action:pan-y; }
+  .lhandle::after { content:''; position:absolute; left:5px; top:4px; bottom:4px; width:4px; border-radius:2px;
+    background:#fff; box-shadow:0 0 0 1px rgba(0,0,0,.35); }
+  .lhandle .tip { display:none; }
+  .lhandle.drag .tip, .lhandle:hover .tip { display:block; }
+  .lbar.ro .lblock { cursor:default; }
   /* A label that does not fit is hidden (a time) or ends in "…" (a name), never cut into
      meaningless pieces such as "06:" */
   .seg { container-type:inline-size; }
@@ -540,6 +627,7 @@ export const STYLE = `
   @container (max-width:699px) {
     .multi .scale { grid-template-columns:fit-content(100px) 1fr 28px; }
     .multi .scale > div:first-child { display:none; }
+    .multi .scale.layered { grid-template-columns:18px fit-content(100px) 1fr 28px; }
     .multi .dgroup { grid-template-columns:1fr; gap:4px; }
     .multi .day { text-align:left; font-weight:500; }
   }
@@ -549,9 +637,16 @@ export const STYLE = `
     .multi .sub { grid-template-columns:fit-content(60px) 1fr 28px; }
     .sub { grid-template-columns:1fr 28px; }
     .scale { grid-template-columns:min(var(--day-w), 56px) 1fr 28px; }
+    .subs.layered .sub { grid-template-columns:18px fit-content(60px) 1fr 28px; }
+    .scale.layered { grid-template-columns:min(var(--day-w), 56px) 18px fit-content(60px) 1fr 28px; }
+    .multi .scale.layered { grid-template-columns:18px fit-content(60px) 1fr 28px; }
     .ticks .minor { display:none; }
     /* The header of a narrow card: Week or Day beside the icons, Group days on the line of the days */
-    .week-head [data-act="group-days"] { order:1; }
+    .week-head [data-act="group-days"], .week-head [data-act="layers-all"] { order:1; }
+  }
+  @container (max-width:499px) {
+    .layer-row, .layer-form, .layer-add { margin-left:18px; padding-left:8px; }
+    .layer-row { gap:6px; }
   }
   /* On a touch screen, the hint speaks of a finger */
   .hint .touch { display:none; }

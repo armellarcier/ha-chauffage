@@ -9,6 +9,14 @@
   "default_schedule": "normal",
   "device_id": "<device id>",
   "hvac_mode_control": true,
+  "layer_weeks": {
+    "climate.atelier": {},
+    "climate.bureau": {},
+    "climate.chambre": {},
+    "climate.cuisine": {},
+    "climate.salon": {}
+  },
+  "layers_applying": [],
   "manual_override_end": "duration",
   "mappings": {},
   "off_override_end": "next_slot",
@@ -147,14 +155,17 @@
   "schedules": [
     {
       "id": "normal",
+      "layers": [],
       "name": "Normal"
     },
     {
       "id": "away",
+      "layers": [],
       "name": "Away"
     },
     {
       "id": "holiday",
+      "layers": [],
       "name": "Holiday"
     }
   ],

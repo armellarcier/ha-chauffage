@@ -106,6 +106,8 @@ class SnapshotBuilder:
             "mappings": self._runtime.installation.mappings,
             "targets": {e: self.targets_of(e) for e in self._runtime.installation.scheduled},
             "weeks": self._runtime.installation.weeks,
+            "layer_weeks": self._runtime.installation.layer_weeks,
+            "layers_applying": list(self._runtime.layers.applying),
             "overrides": self._runtime.installation.overrides,
             # Every thermostat, those the card shows before they are scheduled too
             "preset_temperatures": {
@@ -175,11 +177,13 @@ class SnapshotBuilder:
 
     def planned(self, entity_id: str, now: datetime | None = None, thermostat: Thermostat | None = None
                 ) -> tuple[Slot | None, Slot | None, datetime | None]:
-        """(slot now, next different slot, its start) for a thermostat in the active schedule.
+        """(slot now, next different slot, its start) for a thermostat in the active schedule, with
+        the layers that apply.
         The slots as they run on it: on an air conditioner, a slot that says heat does not
         differ from one that says nothing. `thermostat`: the thermostat as read by the caller,
         else read here."""
-        week = self._runtime.installation.thermostats.get(entity_id, {}).get("weeks", {}).get(self._runtime.installation.active_schedule)
+        scheduled = entity_id in self._runtime.installation.scheduled
+        week = self._runtime.scheduler.plan_of([entity_id]).week(entity_id) if scheduled else None
         if not week:
             return None, None, None
         thermostat = thermostat or self._runtime.gateway.read(self._runtime.hass.states.get(entity_id))

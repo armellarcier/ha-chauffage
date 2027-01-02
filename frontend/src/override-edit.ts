@@ -1,3 +1,4 @@
+import { mergedDay } from './layers.ts';
 import { html, nothing } from 'lit';
 import { chipStyle } from './colors.ts';
 import { DAY_MIN, NO_PRESET_MODES, SETPOINT_MODES, SETTING_ATTRS, hasNoPreset, minutesOf, parseDate, rangeText, slotMode } from './common.ts';
@@ -391,10 +392,18 @@ export function stepOverrideTemperature(button, hass, climate, loc) {
   field.dispatchEvent(new Event('change', { bubbles: true }));
 }
 
-// The saved week of a thermostat in the active schedule, as parsed days (null without one)
-export function activeWeek(src, climate) {
+// The saved week of a thermostat in the active schedule, without its layers, as parsed days (null
+// without one)
+export function scheduleWeek(src, climate) {
   const week = (src.weeks()[climate] || {})[src.activeSchedule()];
   return Array.isArray(week) ? [0, 1, 2, 3, 4, 5, 6].map((i) => parseDay(week[i])) : null;
+}
+
+// That week with the layers that apply now over it: what the thermostat follows
+export function activeWeek(src, climate) {
+  const week = scheduleWeek(src, climate);
+  const applying = src.layersApplying();
+  return week && applying.length ? week.map((day, i) => mergedDay(day, applying.map((id) => src.layerDay(climate, id, i)))) : week;
 }
 
 // The slot running at `date`, in a week of parsed days

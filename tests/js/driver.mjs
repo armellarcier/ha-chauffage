@@ -111,6 +111,28 @@ export async function cutSlot(card, climate, d, minute, preset) {
   await settle();
 }
 
+// ----- layers -----
+
+/** The row of a layer, in a row of the week open on its layers: one pixel per minute, or null. */
+export const layerRow = (card, climate, layer, d = 0) => {
+  const el = $(card, `.lbar[data-climate="${climate}"][data-day="${d}"][data-layer="${layer}"]`);
+  return el && geometry(el);
+};
+
+/**
+ * The blocks of a layer on a day, in minutes: [[start, end, preset], …].
+ * Internal: the DOM places a block in percent, and doesn't name its preset.
+ */
+export const layerDay = (card, climate, layer, d = 0) => card._draft.layerBlocks(climate, layer, d).map((b) => [b.start, b.end, b.preset]);
+
+/**
+ * A layer's condition being typed is tried at once.
+ * Internal: as tryRulesAtOnce.
+ */
+export function tryConditionAtOnce(card) {
+  for (const list of $$(card, 'chauffage-layer-list')) list._tried.delay = 0;
+}
+
 // ----- the menu of a row -----
 
 /** Opens the menu of a row, with its ⋮ button. */
@@ -365,8 +387,8 @@ export async function saveRules(card) {
  */
 export function tryRulesAtOnce(card) {
   const view = $(card, 'chauffage-rules-view');
-  view._previewDelay = 0;
-  view._previewKey = null;
+  view._tried.delay = 0;
+  view._tried.again();
   view.requestUpdate();
 }
 

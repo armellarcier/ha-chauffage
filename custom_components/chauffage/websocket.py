@@ -15,9 +15,10 @@ chauffage/subscribe          everything the card needs, then again after every c
                              next_hvac_mode, next_start, next_slot_end and next_day_slot_end;
                              `thermostats` says why a VTherm protects itself (cause: window, auto_start_stop, timed_preset);
                              `cool_preset_temperatures`, what a thermostat's own presets give when it cools
-chauffage/weeks/save         {weeks, revisions}: the weeks of the thermostats sent (slots with
+chauffage/weeks/save         {weeks, revisions, layer_weeks?}: the weeks of the thermostats sent (slots with
                              optional settings, see above), against
-                             the revision of each ({climate: revision | null}); refused ("stale") if edited elsewhere meanwhile
+                             the revision of each ({climate: revision | null}); refused ("stale") if edited elsewhere meanwhile.
+                             layer_weeks: their weeks in layers, {climate: {layer id: week}}
 chauffage/override/set       {entity_id, override | null, source?}: change (target, end) or remove an override;
                              a new value is sent to the thermostat; a single temperature in
                              heat_cool is refused on a thermostat that takes a range there. Any
@@ -36,6 +37,7 @@ chauffage/mapping/set        {entity_id, mapping}: what the presets mean for one
 chauffage/rules/set          {rules, default_schedule}: the activation rules ([{"template", "schedule"}],
                              the first that applies wins; schedule null: the template gives it) and
                              the schedule when none applies (or null)
+chauffage/layers/set         {schedule, layers}: a schedule's layers, top first
 chauffage/rules/preview      {rules}: tries rules being typed, as the integration would, then again
                              when their entities change: {results, texts, errors}, one per rule
 chauffage/thermostat/set     {entity_id, paused}: pause (kept, not controlled) or resume a scheduled
@@ -89,7 +91,7 @@ def async_register(hass: HomeAssistant) -> None:
     for command in (ws_subscribe, ws_save_weeks, ws_set_override, ws_activate_schedule, ws_set_schedules,
                     ws_set_presets, ws_set_mapping, ws_set_thermostat, ws_forget_thermostat,
                     ws_set_rules, ws_preview_rules, ws_preview_preset, ws_history, ws_set_settings,
-                    ws_set_hvac_mode_control, ws_set_thermostat_name):
+                    ws_set_hvac_mode_control, ws_set_thermostat_name, ws_set_layers):
         websocket_api.async_register_command(hass, command)
 
 
@@ -155,7 +157,7 @@ def require_access(needs: Needs) -> Callable:
 def _weeks_needs(runtime: ChauffageRuntime, msg: dict[str, Any]) -> tuple[str, Iterable[str]]:
     """Editing the weeks is planning; the weeks of a thermostat not scheduled yet schedule it,
     which is setting up."""
-    thermostats = list(msg["weeks"])
+    thermostats = list({**msg["weeks"], **msg.get("layer_weeks", {})})
     return (PLAN if all(e in runtime.installation.scheduled for e in thermostats) else SET_UP), thermostats
 
 
@@ -259,14 +261,17 @@ def ws_subscribe(hass: HomeAssistant, connection: websocket_api.ActiveConnection
     vol.Required("type"): "chauffage/weeks/save",
     vol.Required("weeks"): dict,
     vol.Optional("revisions"): {str: vol.Any(None, int)},
+    vol.Optional("layer_weeks"): dict,
 })
 @require_access(_weeks_needs)
 @websocket_api.async_response
 async def ws_save_weeks(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
     async def save(runtime: ChauffageRuntime) -> dict[str, Any]:
-        await runtime.schedules.save_weeks(msg["weeks"], msg.get("revisions"))
+        layer_weeks = msg.get("layer_weeks", {})
+        await runtime.schedules.save_weeks(msg["weeks"], msg.get("revisions"), layer_weeks)
+        sent = {*msg["weeks"], *layer_weeks}
         return {"revision": runtime.installation.revision,
-                "revisions": {e: t["revision"] for e, t in runtime.installation.scheduled.items() if e in msg["weeks"]}}
+                "revisions": {e: t["revision"] for e, t in runtime.installation.scheduled.items() if e in sent}}
 
     await _run(hass, connection, msg, save)
 
@@ -366,6 +371,21 @@ async def ws_set_thermostat_name(hass: HomeAssistant, connection: websocket_api.
 @websocket_api.async_response
 async def ws_forget_thermostat(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
     await _run(hass, connection, msg, lambda runtime: runtime.registry.forget(msg["entity_id"]))
+
+
+@websocket_api.websocket_command({
+    vol.Required("type"): "chauffage/layers/set",
+    vol.Required("schedule"): str,
+    vol.Required("layers"): list,
+})
+@require_access(_every_thermostat(SET_UP))
+@websocket_api.async_response
+async def ws_set_layers(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    async def set_layers(runtime: ChauffageRuntime) -> dict[str, Any]:
+        layers = await runtime.layers.set(msg["schedule"], msg["layers"])
+        return {"layers": layers, "revision": runtime.installation.revision}
+
+    await _run(hass, connection, msg, set_layers)
 
 
 @websocket_api.websocket_command({

@@ -9,6 +9,15 @@ Each entry says whether the release **migrates stored data** and what to do when
 
 ## [Unreleased]
 
+### Upgrading
+
+Nothing changes until you add a layer. The stored data goes from 7.1 to 7.2, which only adds
+empty lists. A version without layers still reads the file.
+
+### Added
+
+- **Layers.** A layer changes a schedule for some rooms and some hours, while a condition is true.
+
 ## [0.12.3] - 2026-12-13
 
 **A paused thermostat no longer shows as a problem in Home Assistant's *Maintenance*
